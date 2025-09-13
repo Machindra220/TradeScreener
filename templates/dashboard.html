@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Portfolio Dashboard</h2>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card p-3 mb-3">
+            <h5>Total Trades</h5>
+            <p>{{ dashboard_data.total_trades }}</p>
+        </div>
+        <div class="card p-3 mb-3">
+            <h5>Open Trades</h5>
+            <p>{{ dashboard_data.open_trades }}</p>
+        </div>
+        <div class="card p-3 mb-3">
+            <h5>Closed Trades</h5>
+            <p>{{ dashboard_data.closed_trades }}</p>
+        </div>
+        <div class="card p-3 mb-3">
+            <h5>Total Invested</h5>
+            <p>₹{{ "%.2f"|format(dashboard_data.total_invested) }}</p>
+        </div>
+        <div class="card p-3 mb-3">
+            <h5>Realized P&L</h5>
+            {% set pnl_color = "green" if dashboard_data.realized_pnl >= 0 else "red" %}
+            <p style="color: {{ pnl_color }};">
+                ₹{{ "%.2f"|format(dashboard_data.realized_pnl) }}
+            </p>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <canvas id="statusChart" width="400" height="300"></canvas>
+        <canvas id="pnlChart" width="400" height="300" class="mt-4"></canvas>
+    </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const statusLabels = {{ dashboard_data.status_labels | tojson | safe }};
+    const statusData = {{ dashboard_data.status_data | tojson | safe }};
+    const pnlLabels = {{ dashboard_data.stocks | tojson | safe }};
+    const pnlData = {{ dashboard_data.stock_pnls | tojson | safe }};
+    const pnlColors = {{ dashboard_data.stock_colors | tojson | safe }};
+
+    const statusCtx = document.getElementById('statusChart').getContext('2d');
+    new Chart(statusCtx, {
+        type: 'pie',
+        data: {
+            labels: statusLabels,
+            datasets: [{
+                data: statusData,
+                backgroundColor: ['#36a2eb', '#ff6384']
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+
+    const pnlCtx = document.getElementById('pnlChart').getContext('2d');
+    new Chart(pnlCtx, {
+        type: 'bar',
+        data: {
+            labels: pnlLabels,
+            datasets: [{
+                label: 'Realized P&L',
+                data: pnlData,
+                backgroundColor: pnlColors
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

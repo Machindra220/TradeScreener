@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Close Trade</h2>
+<form method="POST">
+    <div class="mb-3">
+        <label>Exit Price</label>
+        <input type="number" step="0.01" name="exit_price" class="form-control" required>
+    </div>
+    <div class="mb-3">
+        <label>Exit Quantity</label>
+        <input type="number" name="exit_quantity" class="form-control" required>
+    </div>
+    <div class="mb-3">
+        <label>Exit Date</label>
+        <input type="date" name="exit_date" class="form-control" required>
+    </div>
+    <div class="mb-3">
+        <label>Journal</label>
+        <textarea name="journal" class="form-control"></textarea>
+    </div>
+    <button type="submit" class="btn btn-success">Close Trade</button>
+    <a href="/trades" class="btn btn-secondary">Cancel</a>
+</form>
+{% endblock %}

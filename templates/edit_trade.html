@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Edit Trade</h2>
+<form method="POST">
+    <div class="mb-3">
+        <label>Stock Name</label>
+        <input type="text" name="stock_name" class="form-control" value="{{ trade[1] }}" required>
+    </div>
+    <div class="mb-3">
+        <label>Quantity</label>
+        <input type="number" name="quantity" class="form-control" value="{{ trade[2] }}" required>
+    </div>
+    <div class="mb-3">
+        <label>Entry Price</label>
+        <input type="number" step="0.01" name="entry_price" class="form-control" value="{{ trade[3] }}" required>
+    </div>
+    <div class="mb-3">
+        <label>Entry Date</label>
+        <input type="date" name="entry_date" class="form-control" value="{{ trade[5] }}" required>
+    </div>
+    <div class="mb-3">
+        <label>Entry Note</label>
+        <textarea name="entry_note" class="form-control">{{ trade[6] }}</textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">Update Trade</button>
+</form>
+{% endblock %}

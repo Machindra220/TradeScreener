@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Trade List View</h2>
+<a href="/calendar" class="btn btn-outline-primary mb-3">Switch to Calendar View</a>
+
+<table class="table table-bordered table-hover">
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Stock</th>
+            <th>P&L</th>
+            <th>Journal</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for t in trades %}
+        <tr>
+            <td>{{ t.date }}</td>
+            <td>{{ t.stock }}</td>
+            <td class="{{ 'text-success' if t.pnl > 0 else 'text-danger' if t.pnl < 0 else 'text-warning' }}">
+                ₹{{ "%.2f"|format(t.pnl) }}
+            </td>
+            <td>{{ t.journal or '—' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

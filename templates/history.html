@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Trade History</h2>
+
+<!-- Filter, Sort, Export Controls -->
+<form method="GET" class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div class="d-flex gap-2 flex-wrap">
+        <input type="text" name="stock" value="{{ stock_filter }}" class="form-control" placeholder="Filter by stock" style="max-width: 200px;">
+        <input type="date" name="start_date" value="{{ start_date }}" class="form-control" style="max-width: 160px;">
+        <input type="date" name="end_date" value="{{ end_date }}" class="form-control" style="max-width: 160px;">
+        <select name="sort" class="form-select" style="max-width: 180px;">
+            <option value="" disabled {% if not sort_by %}selected{% endif %}>Sort by</option>
+            <option value="pnl_desc" {% if sort_by == 'pnl_desc' %}selected{% endif %}>Profit (High to Low)</option>
+            <option value="pnl_asc" {% if sort_by == 'pnl_asc' %}selected{% endif %}>Profit (Low to High)</option>
+            <option value="date_desc" {% if sort_by == 'date_desc' %}selected{% endif %}>Exit Date (Newest)</option>
+            <option value="date_asc" {% if sort_by == 'date_asc' %}selected{% endif %}>Exit Date (Oldest)</option>
+        </select>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Apply</button>
+        <a href="/export-history?stock={{ stock_filter }}&start_date={{ start_date }}&end_date={{ end_date }}&sort={{ sort_by }}" class="btn btn-outline-secondary">Export CSV</a>
+        <a href="/export-history-excel?stock={{ stock_filter }}&start_date={{ start_date }}&end_date={{ end_date }}&sort={{ sort_by }}" class="btn btn-outline-success">Export Excel</a>
+    </div>
+</form>
+
+<!-- Trade Table -->
+<table class="table table-bordered table-striped">
+    <thead>
+        <tr>
+            <th>Stock</th>
+            <th>Entry Date</th>
+            <th>Exit Date</th>
+            <th>Entry Price</th>
+            <th>Exit Price</th>
+            <th>Quantity</th>
+            <th>Realized P&L</th>
+            <th>Journal</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for trade in trades %}
+        {% set bg_color = "#d4edda" if trade.pnl > 0 else "#f8d7da" if trade.pnl < 0 else "#fff3cd" %}
+        <tr>
+            <td>{{ trade.stock_name }}</td>
+            <td>{{ trade.entry_date }}</td>
+            <td>{{ trade.exit_date }}</td>
+            <td>{{ trade.entry_price }}</td>
+            <td>{{ trade.exit_price }}</td>
+            <td>{{ trade.exit_quantity }}</td>
+            <td style="background-color: {{ bg_color }};">
+                ₹{{ "%.2f"|format(trade.pnl) }}
+            </td>
+            <td>{{ trade.journal or '—' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

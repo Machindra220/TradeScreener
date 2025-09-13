@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+.fc-event-title {
+    color: #000 !important;       /* Dark text for contrast */
+    font-weight: bold;
+    font-size: 0.85rem;
+}
+.fc-event {
+    padding: 2px 4px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+</style>
+
+
+<h2>Profit/Loss Calendar</h2>
+
+<div class="d-flex flex-wrap gap-3 justify-content-center mb-4">
+    <span class="badge rounded-pill px-3 py-2 {{ 'bg-success' if monthly_total > 0 else 'bg-danger' if monthly_total < 0 else 'bg-warning text-dark' }}">
+        <strong>This Month:</strong> ₹{{ "%.2f"|format(monthly_total) }}
+    </span>
+    <span class="badge rounded-pill px-3 py-2 {{ 'bg-success' if three_months_total > 0 else 'bg-danger' if three_months_total < 0 else 'bg-warning text-dark' }}">
+        <strong>Last 3 Months:</strong> ₹{{ "%.2f"|format(three_months_total) }}
+    </span>
+    <span class="badge rounded-pill px-3 py-2 {{ 'bg-success' if quarter_total > 0 else 'bg-danger' if quarter_total < 0 else 'bg-warning text-dark' }}">
+        <strong>Quarter:</strong> ₹{{ "%.2f"|format(quarter_total) }}
+    </span>
+    <span class="badge rounded-pill px-3 py-2 {{ 'bg-success' if year_total > 0 else 'bg-danger' if year_total < 0 else 'bg-warning text-dark' }}">
+        <strong>Year:</strong> ₹{{ "%.2f"|format(year_total) }}
+    </span>
+    <a href="/calendar/list" class="btn btn-outline-primary ms-2">Switch to List View</a>
+</div>
+
+
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+
+<div id="calendar" style="max-width: 900px; margin: auto;"></div>
+
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const calendarEl = document.getElementById('calendar');
+        const calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: 'dayGridMonth',
+            height: 'auto',
+            contentHeight: 600,
+            events: [
+                {% for date, data in daily_pnl.items() %}
+                {
+                    title: "₹{{ "%.2f"|format(data.pnl) }}",
+                    start: "{{ date }}",
+                    color: "{{ '#d4edda' if data.pnl > 0 else '#f8d7da' if data.pnl < 0 else '#fff3cd' }}",
+                    extendedProps: {
+                        notes: {{ data.notes | tojson }}
+                    }
+                },
+                {% endfor %}
+            ],
+            eventDidMount: function(info) {
+                if (info.event.extendedProps.notes.length > 0) {
+                    const tooltip = info.event.extendedProps.notes.join('\n');
+                    info.el.setAttribute('title', tooltip);
+                }
+            }
+        });
+        calendar.render();
+    });
+</script>
+{% endblock %}

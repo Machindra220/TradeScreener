@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Watchlist</h2>
+
+<a href="/add-to-watchlist" class="btn btn-success mb-3">+ Add Stock</a>
+<a href="/export-watchlist-excel" class="btn btn-outline-success mb-3">Export to Excel</a>
+
+
+<table class="table table-bordered table-hover">
+    <thead>
+        <tr>
+            <th>Stock</th>
+            <th>Target Price</th>
+            <th>Notes</th>
+            <th>Added On</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in watchlist %}
+        <tr>
+            <td>{{ item.stock_name }}</td>
+            <td>
+                {% if item.target_price %}
+                    ₹{{ "%.2f"|format(item.target_price) }}
+                {% else %}
+                    <span class="text-muted">—</span>
+                {% endif %}
+            </td>
+            <td>{{ item.notes or '—' }}</td>
+            <td><span class="text-muted">{{ item.created_at }}</span></td>
+            <td>
+                <form method="POST" action="/remove-from-watchlist" style="display:inline;">
+                    <input type="hidden" name="id" value="{{ item.id }}">
+                    <button type="submit" class="btn btn-sm btn-danger">Remove</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

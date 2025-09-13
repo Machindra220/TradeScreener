@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Add to Watchlist</h2>
+
+<form method="POST" class="mb-4">
+    <div class="mb-3">
+        <label for="stock_name" class="form-label">Stock Name</label>
+        <input type="text" name="stock_name" class="form-control" required>
+    </div>
+    <div class="mb-3">
+        <label for="target_price" class="form-label">Target Price (optional)</label>
+        <input type="number" step="0.01" name="target_price" class="form-control">
+    </div>
+    <div class="mb-3">
+        <label for="notes" class="form-label">Notes (optional)</label>
+        <textarea name="notes" class="form-control" rows="3"></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">Add</button>
+    <a href="/watchlist" class="btn btn-secondary ms-2">Cancel</a>
+</form>
+{% endblock %}

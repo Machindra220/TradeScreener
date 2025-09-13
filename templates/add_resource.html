@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- Add Resource form page -->
+<h2>Add Resource</h2>
+
+<form method="POST" class="mb-4">
+    <div class="mb-3">
+        <label for="title" class="form-label">Title</label>
+        <input type="text" name="title" class="form-control" required>
+    </div>
+    <div class="mb-3">
+        <label for="url" class="form-label">URL</label>
+        <input type="url" name="url" class="form-control" required>
+    </div>
+    <div class="mb-3">
+        <label for="category" class="form-label">Category</label>
+        <select name="category" class="form-select" required>
+            {% for cat in categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="mb-3">
+        <label for="description" class="form-label">Description (optional)</label>
+        <textarea name="description" class="form-control" rows="3"></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">Add</button>
+    <a href="/resources" class="btn btn-secondary ms-2">Cancel</a>
+</form>
+{% endblock %}
