@@ -5,3 +5,14 @@ __pycache__/
 .env
 *.sqlite3
 *.xlsx
+# PostgreSQL dump files
+*.sql
+*.dump
+
+# Environment config
+.env
+*.env
+
+# Local database files (if any)
+*.db
+*.sqlite3
