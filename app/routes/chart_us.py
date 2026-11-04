@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pandas as pd
 import yfinance as yf
-from datetime import datetime
+from datetime import datetime, timedelta
 from flask import Blueprint, render_template, jsonify, request
 
 chart_us_bp = Blueprint("chart_engine_us", __name__)
@@ -33,13 +33,12 @@ def chart_us_dashboard():
     default_stock = request.args.get("symbol", "NVDA")
     return render_template("chart_us.html", default_stock=default_stock)
 
-# Maps the client-facing range selector to (display window, download period).
-# Download period is always >= display window + ~1y of EMA-200 warm-up room.
+# display months → exact download window (EMA-200 needs ~200 bars ≈ 10 months warm-up)
 RANGE_OPTIONS = {
-    "3M": {"months": 3,  "download_period": "2y"},
-    "6M": {"months": 6,  "download_period": "2y"},
-    "1Y": {"months": 12, "download_period": "2y"},
-    "2Y": {"months": 24, "download_period": "3y"},
+    "3M": {"months": 3,  "download_days": 420},   # 14 months
+    "6M": {"months": 6,  "download_days": 540},   # 18 months
+    "1Y": {"months": 12, "download_days": 730},   # 24 months
+    "2Y": {"months": 24, "download_days": 1095},  # 36 months
 }
 
 @chart_us_bp.route("/api/v1/chart-telemetry-us/<symbol>")
@@ -52,11 +51,11 @@ def get_chart_telemetry_us(symbol):
             range_key = "1Y"
         range_cfg = RANGE_OPTIONS[range_key]
 
-        # Download enough history to allow the 200 EMA to warm up completely,
-        # regardless of which display range the client asked for.
+        # Use precise start date so we only download what we need for this range.
+        start_date = (datetime.today() - timedelta(days=range_cfg["download_days"])).strftime("%Y-%m-%d")
         data = yf.download(
             [symbol_clean, BENCHMARK_SYMBOL],
-            period=range_cfg["download_period"],
+            start=start_date,
             interval="1d",
             auto_adjust=True,
             progress=False
@@ -100,6 +99,7 @@ def get_chart_telemetry_us(symbol):
         combined['ema20']  = calculate_ema(combined['stock'], 20)
         combined['ema50']  = calculate_ema(combined['stock'], 50)
         combined['ema100'] = calculate_ema(combined['stock'], 100)
+        combined['ema150'] = calculate_ema(combined['stock'], 150)
         combined['ema200'] = calculate_ema(combined['stock'], 200)
 
         # 1. Base RS Ratio Line Metrics
@@ -153,12 +153,22 @@ def get_chart_telemetry_us(symbol):
             .fillna(0)
         )
 
+        # Rolling 252-day self-percentile: for each day, what % of the past 252 days
+        # had a lower RS ratio than today — shows RS momentum cycle highs/lows.
+        combined['rs_pct_rolling'] = (
+            combined['rs_ratio']
+            .rolling(252, min_periods=20)
+            .apply(lambda x: round(100.0 * (x < x.iloc[-1]).sum() / len(x)), raw=False)
+            .fillna(50)
+            .astype(int)
+        )
+
         # Trim outputs down to the requested display range to keep payloads lightweight
         range_start = combined.index[-1] - pd.DateOffset(months=range_cfg["months"])
         display = combined[combined.index >= range_start]
 
         series_data = {
-            "candles": [], "ema10": [], "ema20": [], "ema50": [], "ema100": [], "ema200": [],
+            "candles": [], "ema10": [], "ema20": [], "ema50": [], "ema100": [], "ema150": [], "ema200": [],
             "rs_ratio": [], "rs_sma10": [], "rs_ema21": [], "rs_sma50": [],
             "spx_line": [], "div_hist": [], "rs_up_markers": []
         }
@@ -169,11 +179,11 @@ def get_chart_telemetry_us(symbol):
             series_data["candles"].append({
                 "time": date_str, "open": round(float(row['open']), 2), "high": round(float(row['high']), 2),
                 "low": round(float(row['low']), 2), "close": round(float(row['stock']), 2),
-                "volume": int(row['volume']), "rs_pct": int(cached_rs_pct)
+                "volume": int(row['volume']), "rs_pct": int(row['rs_pct_rolling'])
             })
 
             # Append core trend metrics
-            for key in ["ema10", "ema20", "ema50", "ema100", "ema200"]:
+            for key in ["ema10", "ema20", "ema50", "ema100", "ema150", "ema200"]:
                 series_data[key].append({"time": date_str, "value": round(float(row[key]), 2)})
 
             # Append custom RS profile fields
@@ -225,6 +235,11 @@ def get_chart_telemetry_us(symbol):
             except Exception:
                 pass
 
+        # 52-week high proximity
+        w52_high = float(combined['high'].tail(252).max()) if 'high' in combined.columns else None
+        last_close = float(combined['stock'].iloc[-1])
+        pct_from_52w = round((last_close / w52_high - 1) * 100, 1) if w52_high else None
+
         return jsonify({
             "status":          "success",
             "symbol":          symbol_clean,
@@ -233,6 +248,8 @@ def get_chart_telemetry_us(symbol):
             "rs_trend_state":  rs_trend_state,
             "rs_outperf_3m":   rs_outperf_3m,
             "sector":          cached_sector,
+            "w52_high":        round(w52_high, 2) if w52_high else None,
+            "pct_from_52w":    pct_from_52w,
             "series":          series_data,
         })
 

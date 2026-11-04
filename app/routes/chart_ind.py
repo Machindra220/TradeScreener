@@ -141,7 +141,17 @@ def get_chart_telemetry_ind(symbol):
             .fillna(0)
         )
 
-        # ── RS percentile from screener cache ─────────────────────────────────
+        # Rolling 252-day self-percentile: for each day, what % of the past 252 days
+        # had a lower RS ratio than today — shows RS momentum cycle highs/lows.
+        combined['rs_pct_rolling'] = (
+            combined['rs_ratio']
+            .rolling(252, min_periods=20)
+            .apply(lambda x: round(100.0 * (x < x.iloc[-1]).sum() / len(x)), raw=False)
+            .fillna(50)
+            .astype(int)
+        )
+
+        # ── RS percentile from screener cache (latest cross-sectional snapshot) ──
         cached_rs_pct = 50
         cached_sector = ""
         if os.path.exists(RESULTS_JSON):
@@ -177,7 +187,7 @@ def get_chart_telemetry_ind(symbol):
                 "close":     round(float(row['stock']),  2),
                 "volume":    int(row['volume']),
                 "vol_sma20": round(float(row['vol_sma20']), 0) if not pd.isna(row['vol_sma20']) else 0,
-                "rs_pct":    int(cached_rs_pct),
+                "rs_pct":    int(row['rs_pct_rolling']),
             })
 
             for key in ["ema10", "ema20", "ema50", "ema100", "ema200"]:
