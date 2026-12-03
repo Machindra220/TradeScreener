@@ -96,3 +96,32 @@ Added symbol filter and reset sorting option
 UI Improvements
 Added tooltips to all sidebar links (matching page names)
 Added copy-to-clipboard button for stock symbols in all tables
+
+## [v2.0.0] - 2025-12-03
+### Added
+- Full Trading Analytics suite — import Dhan Equity Tax Report (CSV/XLS/XLSX)
+- FIFO trade matching engine with deterministic dedup (safe to re-import)
+- KPI Dashboard — Gross P&L, Win Rate, Avg Winner/Loser, Avg Hold Days
+- Cumulative P&L chart, Monthly P&L bar chart, Holding Period Distribution
+- Monthly and Yearly analytics pages with MoM / YoY comparison
+- 10 deterministic behavioral insights engine
+- Exports — CSV, XLSX, JSON analytics, PDF report
+- Rolling 252-day RS percentile time series on India and US chart pages
+- Go-to-top button on all authenticated pages
+- Monthly and Yearly insights pages
+- Symbol-click chart navigation from screener tables
+
+### Changed
+- Chart pages upgraded with multi-indicator layout
+- Notes page UI updated
+
+### Fixed
+- Deprecated `utcnow()` replaced with timezone-aware datetime throughout
+- Trendline screener accuracy fix
+
+### Maintenance
+- Removed legacy `initdb/` folder (obsolete PostgreSQL schema)
+- Removed unused packages from `requirements.txt` (Google AI, HuggingFace, peewee, pillow, mangum, pystray, narwhals, networkx, sympy, mpmath — 22 packages removed)
+- Added AWS deployment guide (`AWS_DEPLOY.md`)
+- Added cache DB documentation to README
+- Repo migrated and published to GitHub as `TradeScreener`
