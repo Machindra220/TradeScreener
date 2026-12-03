@@ -113,6 +113,24 @@ python init_db.py
 
 This creates all SQLite tables and applies any pending column migrations. The databases are stored in `data/user_data/` and `data/trading_analytics/` — both directories are created automatically.
 
+### Cache Databases
+
+| File | Location | Purpose |
+|---|---|---|
+| `trading_screener.db` | `data/user_data/` | Trades, watchlists, users, notes |
+| `trading_analytics.db` | `data/trading_analytics/` | Analytics, P&L, portfolio data |
+| `ind_market_cache.db` | `data/market_cache/` | NSE price history cache (rebuilt on scan) |
+| `us_market_cache.db` | `data/market_cache/` | US price history cache (rebuilt on scan) |
+
+**Backup** — copy the two user data DBs before upgrades or migrations:
+
+```powershell
+copy data\user_data\trading_screener.db data\user_data\trading_screener.db.bak
+copy data\trading_analytics\trading_analytics.db data\trading_analytics\trading_analytics.db.bak
+```
+
+Market cache DBs are auto-rebuilt from yfinance on the next scan run — no need to back them up.
+
 ### 6. Run the application
 
 ```powershell
