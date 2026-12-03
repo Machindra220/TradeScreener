@@ -1,11 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-PyInstaller spec for TradingScreenerApp desktop executable.
+PyInstaller spec for TradeScreenerApp desktop executable.
 
 Build command (from project root, with venv active):
     pyinstaller trading_screener.spec
 
-Output: dist/TradingScreener/TradingScreener.exe
+Output: dist/TradeScreener/TradeScreener.exe
 """
 import os
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
@@ -73,7 +73,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='TradingScreener',
+    name='TradeScreener',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -94,5 +94,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='TradingScreener',
+    name='TradeScreener',
 )
