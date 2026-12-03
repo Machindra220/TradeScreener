@@ -97,7 +97,7 @@ UI Improvements
 Added tooltips to all sidebar links (matching page names)
 Added copy-to-clipboard button for stock symbols in all tables
 
-## [v2.0.0] - 2025-12-03
+## [v2.0.0] - 2026-12-03
 ### Added
 - Full Trading Analytics suite — import Dhan Equity Tax Report (CSV/XLS/XLSX)
 - FIFO trade matching engine with deterministic dedup (safe to re-import)
@@ -122,6 +122,4 @@ Added copy-to-clipboard button for stock symbols in all tables
 ### Maintenance
 - Removed legacy `initdb/` folder (obsolete PostgreSQL schema)
 - Removed unused packages from `requirements.txt` (Google AI, HuggingFace, peewee, pillow, mangum, pystray, narwhals, networkx, sympy, mpmath — 22 packages removed)
-- Added AWS deployment guide (`AWS_DEPLOY.md`)
-- Added cache DB documentation to README
 - Repo migrated and published to GitHub as `TradeScreener`
