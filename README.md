@@ -133,11 +133,21 @@ Market cache DBs are auto-rebuilt from yfinance on the next scan run — no need
 
 ### 6. Run the application
 
-```powershell
-python run.py
+**Windows — double-click launcher (recommended):**
+
+```
+run_TradeScreener.bat
 ```
 
-The app starts at `http://localhost:5005` by default.
+This activates the virtual environment and starts the app via Waitress automatically.
+
+**Or from terminal:**
+
+```powershell
+python wsgi.py
+```
+
+The app starts at `http://localhost:5006`. Open that URL in your browser.
 
 ---
 
