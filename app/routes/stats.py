@@ -19,7 +19,17 @@ stats_bp = Blueprint('stats', __name__, template_folder='../templates')
 @login_required
 def stats_dashboard():
     filter_range = request.args.get('range', 'all_time')
-    cache_key = f"stats:{current_user.id}:{filter_range}"
+    market = request.args.get('market', 'India')
+    if market not in ('India', 'US'):
+        market = 'India'
+    currency = '$' if market == 'US' else '₹'
+
+    # Check whether user has any US closed trades at all (for tab visibility)
+    has_us_trades = Trade.query.filter_by(
+        user_id=current_user.id, status='Closed'
+    ).filter(Trade.market == 'US').first() is not None
+
+    cache_key = f"stats:{current_user.id}:{filter_range}:{market}"
     cached_data = cache.get(cache_key)
     if cached_data:
         return render_template('stats_dashboard.html', **cached_data)
@@ -39,7 +49,11 @@ def stats_dashboard():
     else:
         start_date = None
 
-    trades = Trade.query.filter_by(user_id=current_user.id).all()
+    all_trades = Trade.query.filter_by(user_id=current_user.id).all()
+
+    # Filter by market first
+    trades = [t for t in all_trades if (t.market or 'India') == market]
+
     if start_date:
         trades = [
             t for t in trades
@@ -68,7 +82,12 @@ def stats_dashboard():
     expectancy = round(realized_pnl / len(closed_trades), 2) if closed_trades else 0
     gross_profit = sum(calculate_realized_pnl(t) for t in win_trades)
     gross_loss = sum(calculate_realized_pnl(t) for t in loss_trades)
-    profit_factor = round(gross_profit / abs(gross_loss), 2) if gross_loss else 0
+    if gross_loss < 0:
+        profit_factor = round(gross_profit / abs(gross_loss), 2)
+    elif gross_profit > 0:
+        profit_factor = 999  # all wins, no losses
+    else:
+        profit_factor = 0
     avg_win_hold = round(sum(holding_days(t) for t in win_trades) / len(win_trades), 1) if win_trades else 0
     avg_loss_hold = round(sum(holding_days(t) for t in loss_trades) / len(loss_trades), 1) if loss_trades else 0
     avg_win = round(sum(calculate_realized_pnl(t) for t in win_trades) / len(win_trades), 2) if win_trades else 0
@@ -81,7 +100,7 @@ def stats_dashboard():
     win_streak = loss_streak = 0
     current_streak = 0
     last_was_win = None
-    for t in closed_trades:
+    for t in sorted(closed_trades, key=lambda x: x.exit_date or date.min):
         result = is_win(t)
         if result == last_was_win:
             current_streak += 1
@@ -93,9 +112,16 @@ def stats_dashboard():
         else:
             loss_streak = max(loss_streak, current_streak)
 
-    total_entries = [e for t in trades for e in t.entries]
-    avg_daily_vol = round(sum(e.quantity for e in total_entries) / len(trades), 1) if trades else 0
-    avg_size = round(sum(e.quantity for e in total_entries) / len(total_entries), 1) if total_entries else 0
+    closed_entries = [e for t in closed_trades for e in t.entries]
+    closed_exits   = [x for t in closed_trades for x in t.exits]
+    # Avg invested per closed trade (entry cost)
+    avg_daily_vol = round(
+        sum(e.quantity * e.price for e in closed_entries) / len(closed_trades), 2
+    ) if closed_trades else 0
+    # Avg shares per entry ticket
+    avg_size = round(
+        sum(e.quantity for e in closed_entries) / len(closed_entries), 1
+    ) if closed_entries else 0
     equity_curve, max_drawdown = get_equity_curve(closed_trades)
     most_traded_stats, most_profitable_stats = get_stock_stats(closed_trades, limit=20) # Most Traded and Most Profitable stocks
 
@@ -148,7 +174,7 @@ def stats_dashboard():
         'avg_loss_hold': avg_loss_hold,
         'avg_win': avg_win,
         'avg_loss': avg_loss,
-        'avg_drawdown': avg_drawdown, 
+        'avg_drawdown': avg_drawdown,
         'avg_r_multiple': avg_r_multiple,
         'win_streak': win_streak,
         'loss_streak': loss_streak,
@@ -158,10 +184,14 @@ def stats_dashboard():
         'stock_stats': most_traded_stats,
         'most_profitable_stats': most_profitable_stats,
         'equity_curve': equity_curve,
-        'trade_bars': trade_bars,  # 👈 Add this to template context for daily bars
-        'weekly_bars': weekly_bars, # context for weekly bars
-        'monthly_bars': monthly_bars,  # context for monthly bars
-        'last_computed': datetime.now().strftime("%d-%b-%Y %H:%M:%S")
+        'trade_bars': trade_bars,
+        'weekly_bars': weekly_bars,
+        'monthly_bars': monthly_bars,
+        'last_computed': datetime.now().strftime("%d-%b-%Y %H:%M:%S"),
+        'market': market,
+        'currency': currency,
+        'has_us_trades': has_us_trades,
+        'filter_range': filter_range,
     }
 
     cache.set(cache_key, context, timeout=300)  # Cache for 5 minutes
@@ -172,6 +202,7 @@ def stats_dashboard():
 @login_required
 def refresh_stats():
     filter_range = request.args.get('range', 'all_time')
-    cache_key = f"stats:{current_user.id}:{filter_range}"
+    market = request.args.get('market', 'India')
+    cache_key = f"stats:{current_user.id}:{filter_range}:{market}"
     cache.delete(cache_key)
-    return redirect(url_for('stats.stats_dashboard', range=filter_range))
+    return redirect(url_for('stats.stats_dashboard', range=filter_range, market=market))

@@ -1,0 +1,461 @@
+{% extends 'base_authenticated.html' %}
+{% block title %}Elliott Wave Theory — Complete Guide{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-8">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between gap-4 mb-8 pb-6 border-b border-gray-100 dark:border-slate-800">
+        <div>
+            <div class="flex items-center gap-2 mb-1">
+                <a href="{{ url_for('elliott_wave_screener.elliott_wave_view') }}"
+                   class="text-xs font-black text-indigo-600 dark:text-indigo-400 hover:underline uppercase flex items-center gap-1">
+                    ← Back to India Screener
+                </a>
+                <span class="text-gray-300 dark:text-slate-700">|</span>
+                <a href="{{ url_for('elliott_wave_screener_us.elliott_wave_us_view') }}"
+                   class="text-xs font-black text-blue-600 dark:text-blue-400 hover:underline uppercase flex items-center gap-1">
+                    US Screener →
+                </a>
+            </div>
+            <h1 class="text-2xl font-black text-indigo-950 dark:text-indigo-300 uppercase tracking-tight">
+                〰️ Elliott Wave Theory — Complete Guide
+            </h1>
+            <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                From first principles to advanced wave counting, Fibonacci relationships, and practical trading rules.
+            </p>
+        </div>
+        <a href="{{ url_for('elliott_wave_screener.elliott_wave_view') }}"
+           class="bg-indigo-600 text-white px-5 py-2 rounded-xl text-xs font-black uppercase hover:bg-indigo-700 transition shadow-lg shrink-0">
+            Launch Screener 🌊
+        </a>
+    </div>
+
+    <!-- Table of Contents -->
+    <div class="bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/30 rounded-2xl p-5 mb-10">
+        <h2 class="text-xs font-black uppercase text-indigo-700 dark:text-indigo-300 mb-3">Contents</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs text-indigo-600 dark:text-indigo-400 font-semibold">
+            <a href="#history" class="hover:underline">1. History & Origin</a>
+            <a href="#core-structure" class="hover:underline">2. The Core 5-3 Wave Structure</a>
+            <a href="#impulse-rules" class="hover:underline">3. Impulse Wave Rules (Non-Negotiable)</a>
+            <a href="#corrective-waves" class="hover:underline">4. Corrective Wave Patterns</a>
+            <a href="#fibonacci" class="hover:underline">5. Fibonacci Relationships</a>
+            <a href="#degrees" class="hover:underline">6. Wave Degrees & Timeframes</a>
+            <a href="#alternation" class="hover:underline">7. The Guideline of Alternation</a>
+            <a href="#channel" class="hover:underline">8. Channelling Technique</a>
+            <a href="#psychology" class="hover:underline">9. Market Psychology per Wave</a>
+            <a href="#advanced" class="hover:underline">10. Advanced Patterns</a>
+            <a href="#invalidation" class="hover:underline">11. Invalidation Rules</a>
+            <a href="#practical" class="hover:underline">12. Practical Trading Rules</a>
+        </div>
+    </div>
+
+    <!-- 1. History -->
+    <div id="history" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-indigo-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">1. History & Origin</h2>
+        </div>
+        <div class="space-y-3 text-xs text-gray-600 dark:text-slate-300 leading-relaxed">
+            <p><strong class="text-gray-900 dark:text-slate-100">Ralph Nelson Elliott</strong> (1871–1948) was an American accountant who, while recovering from illness in the 1930s, spent years studying 75 years of stock market data. In 1938 he published <em>The Wave Principle</em> and later <em>Nature's Law — The Secret of the Universe</em> (1946), arguing that stock market prices move in recognisable, repetitive patterns driven by collective investor psychology.</p>
+            <p>Elliott was influenced by <strong>Charles Dow's trend theory</strong> but went further, claiming markets unfold in a specific fractal sequence that mirrors patterns found throughout nature — from seashell spirals to leaf arrangements — all governed by the <strong>Fibonacci sequence</strong>.</p>
+            <p>The theory was largely ignored until <strong>Robert Prechter</strong> popularised it in the 1970s–80s through his book <em>Elliott Wave Principle</em> (co-authored with A.J. Frost), which correctly called the great bull market of the 1980s and remains the definitive modern reference.</p>
+            <div class="bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/30 rounded-xl p-3 text-[11px] mt-2">
+                <strong class="text-amber-700 dark:text-amber-300">Key Insight:</strong> Elliott Wave is not a mechanical trading system — it is a <strong>framework for understanding crowd psychology</strong> as it cycles between optimism (impulse) and pessimism (correction) across all timeframes simultaneously.
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Core Structure -->
+    <div id="core-structure" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">2. The Core 5-3 Wave Structure</h2>
+        </div>
+        <div class="space-y-4 text-xs text-gray-600 dark:text-slate-300 leading-relaxed">
+            <p>Elliott observed that markets move in a complete cycle of <strong>8 waves: 5 waves in the direction of the main trend (impulse), followed by 3 waves against it (correction)</strong>.</p>
+
+            <!-- Wave diagram (ASCII art in styled pre block) -->
+            <div class="bg-gray-50 dark:bg-slate-800/60 rounded-xl p-4 font-mono text-[11px] text-gray-700 dark:text-slate-300 overflow-x-auto">
+<pre>
+                    ③
+               ①       ⑤
+         ①           ③       ①
+                 ②       ④           Ⓐ   Ⓒ
+                                   Ⓑ
+
+  Impulse (Motive): Waves 1, 2, 3, 4, 5
+  Correction:       Waves A, B, C
+</pre>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+                <div class="bg-indigo-50 dark:bg-indigo-950/20 rounded-xl p-4 border border-indigo-100 dark:border-indigo-900/30">
+                    <p class="font-black text-indigo-700 dark:text-indigo-300 mb-2 text-sm">📈 Impulse Waves (Motive)</p>
+                    <ul class="space-y-1.5 text-[11px]">
+                        <li><strong class="text-indigo-700 dark:text-indigo-300">Wave 1:</strong> First advance. Few notice it — often dismissed as a bear market rally. Low volume initially.</li>
+                        <li><strong class="text-indigo-700 dark:text-indigo-300">Wave 2:</strong> Retracement of Wave 1, often deep (50–61.8%). Feels like the uptrend failed. <em>Never retraces beyond Wave 1 start.</em></li>
+                        <li><strong class="text-indigo-700 dark:text-indigo-300">Wave 3:</strong> The strongest, longest wave. Broad participation, surging volume, strong momentum. <em>Never the shortest impulse wave.</em></li>
+                        <li><strong class="text-indigo-700 dark:text-indigo-300">Wave 4:</strong> Sideways correction. Shallow (38.2%). Often a triangle or flat. <em>Never overlaps Wave 1 price territory.</em></li>
+                        <li><strong class="text-indigo-700 dark:text-indigo-300">Wave 5:</strong> Final push. Narrowing breadth, diverging momentum indicators (RSI, MACD). Sentiment at extreme euphoria.</li>
+                    </ul>
+                </div>
+                <div class="bg-rose-50 dark:bg-rose-950/20 rounded-xl p-4 border border-rose-100 dark:border-rose-900/30">
+                    <p class="font-black text-rose-700 dark:text-rose-300 mb-2 text-sm">📉 Corrective Waves (A-B-C)</p>
+                    <ul class="space-y-1.5 text-[11px]">
+                        <li><strong class="text-rose-700 dark:text-rose-300">Wave A:</strong> First leg down after the 5-wave impulse. Many still see it as a pullback in a continuing uptrend.</li>
+                        <li><strong class="text-rose-700 dark:text-rose-300">Wave B:</strong> Partial recovery — a bull trap. Volume typically lower than Wave A. The most dangerous wave to trade.</li>
+                        <li><strong class="text-rose-700 dark:text-rose-300">Wave C:</strong> Final decline, often equal to or 1.618× Wave A. Widespread bearish sentiment. This is where the next impulse begins.</li>
+                    </ul>
+                    <p class="mt-3 text-[10px] text-rose-500 dark:text-rose-400 font-bold uppercase">The end of Wave C = the highest-probability long entry for the next impulse cycle.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Impulse Rules -->
+    <div id="impulse-rules" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-red-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">3. Impulse Wave Rules — Non-Negotiable</h2>
+        </div>
+        <p class="text-xs text-gray-500 dark:text-slate-400 mb-4">These are hard rules. If any is violated, the wave count is wrong and must be re-labelled.</p>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">Rule</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-red-500">Constraint</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">Why It Exists</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-slate-800 text-gray-600 dark:text-slate-300">
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Rule 1</td>
+                        <td class="px-4 py-3 font-bold text-red-500">Wave 2 never retraces beyond the start of Wave 1</td>
+                        <td class="px-4 py-3">If it did, the original trend has reversed — it's a new Wave 1 downward, not a correction.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Rule 2</td>
+                        <td class="px-4 py-3 font-bold text-red-500">Wave 3 is never the shortest of waves 1, 3, and 5</td>
+                        <td class="px-4 py-3">Wave 3 carries the broadest institutional participation. It is almost always the most powerful.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Rule 3</td>
+                        <td class="px-4 py-3 font-bold text-red-500">Wave 4 never overlaps into Wave 1 price territory</td>
+                        <td class="px-4 py-3">Wave 4 corrects within the range of Wave 3. Overlap indicates a corrective rather than an impulse structure.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-4 bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 rounded-xl p-3 text-[11px] text-red-700 dark:text-red-300">
+            <strong>Important:</strong> These 3 rules are the only objective rules in Elliott Wave analysis. Everything else — Fibonacci targets, wave length relationships, correction depth — are <em>guidelines</em> with varying probability, not rules.
+        </div>
+    </div>
+
+    <!-- 4. Corrective Waves -->
+    <div id="corrective-waves" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">4. Corrective Wave Patterns</h2>
+        </div>
+        <p class="text-xs text-gray-500 dark:text-slate-400 mb-4">Corrections are more complex and variable than impulse waves. There are 4 main types.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="border border-gray-100 dark:border-slate-800 rounded-xl p-4">
+                <p class="font-black text-sm text-gray-800 dark:text-slate-200 mb-2">🔷 Zigzag (5-3-5)</p>
+                <p class="text-xs text-gray-600 dark:text-slate-300">The sharpest correction. Waves A and C each subdivide into 5 waves. Wave B retraces only 38–79% of Wave A. Commonly seen in Wave 2 positions. <strong>Most easily identifiable — and what our screener detects.</strong></p>
+                <p class="text-[10px] mt-2 text-indigo-600 dark:text-indigo-400 font-bold">Structure: A(5)–B(3)–C(5)</p>
+            </div>
+            <div class="border border-gray-100 dark:border-slate-800 rounded-xl p-4">
+                <p class="font-black text-sm text-gray-800 dark:text-slate-200 mb-2">🔷 Flat (3-3-5)</p>
+                <p class="text-xs text-gray-600 dark:text-slate-300">A sideways correction. Wave B retraces back to the start of Wave A (or beyond in an "expanded flat"). Wave C equals Wave A in length. Commonly seen in Wave 4 positions, indicating the market is strong.</p>
+                <p class="text-[10px] mt-2 text-indigo-600 dark:text-indigo-400 font-bold">Structure: A(3)–B(3)–C(5)</p>
+            </div>
+            <div class="border border-gray-100 dark:border-slate-800 rounded-xl p-4">
+                <p class="font-black text-sm text-gray-800 dark:text-slate-200 mb-2">🔷 Triangle (3-3-3-3-3)</p>
+                <p class="text-xs text-gray-600 dark:text-slate-300">Five overlapping waves (A–B–C–D–E) that contract into a triangle. Always precedes the final move in the direction of the larger trend. Almost exclusively found in Wave 4 or Wave B. After the apex, a "thrust" occurs equal to the widest part of the triangle.</p>
+                <p class="text-[10px] mt-2 text-indigo-600 dark:text-indigo-400 font-bold">Structure: A–B–C–D–E (each a 3)</p>
+            </div>
+            <div class="border border-gray-100 dark:border-slate-800 rounded-xl p-4">
+                <p class="font-black text-sm text-gray-800 dark:text-slate-200 mb-2">🔷 Complex Corrections (W-X-Y)</p>
+                <p class="text-xs text-gray-600 dark:text-slate-300">Two or three simple corrections joined by an intervening "X" wave. Creates long, sideways consolidations that often confuse traders. These are the hardest to count and trade. If you can't identify the pattern, stand aside.</p>
+                <p class="text-[10px] mt-2 text-indigo-600 dark:text-indigo-400 font-bold">Structure: W–X–Y (or W–X–Y–X–Z)</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. Fibonacci -->
+    <div id="fibonacci" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-purple-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">5. Fibonacci Relationships</h2>
+        </div>
+        <p class="text-xs text-gray-500 dark:text-slate-400 mb-4">The Fibonacci sequence (0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89…) produces ratios — 0.618, 0.382, 1.618 — that appear throughout Elliott Wave structures. These are <em>probability zones</em>, not exact targets.</p>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">Wave</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-purple-500">Common Retracement</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-indigo-500">Common Extension / Target</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">Notes</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-slate-800 text-gray-600 dark:text-slate-300">
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Wave 2</td>
+                        <td class="px-4 py-3 font-bold text-purple-600 dark:text-purple-300">50%, 61.8% of Wave 1</td>
+                        <td class="px-4 py-3">—</td>
+                        <td class="px-4 py-3">Deep retracement is bullish — market is rebuilding energy. Must not breach Wave 1 start.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Wave 3</td>
+                        <td class="px-4 py-3">—</td>
+                        <td class="px-4 py-3 font-bold text-indigo-600 dark:text-indigo-300">1.618×, 2.618×, 4.236× Wave 1</td>
+                        <td class="px-4 py-3">The 1.618× extension of Wave 1 from the Wave 2 low is the most common Wave 3 target. Our screener uses this.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Wave 4</td>
+                        <td class="px-4 py-3 font-bold text-purple-600 dark:text-purple-300">38.2% of Wave 3</td>
+                        <td class="px-4 py-3">—</td>
+                        <td class="px-4 py-3">Shallow retrace. If Wave 2 was deep (zigzag), Wave 4 tends to be shallow (flat/triangle) — Alternation Rule.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Wave 5</td>
+                        <td class="px-4 py-3">—</td>
+                        <td class="px-4 py-3 font-bold text-indigo-600 dark:text-indigo-300">Equal to Wave 1, or 0.618× Wave 1</td>
+                        <td class="px-4 py-3">If Wave 3 was extended, Waves 1 and 5 tend toward equality. Momentum divergence at Wave 5 high = warning.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Wave C</td>
+                        <td class="px-4 py-3">—</td>
+                        <td class="px-4 py-3 font-bold text-rose-600 dark:text-rose-300">Equal to Wave A, or 1.618× Wave A</td>
+                        <td class="px-4 py-3">Wave C termination zone. The end of Wave C = best long entry for the next impulse cycle.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-4 p-3 bg-purple-50 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-900/30 rounded-xl text-[11px] text-purple-700 dark:text-purple-300">
+            <strong>Golden Ratio Insight:</strong> The ratio 1.618 (φ, Phi) appears when you divide any Fibonacci number by the one before it (89÷55 = 1.618). Its inverse, 0.618, appears when dividing any Fibonacci number by the one after it. The ratio 0.382 = 1 − 0.618. These are the building blocks of all Fibonacci tools in trading.
+        </div>
+    </div>
+
+    <!-- 6. Wave Degrees -->
+    <div id="degrees" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-teal-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">6. Wave Degrees & Timeframes</h2>
+        </div>
+        <p class="text-xs text-gray-600 dark:text-slate-300 mb-4">Elliott Wave is <strong>fractal</strong> — the same 5-3 structure appears at every timeframe simultaneously. Each wave at a larger degree contains a complete 5-3 cycle within it.</p>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">Degree Name</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-teal-500">Timeframe</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">Duration (approx.)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-slate-800 text-gray-600 dark:text-slate-300">
+                    <tr><td class="px-4 py-3 font-bold">Grand Supercycle</td><td class="px-4 py-3">Monthly/Yearly</td><td class="px-4 py-3">Centuries</td></tr>
+                    <tr><td class="px-4 py-3 font-bold">Supercycle</td><td class="px-4 py-3">Monthly</td><td class="px-4 py-3">Decades</td></tr>
+                    <tr><td class="px-4 py-3 font-bold">Cycle</td><td class="px-4 py-3">Weekly</td><td class="px-4 py-3">Years</td></tr>
+                    <tr><td class="px-4 py-3 font-bold">Primary</td><td class="px-4 py-3">Daily/Weekly</td><td class="px-4 py-3">Months to years</td></tr>
+                    <tr class="bg-indigo-50/50 dark:bg-indigo-950/10">
+                        <td class="px-4 py-3 font-bold text-indigo-700 dark:text-indigo-300">Intermediate ★</td>
+                        <td class="px-4 py-3 font-bold text-indigo-700 dark:text-indigo-300">Daily</td>
+                        <td class="px-4 py-3 font-bold text-indigo-700 dark:text-indigo-300">Weeks to months — Our screener operates here</td>
+                    </tr>
+                    <tr><td class="px-4 py-3 font-bold">Minor</td><td class="px-4 py-3">Hourly/4H</td><td class="px-4 py-3">Days to weeks</td></tr>
+                    <tr><td class="px-4 py-3 font-bold">Minute</td><td class="px-4 py-3">15m–1H</td><td class="px-4 py-3">Hours to days</td></tr>
+                    <tr><td class="px-4 py-3 font-bold">Minuette</td><td class="px-4 py-3">1m–5m</td><td class="px-4 py-3">Minutes</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-4 p-3 bg-teal-50 dark:bg-teal-900/10 border border-teal-100 dark:border-teal-900/30 rounded-xl text-[11px] text-teal-700 dark:text-teal-300">
+            <strong>Practical Rule:</strong> When waves align across multiple degrees (a daily Wave 2 completes inside a weekly Wave 2 completion), the signal has the highest probability. This is called <em>degree confluence</em>.
+        </div>
+    </div>
+
+    <!-- 7. Alternation -->
+    <div id="alternation" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-orange-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">7. The Guideline of Alternation</h2>
+        </div>
+        <div class="text-xs text-gray-600 dark:text-slate-300 leading-relaxed space-y-3">
+            <p><strong class="text-gray-900 dark:text-slate-100">Definition:</strong> If Wave 2 is a simple sharp correction (zigzag), expect Wave 4 to be complex and sideways (flat or triangle) — and vice versa. Markets rarely produce the same corrective pattern in consecutive positions.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-orange-50 dark:bg-orange-900/10 border border-orange-100 dark:border-orange-900/30 rounded-xl p-3">
+                    <p class="font-bold text-orange-700 dark:text-orange-300 mb-1">If Wave 2 is:</p>
+                    <ul class="space-y-1 text-[11px]">
+                        <li>→ Sharp (zigzag, deep 61.8%) → Wave 4 likely Flat/Triangle (shallow, sideways)</li>
+                        <li>→ Simple and quick → Wave 4 likely complex and time-consuming</li>
+                    </ul>
+                </div>
+                <div class="bg-orange-50 dark:bg-orange-900/10 border border-orange-100 dark:border-orange-900/30 rounded-xl p-3">
+                    <p class="font-bold text-orange-700 dark:text-orange-300 mb-1">Trading Application:</p>
+                    <ul class="space-y-1 text-[11px]">
+                        <li>→ After a deep Wave 2 (61.8%+ retracement), expect a strong Wave 3 breakout</li>
+                        <li>→ Shallow Wave 2 often means weaker Wave 3</li>
+                        <li>→ Wave 4 triangle = final thrust in Wave 5 is imminent</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 8. Channelling -->
+    <div id="channel" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-cyan-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">8. Channelling Technique</h2>
+        </div>
+        <div class="text-xs text-gray-600 dark:text-slate-300 leading-relaxed space-y-3">
+            <p>Elliott used parallel trendline channels to:</p>
+            <ul class="list-disc ml-5 space-y-1">
+                <li><strong>Forecast Wave 3 and Wave 5 targets</strong> — a channel drawn across Wave 1 and Wave 2 ends projects where Wave 3 ends</li>
+                <li><strong>Confirm wave counts</strong> — waves that fit neatly inside a channel support the count</li>
+                <li><strong>Identify Wave 5 failure</strong> — if Wave 5 fails to reach the upper channel line, the correction that follows is usually severe</li>
+            </ul>
+            <div class="bg-cyan-50 dark:bg-cyan-900/10 border border-cyan-100 dark:border-cyan-900/30 rounded-xl p-3 mt-2 text-[11px]">
+                <strong>Base Channel:</strong> Draw a line from Wave 0 (origin) to Wave 2 low, then a parallel through Wave 1 high. Wave 3 often breaks above this channel explosively — confirming the Wave 3 is underway.
+            </div>
+        </div>
+    </div>
+
+    <!-- 9. Psychology -->
+    <div id="psychology" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-pink-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">9. Market Psychology Per Wave</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">Wave</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-pink-500">Dominant Emotion</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">What Most Traders Do</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-indigo-500">What Smart Traders Do</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-slate-800 text-gray-600 dark:text-slate-300">
+                    <tr><td class="px-4 py-3 font-bold text-indigo-700 dark:text-indigo-300">Wave 1</td><td class="px-4 py-3">Disbelief</td><td class="px-4 py-3">Ignore or short — "just a bounce"</td><td class="px-4 py-3">Begin accumulating quietly</td></tr>
+                    <tr><td class="px-4 py-3 font-bold text-red-500">Wave 2</td><td class="px-4 py-3">Fear &amp; doubt</td><td class="px-4 py-3">Sell — "the rally failed"</td><td class="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">BUY — this is the screener's target entry</td></tr>
+                    <tr><td class="px-4 py-3 font-bold text-indigo-700 dark:text-indigo-300">Wave 3</td><td class="px-4 py-3">Greed / FOMO</td><td class="px-4 py-3">Chase at the top</td><td class="px-4 py-3">Hold and add on pullbacks within Wave 3</td></tr>
+                    <tr><td class="px-4 py-3 font-bold text-amber-600">Wave 4</td><td class="px-4 py-3">Frustration</td><td class="px-4 py-3">Sell at breakeven — "it's rolling over"</td><td class="px-4 py-3">Hold — it's a brief pause before Wave 5</td></tr>
+                    <tr><td class="px-4 py-3 font-bold text-indigo-700 dark:text-indigo-300">Wave 5</td><td class="px-4 py-3">Euphoria</td><td class="px-4 py-3">Buy — "this will never stop"</td><td class="px-4 py-3">Start booking profits, watch for divergence</td></tr>
+                    <tr><td class="px-4 py-3 font-bold text-rose-500">Wave A</td><td class="px-4 py-3">Confusion</td><td class="px-4 py-3">Buy the "dip"</td><td class="px-4 py-3">Lighten up / stop out</td></tr>
+                    <tr><td class="px-4 py-3 font-bold text-rose-500">Wave B</td><td class="px-4 py-3">False hope</td><td class="px-4 py-3">Buy — "the uptrend resumed"</td><td class="px-4 py-3">Recognise the bull trap, stay out</td></tr>
+                    <tr><td class="px-4 py-3 font-bold text-rose-500">Wave C</td><td class="px-4 py-3">Capitulation</td><td class="px-4 py-3">Sell everything / panic</td><td class="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">Build watchlist for the next Wave 1–2 setup</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 10. Advanced Patterns -->
+    <div id="advanced" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-violet-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">10. Advanced Patterns</h2>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-gray-600 dark:text-slate-300">
+            <div class="border border-gray-100 dark:border-slate-800 rounded-xl p-4">
+                <p class="font-black text-sm text-violet-700 dark:text-violet-300 mb-2">Extended Waves</p>
+                <p>One of the three impulse waves (1, 3, or 5) will often be "extended" — much longer than the other two, containing 9 sub-waves instead of 5. In equity markets, <strong>Wave 3 is most commonly extended</strong>. Commodity markets often see Wave 5 extensions. Identifying the extended wave tells you which waves are still to come.</p>
+            </div>
+            <div class="border border-gray-100 dark:border-slate-800 rounded-xl p-4">
+                <p class="font-black text-sm text-violet-700 dark:text-violet-300 mb-2">Diagonal Triangles</p>
+                <p>5-wave structures where waves 1–2 or 3–4 overlap — resembling a wedge. <strong>Leading Diagonals</strong> appear in Wave 1 position (rare). <strong>Ending Diagonals</strong> appear in Wave 5 (or Wave C) and signal the end of the move with a sharp reversal. All sub-waves are 3s. Volume contracts throughout.</p>
+            </div>
+            <div class="border border-gray-100 dark:border-slate-800 rounded-xl p-4">
+                <p class="font-black text-sm text-violet-700 dark:text-violet-300 mb-2">Truncated Wave 5</p>
+                <p>Wave 5 fails to exceed the Wave 3 high (equity weakness, not a counting error). Signals an extremely bearish environment ahead. The subsequent Wave A of the correction will often be violent. Watch for heavy volume on Wave 5 failure.</p>
+            </div>
+            <div class="border border-gray-100 dark:border-slate-800 rounded-xl p-4">
+                <p class="font-black text-sm text-violet-700 dark:text-violet-300 mb-2">Running Corrections</p>
+                <p>A flat correction where Wave B extends beyond the start of Wave A, and Wave C fails to reach the Wave A end. Signals extreme underlying strength — the trend is so powerful that the correction can barely make progress. Bullish context only.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 11. Invalidation -->
+    <div id="invalidation" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-red-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">11. Invalidation Rules</h2>
+        </div>
+        <div class="text-xs text-gray-600 dark:text-slate-300 leading-relaxed space-y-3">
+            <p>Every Elliott Wave trade requires a clear invalidation level — the price that proves your wave count is wrong. <strong>This is your stop-loss.</strong></p>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-xs">
+                    <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800">
+                        <tr>
+                            <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">Trade Setup</th>
+                            <th class="px-4 py-3 text-left font-bold uppercase text-red-500">Invalidation Level (Hard Stop)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 dark:divide-slate-800">
+                        <tr><td class="px-4 py-3 font-bold">Buying end of Wave 2 (our screener)</td><td class="px-4 py-3 text-red-500 font-bold">Close below Wave 2 low (Wave 1 origin must hold)</td></tr>
+                        <tr><td class="px-4 py-3 font-bold">Buying end of Wave 4</td><td class="px-4 py-3 text-red-500 font-bold">Close below Wave 1 high (Wave 4 cannot overlap Wave 1)</td></tr>
+                        <tr><td class="px-4 py-3 font-bold">Selling end of Wave 5</td><td class="px-4 py-3 text-red-500 font-bold">New high above Wave 5 peak</td></tr>
+                        <tr><td class="px-4 py-3 font-bold">Buying end of Wave C</td><td class="px-4 py-3 text-red-500 font-bold">New low below Wave C low</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 12. Practical Rules -->
+    <div id="practical" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">12. Practical Trading Rules</h2>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-gray-600 dark:text-slate-300">
+            <div class="bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-100 dark:border-emerald-900/30 rounded-xl p-4">
+                <p class="font-black text-emerald-700 dark:text-emerald-300 mb-2">✅ High-Probability Setup Rules</p>
+                <ul class="space-y-1.5">
+                    <li>→ Trade Wave 3 entries only — it is the most reliable and profitable wave</li>
+                    <li>→ Wave 2 retrace of 50–61.8% with RSI reset to 40–50 is the ideal entry zone</li>
+                    <li>→ Require the stock to be above EMA 200 — confirms you are in a larger uptrend (Intermediate degree)</li>
+                    <li>→ Volume should contract during Wave 2 and expand on Wave 3 breakout</li>
+                    <li>→ R:R of minimum 1.5:1 to W3 target (1.618× W1) before entering</li>
+                    <li>→ A stock appearing in multiple engines = higher confidence (wave count agreed by multiple methods)</li>
+                </ul>
+            </div>
+            <div class="bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/30 rounded-xl p-4">
+                <p class="font-black text-red-700 dark:text-red-300 mb-2">❌ Rules to Avoid Mistakes</p>
+                <ul class="space-y-1.5">
+                    <li>→ Never buy Wave B — it is a bull trap inside a corrective A-B-C</li>
+                    <li>→ Never chase Wave 3 after a large gap — wait for the first pullback (sub-wave 2 of Wave 3)</li>
+                    <li>→ If you can't label it cleanly, don't trade it</li>
+                    <li>→ Do not hold through Wave 5 top — book profits before RSI divergence becomes extreme</li>
+                    <li>→ Never add to a losing position hoping the wave count was right</li>
+                    <li>→ Avoid trading ending diagonals (Wave 5 wedges) — the reversal can be violent and fast</li>
+                </ul>
+            </div>
+        </div>
+        <div class="mt-4 p-3 bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-900/30 rounded-xl text-[11px] text-indigo-700 dark:text-indigo-300">
+            <strong>Recommended reading:</strong> Elliott Wave Principle by Frost &amp; Prechter (1978) — the definitive text. For practical application: <em>Beautiful Pictures</em> by Glenn Neely (extends Elliott into NeoWave theory for complex structures).
+        </div>
+    </div>
+
+    <!-- Footer nav -->
+    <div class="flex items-center justify-between pt-6 border-t border-gray-100 dark:border-slate-800">
+        <a href="{{ url_for('elliott_wave_screener.elliott_wave_view') }}"
+           class="text-xs font-black text-indigo-600 dark:text-indigo-400 hover:underline uppercase">
+            ← India Screener
+        </a>
+        <a href="{{ url_for('elliott_wave_screener.elliott_wave_screener_guide') }}"
+           class="bg-indigo-600 text-white px-5 py-2 rounded-xl text-xs font-black uppercase hover:bg-indigo-700 transition shadow-lg">
+            How to Use Our Screener →
+        </a>
+        <a href="{{ url_for('elliott_wave_screener_us.elliott_wave_us_view') }}"
+           class="text-xs font-black text-blue-600 dark:text-blue-400 hover:underline uppercase">
+            US Screener →
+        </a>
+    </div>
+
+</div>
+{% endblock %}

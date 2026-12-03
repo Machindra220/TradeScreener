@@ -165,7 +165,11 @@ def get_chart_telemetry_us(symbol):
 
         # Trim outputs down to the requested display range to keep payloads lightweight
         range_start = combined.index[-1] - pd.DateOffset(months=range_cfg["months"])
-        display = combined[combined.index >= range_start]
+        display = combined[combined.index >= range_start].copy()
+        # Fill any NaN in indicator columns so LightweightCharts never receives null
+        for _col in ['ema10','ema20','ema50','ema100','ema150','ema200',
+                     'rs_sma10','rs_ema21','rs_sma50']:
+            display[_col] = display[_col].bfill().ffill()
 
         series_data = {
             "candles": [], "ema10": [], "ema20": [], "ema50": [], "ema100": [], "ema150": [], "ema200": [],

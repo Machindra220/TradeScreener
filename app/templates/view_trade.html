@@ -1,4 +1,4 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
 {% block title %}Trade Details{% endblock %}
 {% block content %}
 <div class="max-w-6xl mx-auto px-4 py-8">
@@ -12,6 +12,14 @@
             </span>
         </h2>
         <p class="text-gray-400 dark:text-slate-500 text-[10px] font-bold uppercase tracking-widest mt-2">Transaction Ledger & Performance</p>
+        <div class="mt-2 flex items-center justify-center gap-2">
+          <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase border
+            {% if (trade.market or 'India') == 'US' %}bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800{% else %}bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800{% endif %}">
+            {{ '🇺🇸 US ($)' if (trade.market or 'India') == 'US' else '🇮🇳 India (₹)' }}
+          </span>
+          <a href="{{ url_for('trades.edit_trade', trade_id=trade.id) }}"
+             class="text-[9px] font-bold text-gray-400 dark:text-slate-500 hover:text-indigo-500 transition underline">Change Market</a>
+        </div>
     </div>
 
     <!-- 🔔 Flash Messages -->
@@ -30,7 +38,7 @@
             <div class="text-xl font-black">
                 {% if pnl is not none %}
                     <span class="{{ 'text-green-600 dark:text-emerald-400' if pnl >= 0 else 'text-red-600 dark:text-red-400' }}">
-                        {{ '₹' if pnl >= 0 else '-₹' }}{{ pnl|abs }}
+                        {{ currency if pnl >= 0 else '-' ~ currency }}{{ pnl|abs }}
                     </span>
                 {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
             </div>
@@ -74,7 +82,7 @@
               </div>
 
               <div>
-                <label for="buy_price" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Buy Price</label>
+                <label for="buy_price" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Buy Price ({{ currency }})</label>
                 <input type="number" step="0.01" name="price" id="buy_price" required
                        class="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 rounded-xl outline-none transition-all font-semibold text-xs">
               </div>
@@ -119,7 +127,7 @@
               </div>
 
               <div>
-                <label for="sell_price" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Sell Price</label>
+                <label for="sell_price" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Sell Price ({{ currency }})</label>
                 <input type="number" step="0.01" name="price" id="sell_price" required
                        class="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 focus:border-red-500 focus:ring-2 focus:ring-red-500/10 rounded-xl outline-none transition-all font-semibold text-xs">
               </div>
@@ -167,12 +175,12 @@
           <table class="w-full text-left text-xs border-collapse">
             <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
               <tr>
-                <th class="px-6 py-4">Date</th>
-                <th class="px-6 py-4 text-center">Qty</th>
-                <th class="px-6 py-4">Price</th>
-                <th class="px-6 py-4">Invested</th>
-                <th class="px-6 py-4">Note</th>
-                <th class="px-6 py-4 text-right">Actions</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Date</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Qty</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Price</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Invested</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Note</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-50 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
@@ -180,8 +188,8 @@
               <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors group">
                 <td class="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{{ e.date.strftime('%d %b %Y') }}</td>
                 <td class="px-6 py-4 font-bold text-center font-mono text-gray-900 dark:text-slate-100">{{ e.quantity }}</td>
-                <td class="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">₹{{ e.price }}</td>
-                <td class="px-6 py-4 font-black text-indigo-600 dark:text-indigo-400">₹{{ e.invested_amount }}</td>
+                <td class="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{{ currency }}{{ "%.2f"|format(e.price|float) }}</td>
+                <td class="px-6 py-4 font-black text-indigo-600 dark:text-indigo-400">{{ currency }}{{ "%.2f"|format(e.invested_amount|float) }}</td>
                 <td class="px-6 py-4 text-gray-500 dark:text-slate-400 italic max-w-xs truncate" title="{{ e.note }}">{{ e.note or '—' }}</td>
                 <td class="px-6 py-4 text-right whitespace-nowrap">
                   <div class="flex justify-end gap-1">
@@ -216,12 +224,12 @@
           <table class="w-full text-left text-xs border-collapse">
             <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
               <tr>
-                <th class="px-6 py-4">Date</th>
-                <th class="px-6 py-4 text-center">Qty</th>
-                <th class="px-6 py-4">Price</th>
-                <th class="px-6 py-4">Exited</th>
-                <th class="px-6 py-4">Note</th>
-                <th class="px-6 py-4 text-right">Actions</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Date</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Qty</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Price</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Exited</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Note</th>
+                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-50 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
@@ -229,8 +237,8 @@
               <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors group">
                 <td class="px-6 py-4 text-gray-500 dark:text-slate-400 font-medium">{{ x.date.strftime('%d %b %Y') }}</td>
                 <td class="px-6 py-4 font-bold text-center font-mono text-gray-900 dark:text-slate-100">{{ x.quantity }}</td>
-                <td class="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">₹{{ x.price }}</td>
-                <td class="px-6 py-4 font-black text-rose-600 dark:text-rose-400">₹{{ x.exit_amount }}</td>
+                <td class="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{{ currency }}{{ "%.2f"|format(x.price|float) }}</td>
+                <td class="px-6 py-4 font-black text-rose-600 dark:text-rose-400">{{ currency }}{{ "%.2f"|format(x.exit_amount|float) }}</td>
                 <td class="px-6 py-4 text-gray-500 dark:text-slate-400 italic max-w-xs truncate" title="{{ x.note }}">{{ x.note or '—' }}</td>
                 <td class="px-6 py-4 text-right whitespace-nowrap">
                   <div class="flex justify-end gap-1">

@@ -1,4 +1,5 @@
 {% extends 'base_authenticated.html' %}
+{% block title %}Combined NSE + US Chart{% endblock %}
 {% block content %}
 <div id="rs-workspace-root" class="max-w-7xl mx-auto px-4 py-4 space-y-3">
 
@@ -181,33 +182,33 @@
     </div>
 
     <!-- BUY-CASE SIGNAL PANEL : directly below chart for immediate visibility -->
-    <div id="signal-panel" class="hidden bg-gradient-to-b from-emerald-950/40 to-gray-900 border border-emerald-800/40 rounded-xl px-4 py-3">
+    <div id="signal-panel" class="hidden bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 rounded-xl px-4 py-3">
         <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
-            <h4 class="text-[11px] font-black text-emerald-300 uppercase tracking-wider flex items-center gap-2">
+            <h4 class="text-[11px] font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-2">
                 ✅ Points Currently In The Bull Case
             </h4>
             <div class="flex items-center gap-3">
-                <span id="rs-outperf-label" class="hidden text-[10px] font-black tabular-nums text-gray-300 uppercase"></span>
-                <span id="signal-score" class="text-[10px] font-bold text-gray-400 uppercase"></span>
+                <span id="rs-outperf-label" class="hidden text-[10px] font-black tabular-nums text-gray-600 dark:text-gray-300 uppercase"></span>
+                <span id="signal-score" class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase"></span>
             </div>
         </div>
-        <ul id="signal-list" class="space-y-1.5 text-[12px] text-gray-300 list-none"></ul>
+        <ul id="signal-list" class="space-y-1.5 text-[12px] text-gray-700 dark:text-gray-300 list-none"></ul>
         <p id="signal-empty" class="hidden text-[12px] text-gray-500 italic">No bullish conditions are currently confirmed — see the risk flags instead.</p>
-        <div id="risk-block" class="hidden mt-3 pt-3 border-t border-gray-800/60">
-            <h4 class="text-[11px] font-black text-red-300 uppercase tracking-wider mb-2">⚠️ Points Against / Risk Flags</h4>
-            <ul id="risk-list" class="space-y-1.5 text-[12px] text-gray-400 list-none"></ul>
+        <div id="risk-block" class="hidden mt-3 pt-3 border-t border-gray-200 dark:border-gray-800/60">
+            <h4 class="text-[11px] font-black text-red-700 dark:text-red-300 uppercase tracking-wider mb-2">⚠️ Points Against / Risk Flags</h4>
+            <ul id="risk-list" class="space-y-1.5 text-[12px] text-gray-600 dark:text-gray-400 list-none"></ul>
         </div>
         <p class="mt-3 text-[10px] text-gray-500 italic">Generated automatically from price/trend/relative-strength/accumulation data on screen. This is a mechanical read of the indicators, not investment advice — always confirm with your own research.</p>
     </div>
 
     <!-- WHAT EACH PANE MEANS -->
-    <div class="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3">
-        <h4 class="text-[11px] font-black text-gray-300 uppercase tracking-wider mb-2">📋 What Each Pane Is Showing</h4>
-        <ul class="space-y-1.5 text-[12px] text-gray-400 list-none">
-            <li><span class="text-gray-200 font-bold">Price + EMAs —</span> Daily OHLC candles with five exponential moving averages (10/20/50/100/200) to read short-, medium-, and long-term trend. The background tint marks divergence-phase extremes (see below) so price action and relative strength can be read together without scanning down to a separate pane.</li>
-            <li><span class="text-gray-200 font-bold">RS Ratio + Benchmark + Accumulation —</span> Three indicators sharing one pane and one timeline. The RS Ratio family (right axis, green/blue/purple/amber) is stock price ÷ benchmark price — rising means the stock is gaining ground on the index; its 10 SMA / 21 EMA / 50 SMA confirm the trend isn't just noise. The Benchmark Index line (left axis, slate gray) is the raw S&amp;P 500 / Nifty 500 level, shown on its own real scale so you can read overall market regime alongside relative strength. The Accumulation/Distribution line (bottom overlay, cyan) is a running total of volume on up-days minus volume on down-days (OBV-style) — its absolute level doesn't matter, only its slope: rising means net buying pressure, falling means net selling pressure. Reading them together: RS rising, the benchmark flat or falling, and Accumulation rising is the strongest combination — outperformance backed by real buying, not a market-wide rally lifting everything.</li>
-            <li><span class="text-gray-200 font-bold">Background shading (both panes) —</span> Blue tint = "True Alpha" divergence phase (RS rising while the benchmark falls). Red tint = "Flushing" phase (RS and the benchmark falling together). No tint = a mixed/neutral phase.</li>
-            <li><span class="text-gray-200 font-bold">Green dot markers on price candles —</span> RS Ratio has risen for 4 consecutive sessions — an early relative-strength uptrend tell, placed directly on price so it's never hidden in a collapsed pane.</li>
+    <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3">
+        <h4 class="text-[11px] font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-2">📋 What Each Pane Is Showing</h4>
+        <ul class="space-y-1.5 text-[12px] text-gray-600 dark:text-gray-400 list-none">
+            <li><span class="text-gray-800 dark:text-gray-200 font-bold">Price + EMAs —</span> Daily OHLC candles with five exponential moving averages (10/20/50/100/200) to read short-, medium-, and long-term trend. The background tint marks divergence-phase extremes (see below) so price action and relative strength can be read together without scanning down to a separate pane.</li>
+            <li><span class="text-gray-800 dark:text-gray-200 font-bold">RS Ratio + Benchmark + Accumulation —</span> Three indicators sharing one pane and one timeline. The RS Ratio family (right axis, green/blue/purple/amber) is stock price ÷ benchmark price — rising means the stock is gaining ground on the index; its 10 SMA / 21 EMA / 50 SMA confirm the trend isn't just noise. The Benchmark Index line (left axis, slate gray) is the raw S&amp;P 500 / Nifty 500 level, shown on its own real scale so you can read overall market regime alongside relative strength. The Accumulation/Distribution line (bottom overlay, cyan) is a running total of volume on up-days minus volume on down-days (OBV-style) — its absolute level doesn't matter, only its slope: rising means net buying pressure, falling means net selling pressure. Reading them together: RS rising, the benchmark flat or falling, and Accumulation rising is the strongest combination — outperformance backed by real buying, not a market-wide rally lifting everything.</li>
+            <li><span class="text-gray-800 dark:text-gray-200 font-bold">Background shading (both panes) —</span> Blue tint = "True Alpha" divergence phase (RS rising while the benchmark falls). Red tint = "Flushing" phase (RS and the benchmark falling together). No tint = a mixed/neutral phase.</li>
+            <li><span class="text-gray-800 dark:text-gray-200 font-bold">Green dot markers on price candles —</span> RS Ratio has risen for 4 consecutive sessions — an early relative-strength uptrend tell, placed directly on price so it's never hidden in a collapsed pane.</li>
         </ul>
     </div>
 </div>

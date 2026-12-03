@@ -67,9 +67,16 @@ def _read_ticker_file(filepath):
     """Read CSV or XLSX — accept Symbol/Ticker column (case-insensitive)."""
     ext = os.path.splitext(filepath)[1].lower()
     try:
-        df = pd.read_excel(filepath) if ext in ('.xlsx', '.xls') else pd.read_csv(filepath)
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except UnicodeDecodeError:
+                df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Could not read file: {e}")
+    df.columns = [str(c).lstrip('﻿').strip() for c in df.columns]
     col_map = {c.lower(): c for c in df.columns}
     found   = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
     if found is None:

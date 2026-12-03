@@ -1,0 +1,780 @@
+﻿{% extends "base_authenticated.html" %}
+{% block title %}🕯️ Candlestick Screener — India{% endblock %}
+{% block content %}
+<style>
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+  .tf-btn[data-active="true"] { background: #4f46e5 !important; color: #fff !important; border-color: #4f46e5 !important; }
+  .filter-chip[data-active="true"] { background: #4f46e5 !important; color: #fff !important; border-color: #4f46e5 !important; }
+  .filter-bull[data-active="true"] { background: #059669 !important; color: #fff !important; border-color: #059669 !important; }
+  .filter-bear[data-active="true"] { background: #dc2626 !important; color: #fff !important; border-color: #dc2626 !important; }
+  .filter-multi[data-active="true"] { background: #7c3aed !important; color: #fff !important; border-color: #7c3aed !important; }
+  .filter-trend[data-active="true"] { background: #0284c7 !important; color: #fff !important; border-color: #0284c7 !important; }
+  .filter-cont[data-active="true"]  { background: #d97706 !important; color: #fff !important; border-color: #d97706 !important; }
+  #screenerTable th { cursor: pointer; user-select: none; }
+  #screenerTable th:hover { color: #ea580c; }
+  .sort-arrow { display: inline-block; width: 10px; font-size: 9px; }
+  .pat-icon { position: relative; display: inline-flex; align-items: center; cursor: help; }
+  .pat-icon::after {
+    content: attr(data-tip);
+    position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: #f1f5f9; padding: 3px 7px; border-radius: 5px;
+    font-size: 9px; font-weight: 700; white-space: nowrap; letter-spacing: 0.02em;
+    opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 100;
+  }
+  .pat-icon:hover::after { opacity: 1; }
+</style>
+
+<div class="max-w-7xl mx-auto px-4 py-8">
+
+  <!-- Header -->
+  <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
+    <div>
+      <div class="flex items-center gap-3 flex-wrap">
+        <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🇮🇳 Candlestick Pattern Screener</h2>
+        <a href="/candle-pattern-guide"
+           class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/40 transition-colors">
+          📖 Pattern Guide
+        </a>
+      </div>
+      <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase tracking-widest flex flex-wrap gap-x-2 gap-y-1">
+        <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_time | default('Never') }}</span></span>
+        {% if tf_label %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Timeframe: <span class="text-indigo-400">{{ tf_label }}</span></span>{% endif %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Source: {{ source_name|default('None') }}</span>
+        {% if price_data_asof %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Price Data: <span class="text-emerald-500">{{ price_data_asof }}</span></span>{% endif %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>💾 <span class="text-emerald-500">{{ cache_hits|default(0) }} hits</span> · <span class="{{ 'text-amber-500' if yf_fetches else 'text-gray-400 dark:text-slate-600' }}">{{ yf_fetches|default(0) }} fetched</span></span>
+        {% if scanned_count %}<span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Scanned <span class="text-indigo-400">{{ scanned_count }}</span> → <span class="font-black text-emerald-500">{{ passed_count }} matched</span>{% if illiquid_count %} · <span class="text-orange-400">{{ illiquid_count }} illiquid</span>{% endif %}</span>{% endif %}
+      </p>
+    </div>
+    <div class="shrink-0 flex items-center gap-2 flex-wrap">
+      {% if stocks %}
+      <a href="{{ url_for('candle.candle_export_csv', market='INDIA') }}"
+         class="px-4 py-2 text-[10px] font-bold uppercase border border-emerald-300 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition flex items-center gap-1">
+        ⬇ Export CSV
+      </a>
+      {% endif %}
+      <a href="{{ url_for('candle.candle_us') }}"
+         class="px-4 py-2 text-[10px] font-bold uppercase border border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition">
+        Switch to 🇺🇸 US →
+      </a>
+    </div>
+  </div>
+
+  <!-- Scan Form -->
+  <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mb-6 space-y-4">
+
+    <!-- Timeframe Selector -->
+    <div>
+      <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider block mb-2">Timeframe</span>
+      <div class="flex gap-2 flex-wrap" id="tf-buttons">
+        {% for key, tf in timeframes.items() %}
+        <button type="button"
+                class="tf-btn px-4 py-1.5 rounded-full text-[10px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition"
+                data-tf="{{ key }}"
+                data-active="{{ 'true' if key == last_tf else 'false' }}"
+                onclick="selectTf('{{ key }}', this)">
+          {{ tf.label }}
+        </button>
+        {% endfor %}
+      </div>
+      <input type="hidden" id="selectedTf" value="{{ last_tf }}">
+    </div>
+
+    {% if not is_default_source %}
+    <form id="clearSourceFormCandle" method="POST" action="{{ url_for('candle.candle_clear_source', market='INDIA') }}" class="hidden">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    </form>
+    {% endif %}
+    <form id="scanForm" enctype="multipart/form-data" class="space-y-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="timeframe" id="tfInput" value="{{ last_tf }}">
+      <input type="hidden" id="useDefaultCandle" name="use_default" value="0">
+
+      <!-- Universe + CSV -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-[9px] font-black uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Universe Source</label>
+          <select name="source_key"
+                  class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-xl text-xs text-gray-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none">
+            {% for opt in source_options %}
+              <option value="{{ opt.key }}">{{ opt.label }}{% if opt.count %} ({{ opt.count }}){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-[9px] font-black uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Custom CSV / XLSX (optional)</label>
+          <label id="csvDropZone" for="csvFileInput"
+                 class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl px-3 py-2.5 cursor-pointer transition group bg-gray-50/60 dark:bg-slate-800/40">
+            <span class="text-base leading-none shrink-0">📁</span>
+            <span class="text-[10px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">Choose CSV / XLSX</span>
+            <span class="text-[10px] text-gray-400 dark:text-slate-500 hidden lg:inline shrink-0">or drag &amp; drop</span>
+            <span id="fileNameDisplay" class="ml-auto text-[9px] font-bold text-gray-400 dark:text-slate-500 italic truncate">No file chosen — will use Nifty 500 default</span>
+            <input type="file" id="csvFileInput" name="file" accept=".csv,.xlsx,.xls" class="hidden">
+          </label>
+          <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[9px]">
+            {% if is_default_source %}
+            <span class="font-bold text-blue-500 dark:text-blue-400 uppercase">📊 Source: {{ default_label }}</span>
+            {% else %}
+            <span class="font-bold text-green-600 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
+            <button type="button" onclick="useDefaultSource()"
+                    class="px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 font-black uppercase hover:bg-blue-50 dark:hover:bg-blue-500/10 transition"
+                    title="Run this scan against the built-in Nifty 500 default without clearing your pinned file">
+              📊 Use Default
+            </button>
+            <button type="button"
+                    onclick="if(confirm('Clear uploaded file? Next scan will use Nifty 500 default.')) document.getElementById('clearSourceFormCandle').submit();"
+                    class="px-2 py-0.5 rounded-full border border-red-200 dark:border-red-500/30 text-red-500 dark:text-red-400 font-black uppercase hover:bg-red-50 dark:hover:bg-red-500/10 transition">
+              ✕ Clear
+            </button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Pattern Multi-Select -->
+      <div>
+        <div class="flex items-center gap-3 mb-2">
+          <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider">Patterns to Scan</span>
+          <button type="button" onclick="selectAllPatterns(true)" class="text-[10px] text-indigo-500 hover:underline">All</button>
+          <button type="button" onclick="selectAllPatterns(false)" class="text-[10px] text-gray-400 hover:underline">Clear</button>
+          <button type="button" onclick="selectBullish()" class="text-[10px] text-emerald-500 hover:underline">Bullish only</button>
+          <button type="button" onclick="selectBearish()" class="text-[10px] text-red-500 hover:underline">Bearish only</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          {% for p in all_patterns %}
+            {% set is_bull = p in bullish_patterns %}
+            {% set is_bear = p in bearish_patterns %}
+            {% set checked = (not last_patterns) or (p in last_patterns) %}
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" name="patterns" value="{{ p }}" {% if checked %}checked{% endif %}
+                     class="pattern-cb w-3.5 h-3.5 rounded accent-indigo-600 cursor-pointer
+                            {% if is_bull %}bull-cb{% elif is_bear %}bear-cb{% endif %}">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full select-none
+                {% if is_bull %}bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800
+                {% elif is_bear %}bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800
+                {% else %}bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 border border-gray-200 dark:border-slate-700{% endif %}">
+                {{ p }}
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Run Button + Progress -->
+      <div class="flex items-center gap-4 pt-1">
+        <button id="runScanBtn" type="button" onclick="startScan()"
+                class="ml-auto shrink-0 relative overflow-hidden px-8 py-2.5 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40 disabled:opacity-90 disabled:cursor-not-allowed">
+          <span id="runScanBtnFill" class="absolute inset-0 h-full bg-indigo-500/30 transition-all duration-300" style="width:0%"></span>
+          <span id="runScanBtnLabel" class="relative z-10">🚀 Run Scan</span>
+        </button>
+        <div id="progress-detail" class="hidden flex-1">
+          <div class="h-2 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="progress-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div id="progress-msg" class="text-[10px] text-gray-500 dark:text-slate-500 mt-1"></div>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Top Sectors -->
+  {% if top_sectors %}
+  <div class="mb-5">
+    <h3 class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider mb-2">🔥 Top Sectors — Click to Filter</h3>
+    <div class="flex flex-wrap gap-3">
+      {% set sector_colors = ['#ea580c','#059669','#d97706','#7c3aed','#0891b2'] %}
+      {% for sec in top_sectors %}
+      <button type="button"
+              onclick="filterBySector('{{ sec.name }}')"
+              class="sector-card px-3 py-2 rounded-xl border text-left hover:opacity-80 transition text-xs font-black"
+              style="background:{{ sector_colors[loop.index0] }}15; border-color:{{ sector_colors[loop.index0] }}40; color:{{ sector_colors[loop.index0] }};"
+              data-sector="{{ sec.name }}">
+        {{ sec.name }}
+        <span class="ml-1.5 px-1.5 py-0.5 rounded text-[9px] text-white font-black" style="background:{{ sector_colors[loop.index0] }};">{{ sec.count }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Filter Chips + Search -->
+  <div class="flex flex-wrap items-center gap-2 mb-4">
+    <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider">Filter:</span>
+    <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition"
+            data-active="true" onclick="setFilter('all', this)">All ({{ stocks|length }})</button>
+    <button class="filter-bull px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 transition"
+            data-active="false" onclick="setFilter('bull', this)">▲ Bullish Patterns</button>
+    <button class="filter-bear px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 transition"
+            data-active="false" onclick="setFilter('bear', this)">▼ Bearish Patterns</button>
+    <button class="filter-multi px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-purple-200 dark:border-purple-800 text-purple-600 dark:text-purple-400 transition"
+            data-active="false" onclick="setFilter('multi', this)">◈ 2+ Patterns</button>
+    <button class="filter-trend px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400 transition"
+            data-active="false" onclick="setFilter('trend', this)">📈 Trend Up</button>
+    <button class="filter-cont px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 transition"
+            data-active="false" onclick="setFilter('cont', this)">🔄 Continuation</button>
+    <button id="sectorChip" class="hidden text-[9px] font-black uppercase px-3 py-1.5 rounded-full bg-indigo-600 text-white border border-indigo-600 transition" onclick="clearSectorFilter()">
+      🏢 <span id="sectorLabel">—</span> ✕
+    </button>
+    <input id="symSearch" type="text" placeholder="🔎 Symbol…"
+           class="text-[10px] px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400 w-28 ml-1"
+           oninput="applyFilters()">
+    <span class="text-[9px] text-gray-400 dark:text-slate-500 font-bold ml-1">Showing <span id="visCount">{{ stocks|length }}</span></span>
+  </div>
+
+  <!-- Results Table -->
+  {% if stocks %}
+  {% if stocks[0].bar_date %}
+  <div class="flex items-center gap-1.5 mb-2">
+    <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider">Bar Date:</span>
+    <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 font-mono text-[9px] font-bold border border-gray-200 dark:border-slate-700">{{ stocks[0].bar_date }}</span>
+    <span class="text-[9px] text-gray-400 dark:text-slate-600 italic">(last closed candle, same for all)</span>
+  </div>
+  {% endif %}
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-x-auto mb-8">
+    <table id="screenerTable" class="min-w-full text-left text-xs">
+      <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
+        <tr>
+          <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]" data-sort="rank" data-type="num"># <span class="sort-arrow">▲</span></th>
+          <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]" data-sort="sym" data-type="text">Symbol <span class="sort-arrow"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]" data-sort="sector" data-type="text">Sector <span class="sort-arrow"></span></th>
+          <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px] text-right tabular-nums" data-sort="price" data-type="num">Price (₹) <span class="sort-arrow"></span></th>
+          <th class="px-4 py-3 font-bold uppercase text-indigo-500 dark:text-indigo-400 text-[10px] text-right tabular-nums" title="Breakout entry = candle high + 0.2%">Entry (₹)</th>
+          <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px] text-right tabular-nums" data-sort="chg" data-type="num">Chg % <span class="sort-arrow"></span></th>
+          <th class="px-4 py-3 font-bold uppercase text-emerald-500 dark:text-emerald-400 text-[10px]" data-sort="bull" data-type="num">▲ Bull <span class="sort-arrow"></span></th>
+          <th class="px-4 py-3 font-bold uppercase text-red-500 dark:text-red-400 text-[10px]" data-sort="bear" data-type="num">▼ Bear <span class="sort-arrow"></span></th>
+          <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]">Patterns Fired <span class="sort-arrow"></span></th>
+          <th class="px-4 py-3 font-bold uppercase text-red-400 dark:text-red-500 text-[10px]" data-sort="sl" data-type="num">SL <span class="sort-arrow"></span></th>
+          <th class="px-4 py-3 font-bold uppercase text-emerald-500 dark:text-emerald-400 text-[10px]" data-sort="t1" data-type="num">T1 (+1.5R) <span class="sort-arrow"></span></th>
+          <th class="px-4 py-3 font-bold uppercase text-emerald-600 dark:text-emerald-300 text-[10px]" data-sort="t2" data-type="num">T2 (+3R) <span class="sort-arrow"></span></th>
+          <th class="px-4 py-3 font-bold uppercase text-indigo-400 dark:text-indigo-400 text-[10px]" data-sort="move" data-type="num">Move to T1 <span class="sort-arrow"></span></th>
+          <th class="px-4 py-3 font-bold uppercase text-violet-500 dark:text-violet-400 text-[10px]" data-sort="rs" data-type="num">RS vs Nifty 500 <span class="sort-arrow"></span></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
+        {% for s in stocks %}
+        <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 group"
+            data-rank="{{ s.rank }}"
+            data-sym="{{ s.symbol | lower }}"
+            data-sector="{{ s.sector }}"
+            data-price="{{ s.price }}"
+            data-chg="{{ s.pct_chg | default(0) }}"
+            data-bull="{{ s.bullish_count }}"
+            data-bear="{{ s.bearish_count }}"
+            data-total="{{ s.bullish_count + s.bearish_count + (s.neutral_count | default(0)) }}"
+            data-sl="{{ s.sl | default('') }}"
+            data-t1="{{ s.t1 | default('') }}"
+            data-t2="{{ s.t2 | default('') }}"
+            data-move="{{ s.move_t1_pct | default('') }}"
+            data-rs=""
+            data-trend="{{ 'true' if s.trend_up else 'false' }}"
+            data-cont="{{ 'true' if s.is_continuation else 'false' }}"
+            data-patterns="{{ s.patterns | map(attribute='name') | join(',') }}"
+            data-symbol="{{ s.symbol }}">
+          <td class="px-4 py-3 text-gray-400 dark:text-slate-500 font-bold tabular-nums text-[10px]">{{ s.rank }}</td>
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-1.5">
+              {% if s.direction | default(1) == 1 %}
+                <span class="text-[11px] font-black text-emerald-500 leading-none" title="Bullish Signal">▲</span>
+              {% else %}
+                <span class="text-[11px] font-black text-red-500 leading-none" title="Bearish Signal">▼</span>
+              {% endif %}
+              <a href="/analytics-chart-ind?symbol={{ s.symbol }}.NS" target="_blank"
+                 class="font-black text-indigo-700 dark:text-indigo-300 text-sm hover:underline" title="Open chart">{{ s.symbol }}</a>
+              <button type="button" onclick="copyTicker(this, '{{ s.symbol }}')"
+                      class="p-1 text-slate-400 hover:text-indigo-600 rounded transition opacity-0 group-hover:opacity-100" title="Copy ticker">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+              </button>
+              <button type="button" onclick="addToWatchlist(this, '{{ s.symbol }}', {{ s.price }})"
+                      class="p-1 text-slate-400 hover:text-amber-500 rounded transition opacity-0 group-hover:opacity-100" title="Add to India Watchlist">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"></path></svg>
+              </button>
+            </div>
+          </td>
+          <td class="px-3 py-3 text-gray-400 dark:text-slate-500 text-[9px] max-w-[72px] truncate cursor-default" title="{{ s.sector }}">{{ s.sector }}</td>
+          <td class="px-4 py-3 text-right font-bold tabular-nums text-gray-900 dark:text-slate-100">₹{{ "%.2f" | format(s.price) }}</td>
+          <td class="px-4 py-3 text-right font-bold tabular-nums text-indigo-600 dark:text-indigo-400 text-[10px]"
+              title="Buy above this level (high + 0.2%)">
+            {% if s.entry %}₹{{ "%.2f"|format(s.entry) }}{% else %}—{% endif %}
+          </td>
+          <td class="px-4 py-3 text-right font-bold tabular-nums
+              {% if (s.pct_chg | default(0)) > 0 %}text-emerald-600 dark:text-emerald-400
+              {% elif (s.pct_chg | default(0)) < 0 %}text-red-500 dark:text-red-400
+              {% else %}text-gray-500{% endif %}">
+            {% if (s.pct_chg | default(0)) > 0 %}+{% endif %}{{ "%.1f" | format(s.pct_chg | default(0)) }}%
+          </td>
+          <td class="px-4 py-3 text-center">
+            {% if s.bullish_count > 0 %}
+            <span class="inline-block px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-black text-[10px]">{{ s.bullish_count }}</span>
+            {% else %}<span class="text-gray-300 dark:text-slate-700">—</span>{% endif %}
+          </td>
+          <td class="px-4 py-3 text-center">
+            {% if s.bearish_count > 0 %}
+            <span class="inline-block px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-300 font-black text-[10px]">{{ s.bearish_count }}</span>
+            {% else %}<span class="text-gray-300 dark:text-slate-700">—</span>{% endif %}
+          </td>
+          <td class="px-3 py-3">
+            <div class="flex flex-wrap gap-1 items-center">
+              {% for pat in s.patterns %}
+                <span class="pat-icon" data-tip="{{ pat.name }}" data-signal="{{ pat.signal }}">
+                  <span class="pat-svg-placeholder" data-name="{{ pat.name }}" data-signal="{{ pat.signal }}"></span>
+                </span>
+              {% endfor %}
+            </div>
+          </td>
+          {% if s.sl %}
+          <td class="px-4 py-3 text-right tabular-nums font-bold text-red-500 dark:text-red-400 text-[10px]"
+              title="Stop Loss = Entry − 1×ATR(14)">
+            ₹{{ "%.2f"|format(s.sl) }}
+          </td>
+          <td class="px-4 py-3 text-right tabular-nums font-bold text-emerald-600 dark:text-emerald-400 text-[10px]"
+              title="Target 1 = Entry + 1.5×ATR(14)">
+            ₹{{ "%.2f"|format(s.t1) }}
+          </td>
+          <td class="px-4 py-3 text-right tabular-nums font-bold text-emerald-700 dark:text-emerald-300 text-[10px]"
+              title="Target 2 = Entry + 3×ATR(14)">
+            ₹{{ "%.2f"|format(s.t2) }}
+          </td>
+          <td class="px-4 py-3 text-right tabular-nums text-[10px]">
+            <span class="font-black {% if s.direction|default(1) == 1 %}text-emerald-600 dark:text-emerald-400{% else %}text-red-500 dark:text-red-400{% endif %}">
+              {% if s.direction|default(1) == 1 %}+{% else %}−{% endif %}₹{{ "%.2f"|format(s.move_t1) }}
+            </span>
+            <span class="text-gray-400 dark:text-slate-500 ml-0.5">{{ "%.1f"|format(s.move_t1_pct) }}%</span>
+          </td>
+          {% else %}
+          <td class="px-4 py-3 text-gray-300 dark:text-slate-700 text-[10px]" colspan="3">—</td>
+          {% endif %}
+          <td class="px-4 py-3 text-right tabular-nums text-[10px]" id="rs-{{ s.symbol }}">
+            <span class="text-gray-300 dark:text-slate-700">…</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif last_time %}
+  <div class="text-center py-16 text-gray-400 dark:text-slate-600">
+    <div class="text-4xl mb-3">📭</div>
+    <div class="text-sm font-bold">No patterns matched the last scan settings.</div>
+    <div class="text-xs mt-1">Try selecting more patterns or a broader universe.</div>
+  </div>
+  {% else %}
+  <div class="text-center py-16 text-gray-400 dark:text-slate-600">
+    <div class="text-5xl mb-3">🕯️</div>
+    <div class="text-sm font-bold">Select a timeframe &amp; patterns, then run the scan.</div>
+    <div class="text-xs mt-1">Patterns are detected on the last <em>closed</em> candle.</div>
+  </div>
+  {% endif %}
+
+  {% if restored %}<div class="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 text-[10px] font-bold text-emerald-600 uppercase mb-4">✅ Snapshot restored.</div>{% endif %}
+  {% if restore_error %}<div class="px-4 py-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 text-[10px] font-bold text-red-600 uppercase mb-4">⚠️ Snapshot not found — it may have been cleaned up.</div>{% endif %}
+
+  <!-- Last 5 Scans History -->
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm mb-8">
+    <p class="px-4 py-2.5 text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest border-b border-gray-50 dark:border-slate-800">
+      🕒 Last 5 Scans ({{ history|length }})
+    </p>
+    <div class="divide-y divide-gray-200 dark:divide-slate-800">
+      {% for entry in history %}
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[10px]">
+        <span class="font-black text-blue-500 dark:text-blue-400 uppercase whitespace-nowrap">{{ entry.time }}</span>
+        {% if entry.timeframe_label %}<span class="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-black text-[9px] uppercase border border-indigo-100 dark:border-indigo-800">{{ entry.timeframe_label }}</span>{% endif %}
+        {% if entry.source_name %}<span class="font-bold text-gray-600 dark:text-slate-400 truncate max-w-[180px]">{{ entry.source_name }}</span>{% endif %}
+        {% if entry.scanned_count %}<span class="font-bold text-gray-500 dark:text-slate-500 whitespace-nowrap">Scanned {{ entry.scanned_count }}</span>{% endif %}
+        {% if entry.passed_count is not none %}<span class="font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ entry.passed_count }} matched</span>{% endif %}
+        {% if entry.price_data_asof %}<span class="text-[9px] text-gray-400 dark:text-slate-500 whitespace-nowrap">Data: {{ entry.price_data_asof }}</span>{% endif %}
+        {% if entry.pattern_count %}<span class="text-[9px] text-gray-400 dark:text-slate-500 whitespace-nowrap">{{ entry.pattern_count }} patterns selected</span>{% endif %}
+        {% if entry.snapshot_file %}
+        <form method="POST" action="{{ url_for('candle.candle_restore', market='INDIA', snapshot_file=entry.snapshot_file) }}" class="ml-auto shrink-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" onclick="return confirm('Restore this scan?');"
+            class="text-[9px] font-black uppercase text-indigo-500 hover:text-white hover:bg-indigo-600 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-500/30 transition whitespace-nowrap">↺ Restore</button>
+        </form>
+        {% endif %}
+      </div>
+      {% else %}
+      <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No scans yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Pattern Icon Legend -->
+  <div id="patternLegend" class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5 mb-6">
+    <h3 class="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-4">🕯️ Pattern Icon Reference</h3>
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" id="legendGrid"></div>
+  </div>
+
+  <!-- Guide panel -->
+  <div style="background:linear-gradient(135deg,#1c0a00 0%,#431407 100%);border-color:rgba(194,65,12,0.3);"
+       class="text-white rounded-2xl p-6 shadow-xl border">
+    <h3 style="color:#fb923c;" class="text-sm font-black uppercase tracking-tight mb-4">💡 How to Read the Screener</h3>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-300">
+      <div style="background:rgba(30,10,0,0.7);border-color:rgba(194,65,12,0.4);" class="p-4 rounded-xl border space-y-2">
+        <h4 style="color:#fb923c;" class="font-bold text-sm">Timeframe</h4>
+        <p class="leading-relaxed">Daily shows recent momentum. Weekly gives swing-trade context. Monthly reveals macro turning points — institutional grade signals. Always confirm with volume and trend direction.</p>
+      </div>
+      <div style="background:rgba(30,10,0,0.7);border-color:rgba(194,65,12,0.4);" class="p-4 rounded-xl border space-y-2">
+        <h4 style="color:#fed7aa;" class="font-bold text-sm">Pattern Icons</h4>
+        <p class="leading-relaxed">Hover any icon in the table for the pattern name. <span style="color:#86efac;">Green</span> icons = bullish. <span style="color:#fca5a5;">Red</span> icons = bearish. <span style="color:#c4b5fd;">Purple</span> = continuation (Bull Flag / Inside Bar / Pocket Pivot). Icon shapes represent the candlestick formation — see the legend above.</p>
+      </div>
+      <div style="background:rgba(30,10,0,0.7);border-color:rgba(194,65,12,0.4);" class="p-4 rounded-xl border space-y-2">
+        <h4 style="color:#fdba74;" class="font-bold text-sm">SL / T1 / T2 — ATR Levels</h4>
+        <p class="leading-relaxed"><strong>Stop Loss</strong> = Entry − 1×ATR(14). <strong>T1</strong> = +1.5×ATR (1.5R reward). <strong>T2</strong> = +3×ATR (3R reward). ATR scales to each stock's own volatility. R:R to T1 is always 1.5R by design — the levels are <em>risk management references</em>, not price predictions.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function selectTf(key, btn) {
+  document.querySelectorAll('.tf-btn').forEach(b => b.dataset.active = 'false');
+  btn.dataset.active = 'true';
+  document.getElementById('selectedTf').value = key;
+  document.getElementById('tfInput').value = key;
+}
+
+function updateFileName(input) {
+  const display = document.getElementById('fileNameDisplay');
+  if (input.files.length > 0) {
+    display.textContent = input.files[0].name;
+    display.classList.remove('italic', 'text-gray-400', 'dark:text-slate-500');
+    display.classList.add('text-blue-600', 'font-bold');
+  } else {
+    display.textContent = 'No file chosen — will use Nifty 500 default';
+    display.classList.add('italic', 'text-gray-400', 'dark:text-slate-500');
+    display.classList.remove('text-blue-600', 'font-bold');
+  }
+}
+
+(function setupCsvDropZone() {
+  const zone  = document.getElementById('csvDropZone');
+  const input = document.getElementById('csvFileInput');
+  if (!zone || !input) return;
+  input.addEventListener('change', () => updateFileName(input));
+  ['dragover', 'dragleave', 'drop'].forEach(evt => {
+    zone.addEventListener(evt, e => e.preventDefault());
+  });
+  zone.addEventListener('dragover', () => zone.classList.add('border-blue-400'));
+  zone.addEventListener('dragleave', () => zone.classList.remove('border-blue-400'));
+  zone.addEventListener('drop', e => {
+    zone.classList.remove('border-blue-400');
+    const dt = e.dataTransfer;
+    if (dt && dt.files && dt.files.length) {
+      input.files = dt.files;
+      updateFileName(input);
+    }
+  });
+})();
+
+function useDefaultSource() {
+  document.getElementById('useDefaultCandle').value = '1';
+  startScan();
+}
+
+function selectAllPatterns(v) { document.querySelectorAll('.pattern-cb').forEach(cb => cb.checked = v); }
+function selectBullish() { document.querySelectorAll('.pattern-cb').forEach(cb => { cb.checked = cb.classList.contains('bull-cb'); }); }
+function selectBearish() { document.querySelectorAll('.pattern-cb').forEach(cb => { cb.checked = cb.classList.contains('bear-cb'); }); }
+
+let pollTimer = null;
+function updateProgress(pct, label) {
+  document.getElementById('runScanBtnFill').style.width = pct + '%';
+  document.getElementById('runScanBtnLabel').textContent = label;
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function startScan() {
+  const checked = [...document.querySelectorAll('.pattern-cb:checked')];
+  if (checked.length === 0) { alert('Please select at least one pattern.'); return; }
+  const data = new FormData(document.getElementById('scanForm'));
+  document.getElementById('useDefaultCandle').value = '0';
+  document.getElementById('runScanBtn').disabled = true;
+  document.getElementById('progress-detail').classList.remove('hidden');
+  updateProgress(3, 'Starting…');
+  fetch('/candle-screener-india', { method: 'POST', body: data })
+    .then(r => r.json()).then(res => {
+      if (res.status === 'started') { pollTimer = setInterval(pollProgress, 900); }
+      else if (res.status === 'already_running') { alert('Scan already running.'); document.getElementById('runScanBtn').disabled = false; }
+      else { alert(res.msg || 'Error'); document.getElementById('runScanBtn').disabled = false; }
+    }).catch(e => { alert('Error: ' + e); document.getElementById('runScanBtn').disabled = false; });
+}
+
+function pollProgress() {
+  fetch('/candle-screener/progress').then(r => r.json()).then(d => {
+    const pct = d.pct || 0;
+    if      (d.stage === 'loading_symbols')  updateProgress(5,  'Loading symbols…');
+    else if (d.stage === 'fetching_prices')  updateProgress(Math.max(pct, 5), `Downloading price data… ${pct}%`);
+    else if (d.stage === 'screening')        updateProgress(Math.max(pct, 20), d.processed && d.total ? `Scanning… ${d.processed}/${d.total}` : 'Scanning…');
+    else if (!d.running && (d.msg || '').startsWith('Error')) { clearInterval(pollTimer); updateProgress(0, '⚠️ Failed'); setTimeout(() => location.reload(), 1200); return; }
+    else if (!d.running && pct >= 100)       { clearInterval(pollTimer); updateProgress(100, '✅ Done'); setTimeout(() => location.reload(), 500); return; }
+    document.getElementById('progress-msg').textContent = d.msg || '';
+  }).catch(() => {});
+}
+
+{% if is_scanning %}document.getElementById('runScanBtn').disabled = true; document.getElementById('progress-detail').classList.remove('hidden'); pollTimer = setInterval(pollProgress, 900);{% endif %}
+
+let sortKey = 'rank', sortDir = 1;
+document.querySelectorAll('#screenerTable th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sort, type = th.dataset.type || 'num';
+    sortDir = sortKey === key ? -sortDir : 1; sortKey = key;
+    const tbody = document.querySelector('#screenerTable tbody');
+    Array.from(tbody.querySelectorAll('tr[data-rank]')).sort((a, b) => {
+      let va = a.dataset[key] ?? '', vb = b.dataset[key] ?? '';
+      if (type === 'num') { va = parseFloat(va); vb = parseFloat(vb); } else { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+      return (va < vb ? -1 : va > vb ? 1 : 0) * sortDir;
+    }).forEach(r => tbody.appendChild(r));
+    document.querySelectorAll('#screenerTable th .sort-arrow').forEach(a => a.textContent = '');
+    const arr = th.querySelector('.sort-arrow'); if (arr) arr.textContent = sortDir === 1 ? '▲' : '▼';
+    applyFilters();
+  });
+});
+
+let activeFilter = 'all', activeSector = null, activePattern = null;
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-chip,.filter-bull,.filter-bear,.filter-multi,.filter-trend,.filter-cont').forEach(c => c.dataset.active = 'false');
+  btn.dataset.active = 'true'; applyFilters();
+}
+function filterBySector(s) {
+  activeSector = s; document.getElementById('sectorLabel').textContent = s;
+  document.getElementById('sectorChip').classList.remove('hidden');
+  document.querySelectorAll('.sector-card').forEach(c => { c.style.outline = c.dataset.sector === s ? '2px solid #ea580c' : ''; c.style.outlineOffset = '2px'; });
+  applyFilters();
+}
+function clearSectorFilter() {
+  activeSector = null; document.getElementById('sectorChip').classList.add('hidden');
+  document.querySelectorAll('.sector-card').forEach(c => c.style.outline = ''); applyFilters();
+}
+function applyFilters() {
+  const search = document.getElementById('symSearch').value.trim().toLowerCase();
+  const rows   = document.querySelectorAll('#screenerTable tbody tr[data-rank]');
+  let shown = 0;
+  rows.forEach(row => {
+    const bull = parseInt(row.dataset.bull || 0), bear = parseInt(row.dataset.bear || 0), total = parseInt(row.dataset.total || 0);
+    const sym = row.dataset.sym || '', sec = row.dataset.sector || '';
+    let pass = true;
+    if      (activeFilter === 'bull')  pass = bull > 0;
+    else if (activeFilter === 'bear')  pass = bear > 0;
+    else if (activeFilter === 'multi') pass = total >= 2;
+    else if (activeFilter === 'trend') pass = row.dataset.trend === 'true';
+    else if (activeFilter === 'cont')  pass = row.dataset.cont  === 'true';
+    if (activePattern) pass = pass && (row.dataset.patterns || '').split(',').includes(activePattern);
+    if (activeSector && sec !== activeSector) pass = false;
+    const show = pass && (!search || sym.includes(search));
+    row.style.display = show ? '' : 'none';
+    if (show) shown++;
+  });
+  const vc = document.getElementById('visCount'); if (vc) vc.textContent = shown;
+}
+applyFilters();
+
+function copyTicker(btn, sym) {
+  navigator.clipboard.writeText(sym).then(() => { btn.classList.add('text-emerald-500'); setTimeout(() => btn.classList.remove('text-emerald-500'), 600); }).catch(() => {});
+}
+
+function addToWatchlist(btn, sym, price) {
+  const fd = new FormData();
+  fd.append('symbol', sym);
+  fd.append('added_price', price);
+  fd.append('csrf_token', '{{ csrf_token }}');
+  fetch('/add-favorite-india', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(d => {
+      if (d.status === 'success') {
+        btn.classList.add('text-amber-500');
+        btn.querySelector('svg').setAttribute('fill', 'currentColor');
+        btn.title = 'Added to India Watchlist';
+      }
+    }).catch(() => {});
+}
+
+function fetchCandleRS() {
+  const rows = Array.from(document.querySelectorAll('tr[data-symbol]'));
+  if (!rows.length) return;
+  const symbols = rows.map(r => r.dataset.symbol);
+  fetch('/api/candle-screener/rs', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+    body: JSON.stringify({symbols, market: 'INDIA'})
+  })
+  .then(r => r.json())
+  .then(rsMap => {
+    for (const [sym, rs] of Object.entries(rsMap)) {
+      const cell = document.getElementById('rs-' + sym);
+      const row  = document.querySelector('tr[data-symbol="' + sym + '"]');
+      if (cell) {
+        const cls = rs >= 110 ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                  : rs >= 100 ? 'text-emerald-500 font-semibold'
+                  : rs >= 90  ? 'text-amber-500 font-semibold'
+                  : 'text-red-500 font-semibold';
+        cell.innerHTML = '<span class="' + cls + '">' + rs + '</span>';
+      }
+      if (row) row.dataset.rs = rs;
+    }
+  })
+  .catch(() => {});
+}
+if (document.querySelectorAll('tr[data-symbol]').length) fetchCandleRS();
+
+// ── Candlestick Pattern Icons ────────────────────────────────────────────────
+(function(){
+  const G = '#16a34a', R = '#dc2626', A = '#f59e0b', P = '#8b5cf6', B = '#0ea5e9';
+  function svg(body, w=16, h=24) {
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+  }
+  const cx = 8; // center-x for w=16
+  function wick(y1,y2,c,x=cx){return`<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${c}" stroke-width="1.5" stroke-linecap="round"/>`;}
+  function body(x,y,w,h,c){return`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" rx="1"/>`;}
+
+  // Single-candle helpers
+  const hammer    = c => svg(wick(1,5,c)+body(4,5,8,6,c)+wick(11,23,c));        // small body top, long lower wick
+  const invHammer = c => svg(wick(1,14,c)+body(4,14,8,6,c)+wick(20,23,c));      // long upper wick, small body bottom
+  const marubozu  = c => svg(wick(1,3,c)+body(4,3,8,18,c)+wick(21,23,c));       // full body, tiny wicks
+  const doji      = c => svg(wick(1,10,c)+body(2,10,12,2,c)+wick(12,23,c));     // thin body, equal wicks
+  const gravestone= c => svg(wick(1,21,c)+body(4,21,8,2,c));                    // long upper wick, no body
+  const dragonfly = c => svg(body(4,1,8,2,c)+wick(3,23,c));                     // tiny body top, long lower wick
+
+  // Two-candle helpers
+  const engulf = c => {
+    const c2 = c===G ? R : G;
+    return svg(body(1,7,5,9,c2)+wick(4,7,c2,3)+wick(16,20,c2,3)+body(8,2,7,19,c)+wick(2,11,c,11)+wick(21,23,c,11), 16, 24);
+  };
+  const harami = c => {
+    const c2 = c===G ? R : G;
+    return svg(body(1,2,5,20,c2)+body(8,8,6,9,c), 16, 24);
+  };
+
+  // Three-candle helpers
+  const morning = () => svg(
+    body(0,5,4,13,R)+wick(3,5,R,2)+wick(18,20,R,2)+
+    body(6,9,4,6,A)+
+    body(11,2,5,16,G)+wick(1,18,G,13)+wick(1,22,G,13), 16, 24
+  );
+  const evening = () => svg(
+    body(0,2,4,15,G)+wick(1,18,G,2)+
+    body(6,8,4,6,A)+
+    body(11,5,5,14,R)+wick(1,5,R,13)+wick(19,23,R,13), 16, 24
+  );
+  const threeWhite = () => svg(
+    body(0,13,4,10,G)+body(6,8,4,10,G)+body(12,3,4,10,G), 16, 24
+  );
+  const threeCrows = () => svg(
+    body(0,1,4,10,R)+body(6,6,4,10,R)+body(12,11,4,10,R), 16, 24
+  );
+
+  // Continuation icons
+  const insideBar = () => svg(body(1,1,5,22,P,'0.55')+body(8,6,5,12,P), 16, 24);
+  const bullFlag  = () => svg(
+    `<polyline points="2,23 6,16 10,12 14,10" stroke="${B}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+     <rect x="2" y="1" width="12" height="8" fill="none" stroke="${B}" stroke-width="1" rx="1"/>`, 16, 24
+  );
+  const pocketPivot = () => svg(
+    wick(1,5,G)+body(4,5,8,12,G)+
+    `<rect x="1" y="19" width="14" height="4" fill="${G}" rx="1" opacity="0.55"/>`, 16, 24
+  );
+
+  const ICONS = {
+    'Hammer':            hammer(G),
+    'Inverted Hammer':   invHammer(G),
+    'Dragonfly Doji':    dragonfly(G),
+    'Bullish Engulfing': engulf(G),
+    'Bullish Harami':    harami(G),
+    'Bullish Marubozu':  marubozu(G),
+    'Morning Star':      morning(),
+    'Three White Soldiers': threeWhite(),
+    'Shooting Star':     invHammer(R),
+    'Hanging Man':       hammer(R),
+    'Gravestone Doji':   gravestone(R),
+    'Bearish Engulfing': engulf(R),
+    'Bearish Harami':    harami(R),
+    'Bearish Marubozu':  marubozu(R),
+    'Evening Star':      evening(),
+    'Three Black Crows': threeCrows(),
+    'Doji':              doji(A),
+    'Bull Flag':         bullFlag(),
+    'Inside Bar':        insideBar(),
+    'Pocket Pivot':      pocketPivot(),
+  };
+
+  const DESCS = {
+    'Hammer':'Small body, long lower wick — reversal at bottom',
+    'Inverted Hammer':'Small body, long upper wick — potential bottom reversal',
+    'Dragonfly Doji':'Open=Close at top, long lower wick — bullish reversal',
+    'Bullish Engulfing':'Large green bar fully engulfs prior red bar',
+    'Bullish Harami':'Small green bar inside prior large bar — pause then up',
+    'Bullish Marubozu':'Strong full green body with no wicks — pure buying',
+    'Morning Star':'3-bar reversal: red → small → green — bottom forming',
+    'Three White Soldiers':'3 consecutive rising green bars — strong uptrend',
+    'Shooting Star':'Small body, long upper wick — reversal at top',
+    'Hanging Man':'Small body, long lower wick at a high — potential top',
+    'Gravestone Doji':'Open=Close at bottom, long upper wick — bearish reversal',
+    'Bearish Engulfing':'Large red bar fully engulfs prior green bar',
+    'Bearish Harami':'Small red bar inside prior large bar — pause then down',
+    'Bearish Marubozu':'Strong full red body with no wicks — pure selling',
+    'Evening Star':'3-bar reversal: green → small → red — top forming',
+    'Three Black Crows':'3 consecutive falling red bars — strong downtrend',
+    'Doji':'Open≈Close, equal wicks — indecision, watch next bar',
+    'Bull Flag':'Trend continuation: sharp up move then tight range',
+    'Inside Bar':'All wicks inside prior bar — compression before breakout',
+    'Pocket Pivot':'Up-day volume beats all recent down-day volumes',
+  };
+
+  // Render icons in table
+  document.querySelectorAll('.pat-svg-placeholder').forEach(el => {
+    const name = el.dataset.name, sig = parseInt(el.dataset.signal);
+    const icon = ICONS[name] || svg(
+      sig===1 ? `<polyline points="8,2 8,22" stroke="${G}" stroke-width="2"/>` :
+      sig===-1 ? `<polyline points="8,2 8,22" stroke="${R}" stroke-width="2"/>` :
+                 doji(A)
+    );
+    el.innerHTML = icon;
+  });
+
+  // Build legend grid
+  const grid = document.getElementById('legendGrid');
+  if (grid) {
+    const sections = [
+      { label:'Bullish', color:'text-emerald-600 dark:text-emerald-400', keys:['Hammer','Inverted Hammer','Dragonfly Doji','Bullish Engulfing','Bullish Harami','Bullish Marubozu','Morning Star','Three White Soldiers'] },
+      { label:'Bearish', color:'text-red-500 dark:text-red-400', keys:['Shooting Star','Hanging Man','Gravestone Doji','Bearish Engulfing','Bearish Harami','Bearish Marubozu','Evening Star','Three Black Crows'] },
+      { label:'Neutral / Continuation', color:'text-amber-500 dark:text-amber-400', keys:['Doji','Bull Flag','Inside Bar','Pocket Pivot'] },
+    ];
+    sections.forEach(sec => {
+      const heading = document.createElement('div');
+      heading.className = 'col-span-full text-[9px] font-black uppercase tracking-widest ' + sec.color + ' mt-2 first:mt-0';
+      heading.textContent = sec.label;
+      grid.appendChild(heading);
+      sec.keys.forEach(name => {
+        if (!ICONS[name]) return;
+        const card = document.createElement('div');
+        card.className = 'legend-card flex items-start gap-2 p-2 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-800 cursor-pointer transition select-none';
+        card.dataset.patName = name;
+        card.title = 'Click to filter table by this pattern';
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'shrink-0 mt-0.5';
+        iconSpan.innerHTML = ICONS[name];
+        const textDiv = document.createElement('div');
+        textDiv.className = 'min-w-0';
+        textDiv.innerHTML = `<div class="text-[10px] font-black text-gray-700 dark:text-slate-200 leading-tight">${name}</div>
+          <div class="text-[9px] text-gray-400 dark:text-slate-500 mt-0.5 leading-tight">${DESCS[name] || ''}</div>`;
+        card.appendChild(iconSpan);
+        card.appendChild(textDiv);
+        card.addEventListener('click', () => {
+          activePattern = activePattern === name ? null : name;
+          document.querySelectorAll('.legend-card').forEach(c => {
+            c.style.outline = '';
+            c.style.background = '';
+          });
+          if (activePattern) {
+            card.style.outline = '2px solid #6366f1';
+            card.style.background = 'rgba(99,102,241,0.08)';
+          }
+          applyFilters();
+        });
+        grid.appendChild(card);
+      });
+    });
+  }
+})();
+</script>
+{% endblock %}

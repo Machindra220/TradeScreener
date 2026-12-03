@@ -1,4 +1,4 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
 {% block title %}US Stage 2 Screener{% endblock %}
 {% block content %}
 <style>
@@ -10,6 +10,7 @@
     .filter-chip-accel[data-active="true"] { background: #059669 !important; color: #fff !important; border-color: #059669 !important; }
     .filter-chip-highvol[data-active="true"] { background: #d97706 !important; color: #fff !important; border-color: #d97706 !important; }
     .filter-chip-topsec[data-active="true"]  { background: #7c3aed !important; color: #fff !important; border-color: #7c3aed !important; }
+    .filter-chip-wkly[data-active="true"]    { background: #0d9488 !important; color: #fff !important; border-color: #0d9488 !important; }
     #screenerTable th { cursor: pointer; user-select: none; }
     #screenerTable th:hover { color: #6366f1; }
     .sort-arrow { display: inline-block; width: 10px; font-size: 9px; }
@@ -23,7 +24,8 @@
             <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🇺🇸 US Stage 2 Screener</h2>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2 gap-y-1">
                 <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_time|default('Never') }}</span></span>
-                {% if source_name %}<span class="text-gray-300 dark:text-slate-700">|</span><span>{{ source_name }}</span>{% endif %}
+                <span class="text-gray-300 dark:text-slate-700">|</span>
+                <span>Source: {{ source_name|default('None') }}</span>
                 {% if price_data_asof %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Price Data As Of: <span class="text-emerald-500">{{ price_data_asof }}</span></span>{% endif %}
                 {% if cache_hits is not none and (cache_hits > 0 or yf_fetches > 0) %}
                 <span class="text-gray-300 dark:text-slate-700">|</span>
@@ -58,26 +60,31 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" id="useDefaultInput" name="use_default" value="0">
             <div class="flex-1 min-w-0">
-                <div id="dropzone"
-                     class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2.5 cursor-pointer hover:border-indigo-400 transition bg-gray-50/60 dark:bg-slate-800/40"
-                     onclick="document.getElementById('csvFile').click()">
-                    <input type="file" id="csvFile" name="file" accept=".csv,.xlsx,.xls" class="hidden">
-                    <span class="text-base">📁</span>
-                    <span id="dzEmpty" class="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase">Drag & Drop CSV / XLSX or click to browse</span>
-                    <span id="dzFilled" class="hidden items-center gap-2 flex-1 min-w-0">
-                        <span id="dzName" class="text-[10px] font-black text-blue-700 dark:text-blue-300 truncate"></span>
-                        <button type="button" onclick="clearDz(event)" class="text-gray-400 hover:text-red-500 font-black text-xs">✕</button>
-                    </span>
-                </div>
-                <div class="mt-1.5 text-[9px] flex flex-wrap items-center gap-2">
+                <label id="csvDropZone" for="csvFileInput"
+                       class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl px-3 py-2.5 cursor-pointer transition group bg-gray-50/60 dark:bg-slate-800/40">
+                    <span class="text-base leading-none shrink-0">📁</span>
+                    <span class="text-[10px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">Choose CSV / XLSX</span>
+                    <span class="text-[10px] text-gray-400 dark:text-slate-500 hidden lg:inline shrink-0">or drag &amp; drop</span>
+                    <span id="fileNameDisplay" class="ml-auto text-[9px] font-bold text-gray-400 dark:text-slate-500 italic truncate">No file chosen — will use S&amp;P 500 default</span>
+                    <input type="file" id="csvFileInput" name="file" accept=".csv,.xlsx,.xls" class="hidden">
+                </label>
+
+                <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[9px]">
                     {% if is_default_source %}
-                    <span class="font-bold text-blue-500 uppercase">📊 Source: {{ default_label }}</span>
+                    <span class="font-bold text-blue-500 dark:text-blue-400 uppercase">📊 Source: {{ default_label }}</span>
                     {% else %}
-                    <span class="font-bold text-emerald-600 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
-                    <button type="button" onclick="document.getElementById('useDefaultInput').value='1';document.getElementById('scanForm').requestSubmit();"
-                            class="px-2 py-0.5 rounded-full border border-blue-200 text-blue-600 font-black uppercase hover:bg-blue-50 transition text-[9px]">📊 Use Default</button>
-                    <button type="button" onclick="if(confirm('Clear?'))document.getElementById('clearSrcForm').submit();"
-                            class="px-2 py-0.5 rounded-full border border-red-200 text-red-500 font-black uppercase hover:bg-red-50 transition text-[9px]">✕ Clear</button>
+                    <span class="font-bold text-green-600 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
+                    <button type="button"
+                            onclick="document.getElementById('useDefaultInput').value='1'; document.getElementById('scanForm').requestSubmit();"
+                            class="px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 font-black uppercase hover:bg-blue-50 dark:hover:bg-blue-500/10 transition"
+                            title="Run this scan against the built-in S&amp;P 500 default without clearing your pinned file">
+                        📊 Use Default
+                    </button>
+                    <button type="button"
+                            onclick="if(confirm('Clear uploaded file? Next scan will use S&amp;P 500 default.')) document.getElementById('clearSrcForm').submit();"
+                            class="px-2 py-0.5 rounded-full border border-red-200 dark:border-red-500/30 text-red-500 dark:text-red-400 font-black uppercase hover:bg-red-50 dark:hover:bg-red-500/10 transition">
+                        ✕ Clear
+                    </button>
                     {% endif %}
                 </div>
             </div>
@@ -151,6 +158,12 @@
             ★ RS 52-Week High
         </button>
 
+        <button class="filter-chip-wkly px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 transition"
+                data-active="false" data-filter="wklystrong" onclick="setFilter('wklystrong',this)"
+                title="Weekly conviction: Strong (up≥70% of last 13 weeks + volume expanding)">
+            💪 Strong Weekly
+        </button>
+
         <button id="sectorFilterChip" class="hidden text-[9px] font-black uppercase px-3 py-1.5 rounded-full border border-purple-200 dark:border-purple-800 text-purple-600 dark:text-purple-400 transition bg-purple-600 text-white border-purple-600" data-active="true" onclick="clearSectorFilter()">
             🏢 <span id="sectorFilterLabel">—</span> ✕
         </button>
@@ -164,7 +177,7 @@
     <!-- Main Table -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-x-auto mb-8">
         <table id="screenerTable" class="min-w-full text-left text-xs">
-            <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10">
+            <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
                     <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" data-sort="rank" data-type="num"># <span class="sort-arrow">▲</span></th>
                     <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" data-sort="sym" data-type="text">Symbol <span class="sort-arrow"></span></th>
@@ -172,15 +185,17 @@
                     <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="price" data-type="num">Price ($) <span class="sort-arrow"></span></th>
                     <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="retrace" data-type="num">52W Pullback % <span class="sort-arrow"></span></th>
                     <th class="px-4 py-4 font-bold uppercase text-amber-500 text-right tabular-nums" data-sort="vol" data-type="num">Vol vs Avg <span class="sort-arrow"></span></th>
+                    <th class="px-4 py-4 font-bold uppercase text-teal-500 dark:text-teal-400 text-center" data-sort="upwks" data-type="num" title="% of last 13 weeks that closed up (Close > Open)">Up Wks% <span class="sort-arrow"></span></th>
+                    <th class="px-4 py-4 font-bold uppercase text-teal-600 dark:text-teal-300 text-center" data-sort="wkly" data-type="text" title="Weekly conviction: Strong (up≥70%+vol expand), Moderate, Weak">Wkly Strength <span class="sort-arrow"></span></th>
                     <th class="px-4 py-4 font-bold uppercase text-indigo-500 dark:text-indigo-300 text-center" data-sort="rs" data-type="num" title="Real RS vs S&P 500 (ratio-of-relatives, percentile ranked 1–99)">RS %tile (vs ^GSPC) <span class="sort-arrow"></span></th>
                     <th class="px-4 py-4 font-bold uppercase text-emerald-500 dark:text-emerald-400 text-center" data-sort="rstrend" data-type="text">RS Trend (20D) <span class="sort-arrow"></span></th>
                     <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="ma200ext" data-type="num">MA200 Ext <span class="sort-arrow"></span></th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
+            <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
                 {% for stock in stocks %}
                 {% set sec_theme = sector_color_map.get(stock.sector) %}
-                <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors group"
+                <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 group"
                     data-rank="{{ loop.index }}"
                     data-sym="{{ stock.symbol|lower }}"
                     data-sector="{{ stock.sector }}"
@@ -193,7 +208,9 @@
                     data-vol="{{ stock.volume }}"
                     data-ma200ext="{{ stock.ma200_ext|default(1.0) }}"
                     data-rsup="{{ '1' if stock.rs_up else '0' }}"
-                    data-rs52wh="{{ '1' if stock.rs_at_52wh else '0' }}">
+                    data-rs52wh="{{ '1' if stock.rs_at_52wh else '0' }}"
+                    data-upwks="{{ stock.up_weeks_pct if stock.up_weeks_pct is not none else '' }}"
+                    data-wkly="{{ stock.wkly_score|default('') }}">
 
                     <td class="px-4 py-4 text-gray-400 dark:text-slate-500 font-bold tabular-nums text-[10px]">
                         {{ loop.index }}{% if stock.rs_up %} <span title="RS rising across last 5 scans">⭐</span>{% endif %}
@@ -236,6 +253,40 @@
                             <span class="text-[9px] bg-orange-100 dark:bg-amber-500/10 text-orange-600 dark:text-amber-400 px-1.5 py-0.5 rounded-full font-black uppercase border border-orange-200 dark:border-amber-800/40">High</span>
                             {% endif %}
                         </div>
+                    </td>
+
+                    <!-- Up Weeks % (last 13 weeks) -->
+                    <td class="px-4 py-4 text-center tabular-nums">
+                        {% if stock.up_weeks_pct is not none %}
+                        <span class="font-bold text-sm
+                            {% if stock.up_weeks_pct >= 70 %}text-teal-600 dark:text-teal-400
+                            {% elif stock.up_weeks_pct >= 55 %}text-gray-700 dark:text-slate-300
+                            {% else %}text-amber-600 dark:text-amber-400{% endif %}"
+                            title="{{ stock.up_weeks_pct }}% of last 13 weeks closed up">
+                            {{ stock.up_weeks_pct }}%
+                        </span>
+                        {% else %}
+                        <span class="text-gray-400 dark:text-slate-500 text-[9px]">—</span>
+                        {% endif %}
+                    </td>
+
+                    <!-- Weekly Strength -->
+                    <td class="px-3 py-4 text-center whitespace-nowrap">
+                        {% if 'Strong' in (stock.wkly_score or '') %}
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-black bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                            {{ stock.wkly_score }}
+                        </span>
+                        {% elif 'Moderate' in (stock.wkly_score or '') %}
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300 border border-blue-100 dark:border-blue-900/30">
+                            {{ stock.wkly_score }}
+                        </span>
+                        {% elif 'Weak' in (stock.wkly_score or '') %}
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300 border border-amber-100 dark:border-amber-900/30">
+                            {{ stock.wkly_score }}
+                        </span>
+                        {% else %}
+                        <span class="text-gray-400 dark:text-slate-500 text-[9px]">—</span>
+                        {% endif %}
                     </td>
 
                     <!-- RS %tile with sparkline bars (last 5 scans) -->
@@ -301,7 +352,7 @@
                     </td>
                 </tr>
                 {% else %}
-                <tr><td colspan="9" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
+                <tr><td colspan="11" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
                     No results yet. Run the screener to populate.
                 </td></tr>
                 {% endfor %}
@@ -314,7 +365,7 @@
         <p class="px-4 py-2.5 text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest border-b border-gray-50 dark:border-slate-800">
             🕒 Last 5 Scans ({{ history|length }})
         </p>
-        <div class="divide-y divide-gray-50 dark:divide-slate-800">
+        <div class="divide-y divide-gray-200 dark:divide-slate-800">
             {% for entry in history %}
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[10px]">
                 <span class="font-black text-blue-500 dark:text-blue-400 uppercase whitespace-nowrap">{{ entry.time }}</span>
@@ -328,8 +379,8 @@
                 <form method="POST" action="{{ url_for('stage2_screener_us.restore_stage2_us', snapshot_file=entry.snapshot_file) }}" class="ml-auto shrink-0">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit" onclick="return confirm('Restore this scan?');"
-                            class="text-[9px] font-black uppercase text-indigo-500 hover:text-white hover:bg-indigo-600 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-500/30 transition">
-                        ↺ Restore
+                            class="inline-flex items-center gap-1 text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 tracking-wider transition whitespace-nowrap">
+                        🔄 Restore
                     </button>
                 </form>
                 {% endif %}
@@ -383,6 +434,7 @@ function pollProgress() {
         if      (d.stage === 'loading_symbols')    updateProgress(3,  'Loading symbols…');
         else if (d.stage === 'fetching_benchmark') updateProgress(8,  'Fetching ^GSPC…');
         else if (d.stage === 'fetching_prices')    updateProgress(Math.max(pct, 12), `Fetching prices… ${pct}%`);
+        else if (d.stage === 'fetching_weekly')    updateProgress(85, 'Fetching weekly data…');
         else if (d.stage === 'screening')          updateProgress(Math.max(pct, 88), `Screening… ${pct}%`);
         else if (d.stage === 'error')              { updateProgress(0, '⚠️ Failed'); setTimeout(() => location.reload(), 1200); return; }
         else if (!d.active)                        { updateProgress(100, '✅ Done'); setTimeout(() => location.reload(), 500); return; }
@@ -400,32 +452,38 @@ document.getElementById('scanForm').addEventListener('submit', function(e) {
 
 {% if is_scanning %}setScanning(true); pollProgress();{% endif %}
 
-// ── Dropzone ─────────────────────────────────────────────────────────────────
-const fi = document.getElementById('csvFile');
-const dz = document.getElementById('dropzone');
-fi.addEventListener('change', () => {
-    if (fi.files.length) {
-        document.getElementById('dzName').textContent = fi.files[0].name;
-        document.getElementById('dzEmpty').classList.add('hidden');
-        document.getElementById('dzFilled').classList.remove('hidden');
-        document.getElementById('dzFilled').classList.add('flex');
+function updateFileName(input) {
+    const display = document.getElementById('fileNameDisplay');
+    if (input.files.length > 0) {
+        display.textContent = input.files[0].name;
+        display.classList.remove('italic', 'text-gray-400', 'dark:text-slate-500');
+        display.classList.add('text-blue-600', 'font-bold');
+    } else {
+        display.textContent = 'No file chosen — will use S&P 500 default';
+        display.classList.add('italic', 'text-gray-400', 'dark:text-slate-500');
+        display.classList.remove('text-blue-600', 'font-bold');
     }
-});
-function clearDz(e) {
-    e.stopPropagation(); fi.value = '';
-    document.getElementById('dzFilled').classList.add('hidden');
-    document.getElementById('dzFilled').classList.remove('flex');
-    document.getElementById('dzEmpty').classList.remove('hidden');
 }
-['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('border-indigo-400'); }));
-['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('border-indigo-400'); }));
-dz.addEventListener('drop', e => {
-    const f = e.dataTransfer.files;
-    if (f.length) { fi.files = f; document.getElementById('dzName').textContent = f[0].name;
-        document.getElementById('dzEmpty').classList.add('hidden');
-        document.getElementById('dzFilled').classList.remove('hidden');
-        document.getElementById('dzFilled').classList.add('flex'); }
-});
+
+(function setupCsvDropZone() {
+    const zone  = document.getElementById('csvDropZone');
+    const input = document.getElementById('csvFileInput');
+    if (!zone || !input) return;
+    input.addEventListener('change', () => updateFileName(input));
+    ['dragover', 'dragleave', 'drop'].forEach(evt => {
+        zone.addEventListener(evt, e => e.preventDefault());
+    });
+    zone.addEventListener('dragover', () => zone.classList.add('border-blue-400'));
+    zone.addEventListener('dragleave', () => zone.classList.remove('border-blue-400'));
+    zone.addEventListener('drop', e => {
+        zone.classList.remove('border-blue-400');
+        const dt = e.dataTransfer;
+        if (dt && dt.files && dt.files.length) {
+            input.files = dt.files;
+            updateFileName(input);
+        }
+    });
+})();
 
 // ── Sort ──────────────────────────────────────────────────────────────────────
 let sortKey = 'rank', sortDir = 1;
@@ -507,7 +565,8 @@ function applyFilters() {
         else if (activeFilter === 'topsec')  pass = isTop;
         else if (activeFilter === 'highvol') pass = volStatus === '🔥';
         else if (activeFilter === 'winning') pass = isTop && rs >= 70 && volStatus === '🔥' && retrace <= 15;
-        else if (activeFilter === 'rs52wh')  pass = rs52wh;
+        else if (activeFilter === 'rs52wh')     pass = rs52wh;
+        else if (activeFilter === 'wklystrong') pass = (row.dataset.wkly || '').includes('Strong');
 
         // Sector card filter — applied on top of the chip filter
         if (activeSectorFilter && sector !== activeSectorFilter) pass = false;

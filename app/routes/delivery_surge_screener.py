@@ -27,6 +27,7 @@ from datetime import datetime, timedelta
 from flask import Blueprint, render_template, request, redirect, url_for, jsonify, send_file
 
 from app.services.market_data_cache import ind_cache, latest_bar_date
+from app.services.nse_delivery_service import nse_delivery_service
 
 delivery_surge_bp = Blueprint("delivery_surge", __name__)
 
@@ -37,8 +38,11 @@ SNAPSHOT_DIR    = os.path.join(UPLOAD_FOLDER, 'snapshots')
 RESULTS_JSON    = os.path.join(UPLOAD_FOLDER, 'last_ind_delivery_surge_results.json')
 HISTORY_JSON    = os.path.join(UPLOAD_FOLDER, 'scan_history_delivery.json')
 LAST_CSV_CONFIG = os.path.join(UPLOAD_FOLDER, 'last_csv_delivery.json')
-DEFAULT_IND_CSV = os.path.join(_PROJECT_ROOT, 'data', 'nifty_500.csv')
-DEFAULT_IND_LABEL = "Nifty 500 Default (nifty_500.csv)"
+DEFAULT_IND_CSV    = os.path.join(_PROJECT_ROOT, 'data', 'nifty_500.csv')
+DEFAULT_IND_LABEL  = "Nifty 500 Default (nifty_500.csv)"
+STAGE2_INDIA_JSON  = os.path.join(_PROJECT_ROOT, 'uploads', 'india_screener',
+                                   'last_stage2_india_results.json')
+STAGE2_INDIA_LABEL = "Stage 2 India Results (auto)"
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(SNAPSHOT_DIR,  exist_ok=True)
@@ -124,9 +128,16 @@ def _get_active_source():
 def _read_ticker_file(filepath):
     ext = os.path.splitext(filepath)[1].lower()
     try:
-        df = pd.read_excel(filepath) if ext in ('.xlsx', '.xls') else pd.read_csv(filepath)
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except UnicodeDecodeError:
+                df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Could not read file: {e}")
+    df.columns = [str(c).lstrip('﻿ï»¿').strip() for c in df.columns]
     col_map = {c.lower(): c for c in df.columns}
     found   = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
     if found is None:
@@ -165,7 +176,34 @@ def _normalize_stock(s):
     s.setdefault('rank',           0)
     s.setdefault('rank_diff',      0)
     s.setdefault('rank_status',    'stable')
+    s.setdefault('delivery_pct',   None)   # real delivery % from NSE bhavcopy
     return s
+
+
+def _load_stage2_symbols() -> tuple[list[str], str]:
+    """
+    Load qualifying symbols from the latest Stage 2 India scan results.
+    Returns (yf_symbols_list, source_label).
+    Falls back to nifty_500.csv if Stage 2 JSON doesn't exist.
+    """
+    if os.path.exists(STAGE2_INDIA_JSON):
+        try:
+            with open(STAGE2_INDIA_JSON) as f:
+                data = json.load(f)
+            stocks = data.get('stocks', [])
+            if stocks:
+                yf_syms = [f"{s['symbol']}.NS" for s in stocks if s.get('symbol')]
+                run_time = data.get('time', '')
+                label = f"{STAGE2_INDIA_LABEL} ({len(yf_syms)} stocks, {run_time})"
+                return yf_syms, label
+        except Exception as e:
+            print(f"[DeliverySurge] Could not load Stage2 JSON: {e}")
+    # Fallback
+    return [], f"Stage 2 India results not found — run Stage 2 India scan first"
+
+
+def _stage2_has_results() -> bool:
+    return os.path.exists(STAGE2_INDIA_JSON)
 
 
 def _load_history():
@@ -226,15 +264,22 @@ def _get_delivery_tag(vol_ratio):
 # Background scan
 # ---------------------------------------------------------------------------
 
-def run_scan(source_path, source_name):
+def run_scan(source_path, source_name, stage2_symbols=None):
+    """
+    source_path: CSV/XLSX file path, or None when stage2_symbols provided.
+    stage2_symbols: list of yf_symbols (.NS) to use directly (from Stage 2 India results).
+    """
     _set_progress(active=True, processed=0, total=0,
                   current_symbol="", stage="loading_symbols", error=None)
 
-    try:
-        yf_symbols = _read_ticker_file(source_path)
-    except ValueError as e:
-        _set_progress(active=False, stage="error", error=str(e))
-        return
+    if stage2_symbols is not None:
+        yf_symbols = stage2_symbols
+    else:
+        try:
+            yf_symbols = _read_ticker_file(source_path)
+        except ValueError as e:
+            _set_progress(active=False, stage="error", error=str(e))
+            return
 
     _set_progress(stage="fetching_benchmark", total=len(yf_symbols))
 
@@ -308,13 +353,13 @@ def run_scan(source_path, source_name):
             current_vol    = float(volume.iloc[-1])
             vol_ratio      = round(current_vol / avg_20d_vol, 2) if avg_20d_vol > 0 else 1.0
 
-            # Only proceed if delivery spike qualifies
-            if vol_ratio < DELIVERY_THRESHOLD:
-                continue
-
-            # EMA200 (Stage-2 filter)
+            # EMA200 + EMA50 (Stage-2 already guarantees this for Stage2-sourced symbols,
+            # but keep the check so CSV-upload mode still works correctly)
             ema200 = close.ewm(span=200, adjust=False).mean().iloc[-1]
+            ema50  = close.ewm(span=50,  adjust=False).mean().iloc[-1]
             above_ema200 = current_price > ema200
+            if current_price <= ema50:
+                continue
 
             # ROC 21D
             if len(close) < ROC_WINDOW + 1:
@@ -386,6 +431,30 @@ def run_scan(source_path, source_name):
         df = df.apply(inject, axis=1)
         stocks = df.to_dict(orient='records')
 
+    # ── NSE Delivery % enrichment ─────────────────────────────────────────────
+    # Only for qualifying stocks (not all scanned), reads from cache first
+    delivery_meta = {'status': None, 'reason': None, 'trade_date': None}
+    if stocks:
+        _set_progress(stage="fetching_delivery")
+        clean_syms = [s['symbol_clean'] for s in stocks]
+        try:
+            deliv_result = nse_delivery_service.get_delivery_data(clean_syms)
+            delivery_meta = {
+                'status':     deliv_result.get('status'),
+                'reason':     deliv_result.get('reason', ''),
+                'trade_date': deliv_result.get('trade_date'),
+            }
+            deliv_data = deliv_result.get('data', {})
+            for s in stocks:
+                sym = s['symbol_clean'].upper()
+                if sym in deliv_data:
+                    d = deliv_data[sym]
+                    s['delivery_pct'] = round(d['deliv_pct'], 1) if d.get('deliv_pct') is not None else None
+        except Exception as e:
+            delivery_meta['status'] = 'error'
+            delivery_meta['reason'] = f"Delivery enrichment failed: {e}"
+            print(f"  [DeliverySurge] Delivery enrichment error: {e}")
+
     last_time   = datetime.now().strftime("%d-%b-%Y %H:%M:%S")
     today_str   = datetime.now().strftime("%Y-%m-%d")
     leaders_rs90 = [s['symbol_clean'] for s in stocks if s.get('rs_percentile', 0) >= 90]
@@ -405,6 +474,7 @@ def run_scan(source_path, source_name):
         'price_data_asof':      price_data_asof,
         'cache_hits':           _ch,
         'yf_fetches':           _yf,
+        'delivery_meta':        delivery_meta,
     }
 
     snapshot_filename = f"snapshot_{uuid.uuid4().hex}.json"
@@ -446,6 +516,7 @@ def delivery_surge_process():
         file        = request.files.get('file')
         use_default = request.form.get('use_default') == '1'
 
+        stage2_syms = None
         if file and file.filename != '':
             from werkzeug.utils import secure_filename
             filename      = secure_filename(file.filename)
@@ -458,15 +529,27 @@ def delivery_surge_process():
             source_path, source_name = filepath, filename
         elif use_default:
             source_path, source_name = DEFAULT_IND_CSV, DEFAULT_IND_LABEL
+        elif _stage2_has_results() and not os.path.exists(LAST_CSV_CONFIG):
+            # Default: use Stage 2 India results (no custom CSV saved)
+            stage2_syms, source_name = _load_stage2_symbols()
+            if not stage2_syms:
+                _set_progress(active=False, stage="error", error=source_name)
+                return redirect(url_for('delivery_surge.delivery_surge_process'))
+            source_path = None
         else:
             source_path, source_name, _ = _get_active_source()
 
-        if not source_path or not os.path.exists(source_path):
+        if stage2_syms is None and (not source_path or not os.path.exists(source_path)):
             err = f"Default file not found: {DEFAULT_IND_CSV}. Place nifty_500.csv in data/ or upload a file."
             _set_progress(active=False, stage="error", error=err)
             return redirect(url_for('delivery_surge.delivery_surge_process'))
 
-        thread = threading.Thread(target=run_scan, args=(source_path, source_name), daemon=True)
+        thread = threading.Thread(
+            target=run_scan,
+            args=(source_path, source_name),
+            kwargs={'stage2_symbols': stage2_syms},
+            daemon=True
+        )
         thread.start()
         return redirect(url_for('delivery_surge.delivery_surge_process', scanning=1))
 
@@ -484,6 +567,21 @@ def delivery_surge_process():
     price_data_asof     = cache.get('price_data_asof')
     cache_hits          = cache.get('cache_hits', 0)
     yf_fetches          = cache.get('yf_fetches', 0)
+    delivery_meta       = cache.get('delivery_meta', {})
+
+    # Cross-reference: flag stocks that also appear in Gap/Volume India (both section)
+    gap_vol_symbols = set()
+    _gap_vol_json = os.path.join(_PROJECT_ROOT, 'uploads', 'gap_volume_india', 'last_gap_vol_india_results.json')
+    if os.path.exists(_gap_vol_json):
+        try:
+            with open(_gap_vol_json) as _f:
+                _gv = json.load(_f)
+            for _s in _gv.get('sections', {}).get('both', []):
+                gap_vol_symbols.add(_s.get('symbol', ''))
+        except Exception:
+            pass
+    for s in stocks:
+        s['gap_vol_match'] = s.get('symbol', '') in gap_vol_symbols
 
     history    = _load_history()
     progress   = _get_progress()
@@ -512,6 +610,8 @@ def delivery_surge_process():
         scan_error=progress.get("error"),
         restored=request.args.get('restored')      == '1',
         restore_error=request.args.get('restore_error') == '1',
+        delivery_meta=delivery_meta,
+        stage2_has_results=_stage2_has_results(),
     )
 
 

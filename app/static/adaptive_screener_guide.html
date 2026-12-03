@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Adaptive Screener Reference Guide</title>
+<link rel="icon" href="/static/favicon.png" type="image/x-icon">
+<link rel="stylesheet" href="/static/css/vendor/guide-fonts.css">
+<link rel="stylesheet" href="/static/css/vendor/inter.css">
+<style>
+/* ── Layout: fixed left nav + scrollable content ── */
+:root {
+  --bg:        #0f1117;
+  --bg-2:      #161b27;
+  --bg-card:   #1c2333;
+  --border:    #2a3347;
+  --fg:        #e2e8f4;
+  --fg-2:      #8b9bb8;
+  --fg-3:      #5a6a85;
+  --volar:     #3b82f6;
+  --volar-bg:  rgba(59,130,246,.12);
+  --rs4d:      #8b5cf6;
+  --rs4d-bg:   rgba(139,92,246,.12);
+  --accent:    #22d3c8;
+  --accent-bg: rgba(34,211,200,.10);
+  --warn:      #f59e0b;
+  --good:      #10b981;
+  --code-bg:   #111827;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg:       #f8fafc;
+    --bg-2:     #ffffff;
+    --bg-card:  #ffffff;
+    --border:   #e2e8f0;
+    --fg:       #1e293b;
+    --fg-2:     #64748b;
+    --fg-3:     #94a3b8;
+    --volar-bg: rgba(59,130,246,.08);
+    --rs4d-bg:  rgba(139,92,246,.08);
+    --accent-bg:rgba(34,211,200,.08);
+    --code-bg:  #f1f5f9;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg:       #f8fafc;
+  --bg-2:     #ffffff;
+  --bg-card:  #ffffff;
+  --border:   #e2e8f0;
+  --fg:       #1e293b;
+  --fg-2:     #64748b;
+  --fg-3:     #94a3b8;
+  --volar-bg: rgba(59,130,246,.08);
+  --rs4d-bg:  rgba(139,92,246,.08);
+  --accent-bg:rgba(34,211,200,.08);
+  --code-bg:  #f1f5f9;
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ── Main content ── */
+#main {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 36px max(32px, env(safe-area-inset-left, 0px));
+}
+
+/* ── Sections ── */
+.section { margin-bottom: 56px; scroll-margin-top: 24px; }
+.section-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.eyebrow-volar { color: var(--volar); }
+.eyebrow-rs4d  { color: var(--rs4d); }
+.eyebrow-both  { color: var(--accent); }
+h1 {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--fg);
+  margin: 0 0 10px;
+  letter-spacing: -.01em;
+}
+h2 {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--fg);
+  margin: 0 0 14px;
+}
+h3 {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  color: var(--fg-2);
+  margin: 20px 0 8px;
+}
+p { margin: 0 0 14px; color: var(--fg); max-width: 68ch; }
+p:last-child { margin-bottom: 0; }
+.lead { font-size: 15px; line-height: 1.7; color: var(--fg-2); }
+
+/* ── Part divider ── */
+.part-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 36px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.part-divider.volar { background: var(--volar-bg); border-color: rgba(59,130,246,.25); }
+.part-divider.rs4d  { background: var(--rs4d-bg);  border-color: rgba(139,92,246,.25); }
+.part-icon { font-size: 28px; line-height: 1; flex-shrink: 0; }
+.part-label {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.part-label.volar { color: var(--volar); }
+.part-label.rs4d  { color: var(--rs4d); }
+.part-title {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--fg);
+  letter-spacing: -.01em;
+}
+.part-routes { font-size: 11px; color: var(--fg-3); margin-top: 4px; }
+.part-routes code {
+  background: var(--code-bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--accent);
+}
+
+/* ── Callout ── */
+.callout {
+  padding: 14px 16px;
+  border-radius: 8px;
+  border-left: 3px solid;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.callout.info  { background: var(--accent-bg); border-color: var(--accent); }
+.callout.volar { background: var(--volar-bg);  border-color: var(--volar); }
+.callout.rs4d  { background: var(--rs4d-bg);   border-color: var(--rs4d); }
+.callout strong { color: var(--fg); }
+
+/* ── Metric table ── */
+.metric-table-wrap { overflow-x: auto; margin: 16px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+thead th {
+  background: var(--bg-card);
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+tbody td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: rgba(255,255,255,.025); }
+.metric-name { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: var(--accent); white-space: nowrap; }
+.metric-label { font-weight: 600; color: var(--fg); font-size: 12px; }
+.td-desc { color: var(--fg-2); line-height: 1.5; }
+.td-formula { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--fg-2); white-space: pre-wrap; line-height: 1.6; }
+
+/* ── Code block ── */
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-x: auto;
+  margin: 14px 0;
+}
+code { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--accent); }
+pre code { color: var(--fg-2); }
+
+/* ── Chip grid ── */
+.chip-grid { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; }
+.chip-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.chip-badge {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 110px;
+  text-align: center;
+  white-space: nowrap;
+}
+.chip-badge.volar { background: var(--volar-bg); color: var(--volar); border: 1px solid rgba(59,130,246,.3); }
+.chip-badge.rs4d  { background: var(--rs4d-bg);  color: var(--rs4d);  border: 1px solid rgba(139,92,246,.3); }
+.chip-badge.gold  { background: rgba(245,158,11,.12); color: var(--warn); border: 1px solid rgba(245,158,11,.3); }
+.chip-desc { color: var(--fg-2); line-height: 1.5; min-width: 0; }
+
+/* ── Comparison table ── */
+.compare-table thead th:first-child { width: 160px; }
+.compare-table td:nth-child(2) { color: var(--volar); font-weight: 500; }
+.compare-table td:nth-child(3) { color: var(--rs4d);  font-weight: 500; }
+.compare-table td:first-child  { color: var(--fg-2); font-size: 12px; }
+
+/* ── Score bar ── */
+.score-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 12.5px; }
+.score-label { width: 190px; flex-shrink: 0; color: var(--fg-2); }
+.score-bar-wrap { flex: 1; background: var(--border); border-radius: 4px; height: 6px; }
+.score-bar { height: 6px; border-radius: 4px; }
+.score-pct { width: 36px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12px; }
+
+/* ── Responsive ── */
+@media (max-width: 680px) {
+  #main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}
+</style>
+</head>
+<body>
+
+<main id="main">
+
+  <!-- Overview -->
+  <section class="section" id="overview">
+    <div class="section-eyebrow eyebrow-both">Reference Guide</div>
+    <h1>Adaptive Volar &amp; RS 4D Screeners</h1>
+    <p class="lead">Two complementary momentum screeners. Each finds different kinds of market leaders — use them together for a fuller picture of what's working.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px;">
+      <div style="background:var(--volar-bg);border:1px solid rgba(59,130,246,.25);border-radius:10px;padding:16px;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--volar);margin-bottom:6px;">Adaptive Volar</div>
+        <div style="font-size:13px;color:var(--fg);font-weight:600;margin-bottom:4px;">Stage 2 · Risk-Adjusted Momentum</div>
+        <div style="font-size:12px;color:var(--fg-2);line-height:1.5;">Stocks above EMA 200, ranked by smooth, high-quality return vs volatility. Best for swing setups in confirmed uptrends.</div>
+      </div>
+      <div style="background:var(--rs4d-bg);border:1px solid rgba(139,92,246,.25);border-radius:10px;padding:16px;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--rs4d);margin-bottom:6px;">Adaptive RS 4D</div>
+        <div style="font-size:13px;color:var(--fg);font-weight:600;margin-bottom:4px;">RS Streak · Near-Term Continuation</div>
+        <div style="font-size:12px;color:var(--fg-2);line-height:1.5;">Stocks with consecutive days of RS ratio gains. Surfaces sustained institutional buying pressure for momentum continuation plays.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PART 1: ADAPTIVE VOLAR -->
+  <div class="part-divider volar" id="volar-what">
+    <div class="part-icon">📊</div>
+    <div>
+      <div class="part-label volar">Part 1</div>
+      <div class="part-title">Adaptive Volar Screener</div>
+      <div class="part-routes">
+        <code>/volar-ind-adaptive</code> &nbsp;·&nbsp; <code>/volar-us-adaptive</code>
+      </div>
+    </div>
+  </div>
+
+  <section class="section">
+    <h2>What It Does</h2>
+    <p>The Adaptive Volar Screener ranks stocks that are already in a confirmed Stage 2 uptrend (above EMA 200) by their <strong>return-to-volatility ratio</strong> — VOLAR — over both a 3-month (55-day) and 6-month (122-day) window.</p>
+    <p>A stock with high VOLAR gained a lot relative to its daily price swings: smooth, controlled momentum that tends to continue. It also measures performance <em>relative to its benchmark</em>, so you're seeing leadership, not just absolute returns.</p>
+    <div class="callout volar">
+      <strong>India benchmark:</strong> Tries Nifty 500 (<code>^CRSLDX</code>) first; falls back to Nifty 50 (<code>^NSEI</code>) if unavailable. The benchmark actually used is shown in the page header.<br><br>
+      <strong>US benchmark:</strong> S&amp;P 500 (<code>^GSPC</code>).
+    </div>
+  </section>
+
+  <section class="section" id="volar-ema">
+    <h2>Core Filter: EMA 200 Stage 2</h2>
+    <p>Every stock must have its current price <strong>above its 200-period Exponential Moving Average</strong>. Any stock at or below EMA 200 is excluded — it never appears in results even if its RS or VOLAR numbers are strong.</p>
+    <p>This is the Stage 2 gate: it ensures you only look at stocks in a confirmed long-term uptrend. EMA (vs SMA) is used because it responds faster to recent prices — a stock that just broke above its 200-day line appears sooner.</p>
+    <div class="callout info">The EMA 200 filter is unique to the Volar screener. The RS 4D screener does not require it.</div>
+  </section>
+
+  <section class="section" id="volar-metrics">
+    <h2>Metrics Explained</h2>
+    <div class="metric-table-wrap">
+      <table>
+        <thead>
+          <tr><th>Metric</th><th>Full Name</th><th>What It Measures</th><th>Formula</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="metric-name">rs_3m</span></td><td><span class="metric-label">RS 3-Month</span></td><td class="td-desc">How much better (or worse) the stock performed vs benchmark over 55 trading days</td><td class="td-formula">(1 + stock_perf) /
+(1 + bench_perf) − 1</td></tr>
+          <tr><td><span class="metric-name">rs_6m</span></td><td><span class="metric-label">RS 6-Month</span></td><td class="td-desc">Same as RS 3M over 122 trading days</td><td class="td-formula">Same formula</td></tr>
+          <tr><td><span class="metric-name">rs3_pct</span></td><td><span class="metric-label">RS %tile 3M</span></td><td class="td-desc">Where this stock ranks among all EMA-passing stocks in this scan (0–100)</td><td class="td-formula">rank(rs_3m, pct=True) × 100</td></tr>
+          <tr><td><span class="metric-name">rs6_pct</span></td><td><span class="metric-label">RS %tile 6M</span></td><td class="td-desc">Same for 6-month RS</td><td class="td-formula">rank(rs_6m, pct=True) × 100</td></tr>
+          <tr><td><span class="metric-name">rs_slope</span></td><td><span class="metric-label">RS Slope (15d)</span></td><td class="td-desc">Whether the RS line (stock ÷ benchmark ratio) is trending up or down over the last 15 days. Positive = RS trending up.</td><td class="td-formula">polyfit(x, rs_line, 1)[0]
+/ mean_rs × 100</td></tr>
+          <tr><td><span class="metric-name">volar_3m</span></td><td><span class="metric-label">VOLAR 3M</span></td><td class="td-desc">Quality of the 3-month move: high return per unit of risk (volatility). Higher = smoother, more sustained move.</td><td class="td-formula">total_return_3m /
+daily_std_3m</td></tr>
+          <tr><td><span class="metric-name">volar_6m</span></td><td><span class="metric-label">VOLAR 6M</span></td><td class="td-desc">Same over 6 months</td><td class="td-formula">total_return_6m /
+daily_std_6m</td></tr>
+          <tr><td><span class="metric-name">rvol</span></td><td><span class="metric-label">Relative Volume</span></td><td class="td-desc">Today's volume vs the 20-day average. &gt;1.5 = elevated; &gt;2.0 = strong conviction.</td><td class="td-formula">today_vol /
+avg_vol_20d</td></tr>
+          <tr><td><span class="metric-name">vol_expanding</span></td><td><span class="metric-label">Volume Expanding</span></td><td class="td-desc">Weinstein volume trend signal: volume is picking up over the recent 10 days vs the prior 10 days.</td><td class="td-formula">avg(vol[-10:]) &gt;
+avg(vol[-20:-10])</td></tr>
+          <tr><td><span class="metric-name">close_to_high_pct</span></td><td><span class="metric-label">C/H%</span></td><td class="td-desc">How close the close was to the day's high. High value = buyers dominated at close.</td><td class="td-formula">(close / day_high) × 100</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout info" style="margin-top:12px;">
+      <strong>RS formula note:</strong> RS uses the ratio-of-relatives form — <code>(1 + stock) / (1 + bench) − 1</code> — not naive division. This keeps RS rankings correct even when the benchmark return is negative.
+    </div>
+  </section>
+
+  <section class="section" id="volar-nd">
+    <h2>ND Score (Volar)</h2>
+    <p>The ND Score is a 0–100 composite conviction score for the Volar screener, weighted toward RS momentum and institutional volume:</p>
+    <div class="score-row"><div class="score-label">RS %tile 3M</div><div class="score-bar-wrap"><div class="score-bar" style="width:35%;background:var(--volar);"></div></div><div class="score-pct" style="color:var(--volar);">35%</div></div>
+    <div class="score-row"><div class="score-label">RVOL (capped at 4×)</div><div class="score-bar-wrap"><div class="score-bar" style="width:35%;background:var(--good);"></div></div><div class="score-pct" style="color:var(--good);">35%</div></div>
+    <div class="score-row"><div class="score-label">VOLAR 3M (norm 0–10)</div><div class="score-bar-wrap"><div class="score-bar" style="width:30%;background:var(--accent);"></div></div><div class="score-pct" style="color:var(--accent);">30%</div></div>
+    <pre>rs_score    = rs3_pct × 0.35
+rvol_score  = min(rvol, 4) / 4 × 35
+volar_score = clip(volar_3m, 0, 10) / 10 × 30
+
+ND Score = rs_score + rvol_score + volar_score  (max 100)</pre>
+  </section>
+
+  <section class="section" id="volar-chips">
+    <h2>Filter Chips</h2>
+    <p>Chips narrow the visible rows without re-running the scan. Clicking a chip is instant.</p>
+    <div class="chip-grid">
+      <div class="chip-row"><span class="chip-badge volar">All</span><span class="chip-desc">Reset all filters — show every stock that passed EMA 200</span></div>
+      <div class="chip-row"><span class="chip-badge volar">RS %tile ≥ 70</span><span class="chip-desc">Top 30% by 3M RS within this scan</span></div>
+      <div class="chip-row"><span class="chip-badge volar">RS %tile ≥ 90</span><span class="chip-desc">Top 10% — the strongest RS leaders</span></div>
+      <div class="chip-row"><span class="chip-badge volar">VOLAR 3M ≥ 1.0</span><span class="chip-desc">Positive risk-adjusted return over 3 months</span></div>
+      <div class="chip-row"><span class="chip-badge volar">RVOL ≥ 1.5×</span><span class="chip-desc">Today's volume at least 1.5× the 20-day average</span></div>
+      <div class="chip-row"><span class="chip-badge volar">Vol Expanding</span><span class="chip-desc">Last 10-day avg volume &gt; prior 10-day avg (Weinstein volume confirmation)</span></div>
+      <div class="chip-row"><span class="chip-badge gold">🔥 Slope ↑ &amp; 1M Rising</span><span class="chip-desc">RS Slope positive AND RS improved vs 20 days ago — both short- and medium-term RS trending up</span></div>
+      <div class="chip-row"><span class="chip-badge gold">ND Score ≥ 60</span><span class="chip-desc">Composite conviction score ≥ 60/100</span></div>
+      <div class="chip-row"><span class="chip-badge gold">📈 Weinstein Stage 2+</span><span class="chip-desc"><strong>Preset:</strong> RS Slope positive + Vol Expanding + RVOL ≥ 1×. All three Weinstein volume-and-momentum conditions in one click.</span></div>
+    </div>
+    <h3>Growing-Bar Sparklines</h3>
+    <p>Each row shows two tiny bar charts (<code>rs3_bars</code>, <code>rs6_bars</code>) tracking how that stock's RS %tile changed across the last 5 scans. Bars rising left-to-right = improving RS trend over time.</p>
+  </section>
+
+  <section class="section" id="volar-history">
+    <h2>Scan History &amp; Snapshots</h2>
+    <p>The app keeps the <strong>last 5 scans</strong> per market. Each scan is saved as a snapshot <em>before</em> it overwrites the active results — so a "thin scan" (cut short by a rate-limit) can always be rolled back.</p>
+    <div class="chip-grid">
+      <div class="chip-row"><span class="chip-badge volar" style="min-width:80px;">Restore</span><span class="chip-desc">In the Scan History panel, click Restore to roll the active results back to any of the last 5 snapshots</span></div>
+      <div class="chip-row"><span class="chip-badge volar" style="min-width:80px;">Rank Δ</span><span class="chip-desc">The change in rank vs the immediately prior scan. Positive = moved up toward rank #1</span></div>
+      <div class="chip-row"><span class="chip-badge volar" style="min-width:80px;">RS ↑ arrows</span><span class="chip-desc">A small up arrow on a stock's RS %tile means it improved vs the previous scan</span></div>
+    </div>
+  </section>
+
+  <!-- PART 2: ADAPTIVE RS 4D -->
+  <div class="part-divider rs4d" id="rs4d-what">
+    <div class="part-icon">📈</div>
+    <div>
+      <div class="part-label rs4d">Part 2</div>
+      <div class="part-title">Adaptive RS 4D Screener</div>
+      <div class="part-routes">
+        <code>/adaptive-rs-4d-india</code> &nbsp;·&nbsp; <code>/adaptive-rs-4d-us</code>
+      </div>
+    </div>
+  </div>
+
+  <section class="section">
+    <h2>What It Does</h2>
+    <p>The RS 4D Screener looks for stocks whose <strong>RS ratio line</strong> (stock price ÷ benchmark) has been moving up for a minimum number of consecutive trading days. This is a momentum-continuation signal: when the RS line keeps rising day after day, the stock is consistently outperforming the market, not just spiking once.</p>
+    <p>Results are sorted by RS streak length first, then by RS %tile 3M. No EMA 200 requirement.</p>
+    <div class="callout rs4d">
+      <strong>India benchmark:</strong> Nifty 50 (<code>^NSEI</code>) &nbsp;·&nbsp; <strong>US benchmark:</strong> S&amp;P 500 (<code>^GSPC</code>)
+    </div>
+  </section>
+
+  <section class="section" id="rs4d-streak">
+    <h2>Core Filter: RS Streak</h2>
+    <p><strong>Minimum streak required: 3 consecutive days</strong> (<code>MIN_RS_STREAK = 3</code> in the code). Only stocks meeting this minimum appear in results.</p>
+    <h3>How the streak is counted</h3>
+    <ol style="color:var(--fg-2);font-size:13px;line-height:1.8;padding-left:20px;margin:0 0 14px;">
+      <li>Take the last 15 days of trading data for the stock and the benchmark.</li>
+      <li>Compute the daily RS ratio: <code>stock_close / benchmark_close</code> for each day.</li>
+      <li>Compute the day-over-day change in that ratio.</li>
+      <li>Count consecutive positive changes ending at today's close — stop at the first non-positive day.</li>
+    </ol>
+    <div class="callout rs4d">
+      A streak of 3 means the RS ratio went up for 3+ days in a row. A streak of 7+ is rare and signals very strong sustained outperformance.
+    </div>
+  </section>
+
+  <section class="section" id="rs4d-metrics">
+    <h2>Metrics Explained</h2>
+    <div class="metric-table-wrap">
+      <table>
+        <thead>
+          <tr><th>Metric</th><th>Full Name</th><th>What It Measures</th><th>Formula / Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="metric-name">rs_streak</span></td><td><span class="metric-label">RS Streak</span></td><td class="td-desc">Consecutive days where the RS ratio (stock ÷ benchmark) increased. Primary sort key.</td><td class="td-formula">Count back from today;
+stop at first non-positive day</td></tr>
+          <tr><td><span class="metric-name">rs_pct_3m</span></td><td><span class="metric-label">RS %tile 3M</span></td><td class="td-desc">Where the stock ranks among all streak-passing candidates on 3M RS (0–100). Computed after streak filter.</td><td class="td-formula">rank(rs_raw_3m, pct=True) × 100</td></tr>
+          <tr><td><span class="metric-name">rs_pct_6m</span></td><td><span class="metric-label">RS %tile 6M</span></td><td class="td-desc">Same for 6-month RS</td><td class="td-formula">rank(rs_raw_6m, pct=True) × 100</td></tr>
+          <tr><td><span class="metric-name">rs_slope</span></td><td><span class="metric-label">RS Slope (15d)</span></td><td class="td-desc">Normalized regression slope of RS line over 15 days. Positive = upward trend.</td><td class="td-formula">polyfit(x, rs_line, 1)[0]
+/ mean_rs × 100</td></tr>
+          <tr><td><span class="metric-name">rvol</span></td><td><span class="metric-label">Relative Volume</span></td><td class="td-desc">Today's volume ÷ 20-day average volume</td><td class="td-formula">today_vol / avg_vol_20d</td></tr>
+          <tr><td><span class="metric-name">close_to_high_pct</span></td><td><span class="metric-label">C/H%</span></td><td class="td-desc">Close as % of today's high. High = buyers in control at close.</td><td class="td-formula">(close / day_high) × 100</td></tr>
+          <tr><td><span class="metric-name">dist_52w_high_pct</span></td><td><span class="metric-label">52W Gap</span></td><td class="td-desc">% below 52-week high. Lower = closer to breakout zone.</td><td class="td-formula">(52W_high − price) /
+52W_high × 100</td></tr>
+          <tr><td><span class="metric-name">vol_expanding</span></td><td><span class="metric-label">Vol Expanding</span></td><td class="td-desc">Last 10-day avg volume &gt; prior 10-day avg (Weinstein volume confirmation)</td><td class="td-formula">avg(vol[-10:]) &gt;
+avg(vol[-20:-10])</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" id="rs4d-nd">
+    <h2>ND Score (RS 4D)</h2>
+    <p>The RS 4D ND Score uses a different formula than the Volar screener — calibrated for near-term follow-through conviction:</p>
+    <div class="score-row"><div class="score-label">RS Streak (norm by max streak)</div><div class="score-bar-wrap"><div class="score-bar" style="width:30%;background:var(--rs4d);"></div></div><div class="score-pct" style="color:var(--rs4d);">30%</div></div>
+    <div class="score-row"><div class="score-label">RVOL (capped at 4×)</div><div class="score-bar-wrap"><div class="score-bar" style="width:35%;background:var(--good);"></div></div><div class="score-pct" style="color:var(--good);">35%</div></div>
+    <div class="score-row"><div class="score-label">C/H% (90–100% range)</div><div class="score-bar-wrap"><div class="score-bar" style="width:25%;background:var(--warn);"></div></div><div class="score-pct" style="color:var(--warn);">25%</div></div>
+    <div class="score-row"><div class="score-label">52W Proximity (0–20% range)</div><div class="score-bar-wrap"><div class="score-bar" style="width:10%;background:var(--fg-3);"></div></div><div class="score-pct" style="color:var(--fg-3);">10%</div></div>
+    <pre>streak_score = (streak / max_streak) × 30
+rvol_score   = min(rvol, 4) / 4 × 35
+cth_score    = max(0, close_to_high_pct − 90) / 10 × 25
+prox_score   = (1 − min(dist_52w_high_pct, 20) / 20) × 10
+
+ND Score = streak_score + rvol_score + cth_score + prox_score</pre>
+  </section>
+
+  <section class="section" id="rs4d-chips">
+    <h2>Filter Chips</h2>
+    <div class="chip-grid">
+      <div class="chip-row"><span class="chip-badge rs4d">All</span><span class="chip-desc">All stocks that passed the RS streak filter (streak ≥ 3)</span></div>
+      <div class="chip-row"><span class="chip-badge rs4d">🔥 Streak ≥ 5d</span><span class="chip-desc">5+ consecutive RS up days</span></div>
+      <div class="chip-row"><span class="chip-badge rs4d">🚀 Streak ≥ 7d</span><span class="chip-desc">7+ days — rare, strong sustained outperformance signal</span></div>
+      <div class="chip-row"><span class="chip-badge rs4d">⭐ RS ≥ 90th</span><span class="chip-desc">Top 10% by 3M RS %tile within this scan</span></div>
+      <div class="chip-row"><span class="chip-badge rs4d">📈 RS ≥ 70th</span><span class="chip-desc">Top 30% by 3M RS %tile</span></div>
+      <div class="chip-row"><span class="chip-badge rs4d">↗ RS Rising</span><span class="chip-desc">RS %tile improved vs the previous scan (<code>rs3_up = true</code>)</span></div>
+      <div class="chip-row"><span class="chip-badge rs4d">💹 3M Perf &gt; 10%</span><span class="chip-desc">Absolute 3-month price return above 10%</span></div>
+      <div class="chip-row"><span class="chip-badge gold">🥇 Elite</span><span class="chip-desc">Streak ≥ 5 AND RS %tile 3M ≥ 80 — the intersection of duration and rank</span></div>
+      <div class="chip-row"><span class="chip-badge gold">🎯 ND Score ≥ 60</span><span class="chip-desc">High composite conviction for near-term follow-through</span></div>
+      <div class="chip-row"><span class="chip-badge gold">📈 Weinstein: RS Slope ↑ + Vol Expanding</span><span class="chip-desc">RS Slope positive + volume expanding + RVOL ≥ 1×</span></div>
+    </div>
+  </section>
+
+  <section class="section" id="rs4d-sources">
+    <h2>Universe Sources</h2>
+    <p>Select the stock universe from the dropdown before scanning. An uploaded CSV always overrides the dropdown.</p>
+    <div class="metric-table-wrap">
+      <table>
+        <thead><tr><th>Source</th><th>Label</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td><code>default</code></td><td class="metric-label">Full Index</td><td class="td-desc">Nifty 500 (India) or S&amp;P 500 (US) — loaded from local CSV</td></tr>
+          <tr><td><code>ibd</code></td><td class="metric-label">IBD SmartSelect</td><td class="td-desc">Stocks currently passing the IBD rating screener</td></tr>
+          <tr><td><code>volar</code></td><td class="metric-label">Volar Stage-2</td><td class="td-desc">Stocks from the Volar screener's last scan (EMA 200 passed)</td></tr>
+          <tr><td><code>rs_roc</code></td><td class="metric-label">RS/ROC Momentum</td><td class="td-desc">Stocks from the RS/ROC momentum screener</td></tr>
+          <tr><td><code>launchpad</code></td><td class="metric-label">Stage-2 Launchpad</td><td class="td-desc">India only — stocks from the Stage 2 Launchpad screener</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout rs4d" style="margin-top:12px;">
+      <strong>Pro tip:</strong> Run the Volar screener first, then use the <strong>Volar Stage-2</strong> source in the RS 4D screener. This gives you Stage 2 stocks that also have an active RS streak — a tighter, higher-conviction shortlist.
+    </div>
+  </section>
+
+  <!-- Comparison -->
+  <section class="section" id="compare">
+    <div class="section-eyebrow eyebrow-both">Reference</div>
+    <h2>Quick Comparison: Volar vs RS 4D</h2>
+    <div class="metric-table-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr><th></th><th style="color:var(--volar);">Adaptive Volar</th><th style="color:var(--rs4d);">Adaptive RS 4D</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Primary signal</td><td>Return-to-volatility ratio (smooth momentum)</td><td>Consecutive RS ratio up days (sustained outperformance)</td></tr>
+          <tr><td>EMA 200 required?</td><td>Yes — Stage 2 gate</td><td>No</td></tr>
+          <tr><td>Lookback windows</td><td>3M (55d) + 6M (122d)</td><td>Streak: last 15d · RS/VOLAR: 3M + 6M</td></tr>
+          <tr><td>Benchmark (India)</td><td>Nifty 500 or Nifty 50 fallback</td><td>Nifty 50 (^NSEI)</td></tr>
+          <tr><td>Benchmark (US)</td><td>S&amp;P 500 (^GSPC)</td><td>S&amp;P 500 (^GSPC)</td></tr>
+          <tr><td>Sort order</td><td>RS 3M ratio (highest first)</td><td>RS streak length → RS %tile 3M</td></tr>
+          <tr><td>ND Score weights</td><td>RS %tile 35% + RVOL 35% + VOLAR 30%</td><td>Streak 30% + RVOL 35% + C/H% 25% + 52W gap 10%</td></tr>
+          <tr><td>Best for</td><td>Swing trades in confirmed uptrends</td><td>Near-term momentum continuation plays</td></tr>
+          <tr><td>Sector shown?</td><td>No</td><td>Yes — per stock</td></tr>
+          <tr><td>Scan history</td><td>Last 5 scans, snapshot restore</td><td>Last 5 scans, snapshot restore</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+
+</body>
+</html>

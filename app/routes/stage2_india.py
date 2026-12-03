@@ -23,6 +23,7 @@ import os
 import json
 import uuid
 import threading
+import concurrent.futures
 import numpy as np
 import pandas as pd
 from datetime import datetime
@@ -31,6 +32,7 @@ from flask import (Blueprint, render_template, request,
 from werkzeug.utils import secure_filename
 
 from app.services.market_data_cache import ind_cache, latest_bar_date
+from app.services.nse_delivery_service import nse_delivery_service
 
 screener_india_bp = Blueprint("stage2_india", __name__)
 
@@ -48,6 +50,146 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(SNAPSHOT_DIR,  exist_ok=True)
 
 HISTORY_LIMIT = 5
+_SECTORS_DIR      = os.path.join(_PROJECT_ROOT, 'data', 'sectors')
+SECTOR_CACHE_JSON = os.path.join(_PROJECT_ROOT, 'data', 'sector_cache.json')
+
+# Yahoo Finance sector name → consistent display name used by this screener
+_YF_SECTOR_MAP = {
+    'Technology':             'IT',
+    'Financial Services':     'Financial Services',
+    'Healthcare':             'Healthcare',
+    'Consumer Defensive':     'FMCG',
+    'Consumer Cyclical':      'Consumer',
+    'Basic Materials':        'Metal',
+    'Energy':                 'Energy',
+    'Real Estate':            'Realty',
+    'Communication Services': 'Media',
+    'Industrials':            'Industrials',
+    'Utilities':              'Utilities',
+}
+
+_sector_cache_lock = threading.Lock()
+
+
+def _load_sector_cache() -> dict:
+    """Load persisted {SYMBOL: sector} mapping from data/sector_cache.json."""
+    if os.path.exists(SECTOR_CACHE_JSON):
+        try:
+            with open(SECTOR_CACHE_JSON, encoding='utf-8') as f:
+                return json.load(f)
+        except (json.JSONDecodeError, OSError):
+            pass
+    return {}
+
+
+def _save_sector_cache(cache: dict) -> None:
+    """Atomic write of sector cache to disk."""
+    try:
+        tmp = SECTOR_CACHE_JSON + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(cache, f, indent=2, sort_keys=True)
+        os.replace(tmp, SECTOR_CACHE_JSON)
+    except OSError as e:
+        print(f"  [Stage2IND] Could not save sector cache: {e}")
+
+
+def _fetch_one_sector(symbol: str) -> tuple[str, str]:
+    """Fetch sector for one NSE symbol from yfinance. Returns (symbol, sector)."""
+    try:
+        import yfinance as yf
+        info = yf.Ticker(f"{symbol}.NS").info
+        raw = info.get('sector') or ''
+        mapped = _YF_SECTOR_MAP.get(raw, raw or '')
+        if not mapped:
+            # Fall back to industry if sector is empty
+            ind = info.get('industry') or ''
+            mapped = ind.split()[0] if ind else 'Unknown'
+        return symbol, mapped
+    except Exception:
+        return symbol, 'Unknown'
+
+
+def _enrich_unknown_sectors(tickers: list[dict]) -> None:
+    """
+    For tickers still sector='Unknown' after the static lookup:
+      1. Apply any cached sector from previous scans.
+      2. Fetch remaining unknowns from yfinance in a thread pool (10 workers).
+      3. Persist newly resolved sectors to the cache for future scans.
+
+    Modifies tickers in-place. Never overwrites a sector already set from the
+    input CSV or the static lookup.
+    """
+    with _sector_cache_lock:
+        cache = _load_sector_cache()
+
+    # Pass 1: resolve from cache
+    still_unknown = []
+    for t in tickers:
+        if t['sector'] != 'Unknown':
+            continue
+        cached = cache.get(t['symbol'])
+        if cached and cached != 'Unknown':
+            t['sector'] = cached
+        else:
+            still_unknown.append(t)
+
+    if not still_unknown:
+        return
+
+    syms = [t['symbol'] for t in still_unknown]
+    print(f"  [Stage2IND] Fetching sectors from yfinance for {len(syms)} symbols...")
+    _set_progress(stage="resolving_sectors")
+
+    # Pass 2: fetch from yfinance in parallel
+    resolved: dict[str, str] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
+        for sym, sector in pool.map(_fetch_one_sector, syms):
+            resolved[sym] = sector
+
+    # Apply to tickers
+    for t in still_unknown:
+        t['sector'] = resolved.get(t['symbol'], 'Unknown')
+
+    # Persist only the successfully resolved sectors (Unknown results stay
+    # out of the cache so they're retried on the next scan)
+    with _sector_cache_lock:
+        updated = _load_sector_cache()
+        for sym, sector in resolved.items():
+            if sector != 'Unknown':
+                updated[sym] = sector
+        _save_sector_cache(updated)
+
+    resolved_count = sum(1 for v in resolved.values() if v != 'Unknown')
+    print(f"  [Stage2IND] Sectors resolved: {resolved_count}/{len(syms)}")
+
+
+def _build_sector_lookup() -> dict:
+    """Build {SYMBOL: sector_name} from data/sectors/*.csv filenames."""
+    lookup = {}
+    if not os.path.isdir(_SECTORS_DIR):
+        return lookup
+    for fname in os.listdir(_SECTORS_DIR):
+        if not fname.endswith('.csv'):
+            continue
+        # nifty-pharma.csv → Pharma, nifty-it.csv → IT
+        raw  = fname.replace('nifty-', '').replace('.csv', '')
+        name = ' '.join(w.upper() if w.lower() in ('it', 'fmcg') else w.capitalize()
+                        for w in raw.split('-'))
+        try:
+            try:
+                df = pd.read_csv(os.path.join(_SECTORS_DIR, fname), encoding='utf-8-sig')
+            except UnicodeDecodeError:
+                df = pd.read_csv(os.path.join(_SECTORS_DIR, fname), encoding='latin-1')
+            col = next((c for c in df.columns if str(c).lstrip('﻿ï»¿').strip().lower() in ('symbol', 'ticker')), None)
+            if col is None:
+                continue
+            for sym in df[col].dropna():
+                lookup[str(sym).strip().upper()] = name
+        except Exception:
+            pass
+    return lookup
+
+_SECTOR_LOOKUP: dict = {}   # populated lazily on first scan
 # Benchmark: ^CRSLDX (Nifty 500 Total Return) with ^NSEI fallback — Memory #1
 IND_BENCHMARK_PRIMARY  = ("^CRSLDX", "Nifty 500")
 IND_BENCHMARK_FALLBACK = ("^NSEI",   "Nifty 50")
@@ -83,9 +225,16 @@ def _get_active_source():
 def _read_ticker_file(filepath):
     ext = os.path.splitext(filepath)[1].lower()
     try:
-        df = pd.read_excel(filepath) if ext in ('.xlsx', '.xls') else pd.read_csv(filepath)
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except UnicodeDecodeError:
+                df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Cannot read file: {e}")
+    df.columns = [str(c).lstrip('﻿ï»¿').strip() for c in df.columns]
     cols = {c.lower().strip(): c for c in df.columns}
     col  = next((cols[k] for k in ('symbol','ticker','symbols','tickers') if k in cols), None)
     if col is None:
@@ -137,14 +286,59 @@ def _normalize_stock(s):
     s.setdefault('ma200_ext',   1.0)
     s.setdefault('ma50',        0.0)
     s.setdefault('ma200',       0.0)
+    s.setdefault('up_weeks_pct',   None)
+    s.setdefault('vol_expanding',  None)
+    s.setdefault('wkly_score',     '—')
+    # Enrichment fields (delivery + Dhan)
+    s.setdefault('delivery_pct',   None)
+    s.setdefault('delivery_qty',   None)
+    s.setdefault('enrich_source',  None)
+    s.setdefault('enrich_note',    None)
     return s
 
 
 # ── Core screening function ───────────────────────────────────────────────────
 
+def _weekly_strength(wdf: pd.DataFrame | None) -> dict:
+    """
+    Compute weekly conviction signals from weekly OHLCV data.
+    Returns up_weeks_pct, vol_expanding, wkly_score (Strong/Moderate/Weak).
+    Uses last 13 weeks; volume expansion = avg(last 4w) > avg(prior 4w).
+    """
+    empty = {"up_weeks_pct": None, "vol_expanding": None, "wkly_score": "—"}
+    if wdf is None or wdf.empty or len(wdf) < 8:
+        return empty
+    if not {'Open', 'Close', 'Volume'}.issubset(wdf.columns):
+        return empty
+    wdf = wdf.tail(13).copy()
+    up_weeks = int((wdf['Close'] > wdf['Open']).sum())
+    up_pct   = round(up_weeks / len(wdf) * 100, 1)
+
+    vol = wdf['Volume'].fillna(0)
+    vol_expanding = None
+    if len(vol) >= 8:
+        vol_expanding = float(vol.iloc[-4:].mean()) > float(vol.iloc[-8:-4].mean())
+
+    # Score
+    score_pts = 0
+    if up_pct >= 60:  score_pts += 1
+    if up_pct >= 70:  score_pts += 1
+    if vol_expanding: score_pts += 1
+
+    if   score_pts >= 3: wkly_score = "💪 Strong"
+    elif score_pts >= 1: wkly_score = "📈 Moderate"
+    else:                wkly_score = "⚠️ Weak"
+
+    return {
+        "up_weeks_pct":  up_pct,
+        "vol_expanding": vol_expanding,
+        "wkly_score":    wkly_score,
+    }
+
+
 def _screen_symbol(yf_sym: str, df: pd.DataFrame,
                    bench_close: pd.Series, sector: str,
-                   clean_sym: str) -> dict | None:
+                   clean_sym: str, wdf: pd.DataFrame | None = None) -> dict | None:
     """
     Minervini Stage 2 for NSE stocks.
 
@@ -243,33 +437,90 @@ def _screen_symbol(yf_sym: str, df: pd.DataFrame,
         vol_avg  = int(vol.rolling(50).mean().iloc[-1]) if len(vol) >= 50 else 0
         curr_vol = int(vol.iloc[-1])
 
+        wkly = _weekly_strength(wdf)
+
         return {
-            "symbol":      clean_sym,
-            "sector":      sector,
-            "price":       round(curr_price, 2),
-            "retracement": round(((high_52w - curr_price) / high_52w) * 100, 2),
-            "volume":      curr_vol,
-            "vol_avg":     vol_avg,
-            "vol_status":  "🔥" if curr_vol > vol_avg else "Normal",
-            "rs_raw":      rs_raw,
-            "rs":          0,          # filled after percentile ranking
-            "rs_trend":    rs_trend,
-            "rs_change":   rs_change,
-            "rs_h":        [],         # filled after — last 5 RS percentiles
-            "rs_up":       False,
-            "rs_at_52wh":  rs_at_52wh,
-            "ma200_ext":   round(curr_price / curr_ma200, 3),
-            "ma50":        round(curr_ma50, 2),
-            "ma200":       round(curr_ma200, 2),
+            "symbol":        clean_sym,
+            "sector":        sector,
+            "price":         round(curr_price, 2),
+            "retracement":   round(((high_52w - curr_price) / high_52w) * 100, 2),
+            "volume":        curr_vol,
+            "vol_avg":       vol_avg,
+            "vol_status":    "🔥" if curr_vol > vol_avg else "Normal",
+            "rs_raw":        rs_raw,
+            "rs":            0,
+            "rs_trend":      rs_trend,
+            "rs_change":     rs_change,
+            "rs_h":          [],
+            "rs_up":         False,
+            "rs_at_52wh":    rs_at_52wh,
+            "ma200_ext":     round(curr_price / curr_ma200, 3),
+            "ma50":          round(curr_ma50, 2),
+            "ma200":         round(curr_ma200, 2),
+            # Weekly conviction
+            "up_weeks_pct":  wkly["up_weeks_pct"],
+            "vol_expanding": wkly["vol_expanding"],
+            "wkly_score":    wkly["wkly_score"],
         }
     except Exception as e:
         print(f"  [Stage2IND] Error {yf_sym}: {e}")
         return None
 
 
+# ── Real-data enrichment (delivery %) ────────────────────────────────────────
+
+def _enrich_stocks(stocks: list[dict]) -> dict:
+    """
+    Enrich qualifying stocks with NSE delivery % from official NSE bhavcopy.
+    Called AFTER the main yfinance scan — typically 20–80 symbols.
+    """
+    if not stocks:
+        return {}
+
+    symbols = [s['symbol'] for s in stocks]  # clean symbols, no .NS
+
+    meta = {
+        'delivery_status': None,
+        'delivery_date':   None,
+        'delivery_reason': None,
+    }
+
+    try:
+        _set_progress(stage="fetching_delivery")
+        deliv_result = nse_delivery_service.get_delivery_data(symbols)
+        meta['delivery_status'] = deliv_result['status']
+        meta['delivery_date']   = deliv_result.get('trade_date')
+        meta['delivery_reason'] = deliv_result.get('reason', '')
+        deliv_data = deliv_result.get('data', {})
+
+        for stock in stocks:
+            sym = stock['symbol'].upper()
+            if sym in deliv_data:
+                d = deliv_data[sym]
+                stock['delivery_pct'] = round(d['deliv_pct'], 1) if d.get('deliv_pct') is not None else None
+                stock['delivery_qty'] = int(d['deliv_qty']) if d.get('deliv_qty') is not None else None
+                stock['enrich_source'] = 'nse_bhavcopy'
+                stock['enrich_note']   = meta['delivery_reason']
+    except Exception as e:
+        meta['delivery_status'] = 'error'
+        meta['delivery_reason'] = f"Delivery enrichment exception: {e}"
+        print(f"  [Stage2IND] Delivery enrichment error: {e}")
+
+    return meta
+
+
 # ── Background scan ───────────────────────────────────────────────────────────
 
 def run_scan(source_path, source_name):
+    try:
+        _run_scan_body(source_path, source_name)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        _set_progress(active=False, stage="error", error=f"Scan failed: {e}")
+
+def _run_scan_body(source_path, source_name):
+    global _SECTOR_LOOKUP
     _set_progress(active=True, processed=0, total=0,
                   current_symbol="", stage="loading_symbols", error=None)
     try:
@@ -277,6 +528,17 @@ def run_scan(source_path, source_name):
     except ValueError as e:
         _set_progress(active=False, stage="error", error=str(e))
         return
+
+    if not _SECTOR_LOOKUP:
+        _SECTOR_LOOKUP = _build_sector_lookup()
+
+    # Enrich sector from lookup when CSV has no sector column
+    for t in tickers:
+        if t.get('sector', 'Unknown') == 'Unknown':
+            t['sector'] = _SECTOR_LOOKUP.get(t['symbol'], 'Unknown')
+
+    # Enrich remaining Unknown sectors from yfinance (cached for future scans)
+    _enrich_unknown_sectors(tickers)
 
     yf_symbols  = [t['yf_sym'] for t in tickers]
     sym_meta    = {t['yf_sym']: t for t in tickers}
@@ -299,13 +561,19 @@ def run_scan(source_path, source_name):
         _set_progress(active=False, stage="error", error="Could not fetch benchmark (^CRSLDX / ^NSEI).")
         return
 
-    # Bulk fetch via ind_cache
+    # Bulk fetch daily prices
     price_data, fetch_report = ind_cache.get_price_history_bulk(
         yf_symbols, interval='1d', lookback_days=500,
         progress_callback=lambda i, t, s: _set_progress(
             stage="fetching_prices", processed=i, total=t, current_symbol=s)
     )
     price_data_asof = latest_bar_date(price_data)
+
+    # Bulk fetch weekly prices for conviction signals (13 weeks = ~100 days)
+    _set_progress(stage="fetching_weekly")
+    weekly_data, _ = ind_cache.get_price_history_bulk(
+        yf_symbols, interval='1wk', lookback_days=120
+    )
     _ch, _yf, _fl   = (fetch_report['from_cache'], fetch_report['fetched'],
                         fetch_report['failed'])
     print(f"\n[Stage2 IND] {source_name}: {len(yf_symbols)} | "
@@ -329,7 +597,8 @@ def run_scan(source_path, source_name):
         _set_progress(processed=i, current_symbol=yf_sym)
         meta = sym_meta[yf_sym]
         df   = price_data.get(yf_sym)
-        res  = _screen_symbol(yf_sym, df, bench_close, meta['sector'], meta['symbol'])
+        wdf  = weekly_data.get(yf_sym)
+        res  = _screen_symbol(yf_sym, df, bench_close, meta['sector'], meta['symbol'], wdf)
         if res:
             raw_results.append(res)
     _set_progress(processed=len(yf_symbols), current_symbol="")
@@ -355,6 +624,9 @@ def run_scan(source_path, source_name):
     else:
         stocks = []
 
+    # ── Enrich qualifying stocks with delivery % + Dhan volume ───────────────
+    enrich_meta = _enrich_stocks(stocks)
+
     last_time = datetime.now().strftime("%d-%b-%Y %H:%M:%S")
 
     sector_counts = {}
@@ -378,6 +650,7 @@ def run_scan(source_path, source_name):
         'cache_hits':      _ch,
         'yf_fetches':      _yf,
         'sector_counts':   sector_counts,
+        'enrich_meta':     enrich_meta,
     }
 
     snap_file = f"snapshot_stage2_ind_{uuid.uuid4().hex}.json"
@@ -466,6 +739,7 @@ def stage2_india_view():
     scanned_count = passed_count = excluded_count = 0
     cache_hits = yf_fetches = 0
     sector_counts = {}
+    enrich_meta = {}
 
     if os.path.exists(RESULTS_JSON):
         try:
@@ -482,6 +756,7 @@ def stage2_india_view():
             cache_hits      = cache.get('cache_hits', 0)
             yf_fetches      = cache.get('yf_fetches', 0)
             sector_counts   = cache.get('sector_counts', {})
+            enrich_meta     = cache.get('enrich_meta', {})
         except (json.JSONDecodeError, OSError):
             pass
 
@@ -513,6 +788,7 @@ def stage2_india_view():
         scan_error       = progress.get("error"),
         restored         = request.args.get('restored')      == '1',
         restore_error    = request.args.get('restore_error') == '1',
+        enrich_meta      = enrich_meta,
     )
 
 

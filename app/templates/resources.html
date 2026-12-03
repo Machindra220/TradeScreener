@@ -1,4 +1,5 @@
 {% extends 'base_authenticated.html' %}
+{% block title %}Resources{% endblock %}
 {% block content %}
 <style>
     .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -96,7 +97,7 @@
                                      'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300',
                                      'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300'] %}
                 {% set ci = (loop.index0 % 6) %}
-                <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors"
+                <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20"
                     data-title="{{ r.title|lower }}"
                     data-note="{{ (r.note or '')|lower }}"
                     data-cat="{{ r.category or '' }}"

@@ -45,6 +45,12 @@ _HIST_JSON    = os.path.join(_BASE, 'ma_scan_history.json')
 for _d in (_BASE, _SNAP_DIR, _SAVED_DIR):
     os.makedirs(_d, exist_ok=True)
 
+# Per-market uploaded-CSV config (stores path + original filename)
+_LAST_CSV = {
+    "IND": os.path.join(_BASE, 'last_csv_ind.json'),
+    "US":  os.path.join(_BASE, 'last_csv_us.json'),
+}
+
 # ── Market config ─────────────────────────────────────────────────────────────
 _MARKET = {
     "IND": {
@@ -346,21 +352,63 @@ def _eval_single_rule(close, ind, left_spec, right_spec,
 
 # ── Symbol loader ─────────────────────────────────────────────────────────────
 
+def _get_active_source(market: str):
+    """Return (filepath, display_name, is_default)."""
+    cfg = _MARKET[market]
+    cfg_file = _LAST_CSV[market]
+    if os.path.exists(cfg_file):
+        try:
+            with open(cfg_file) as f:
+                saved = json.load(f)
+            fp = saved.get('path', '')
+            if fp and os.path.exists(fp):
+                return fp, saved.get('name', os.path.basename(fp)), False
+        except Exception:
+            pass
+    return cfg["default_csv"], cfg["default_label"], True
+
+
 def _load_symbols(market: str) -> list[dict]:
     cfg  = _MARKET[market]
-    path = cfg["default_csv"]
+    path, _, _ = _get_active_source(market)
     if not os.path.exists(path):
         return []
     try:
-        df   = pd.read_csv(path)
-        cols = {c.lower().strip(): c for c in df.columns}
+        try:
+            df = pd.read_csv(path, encoding='utf-8-sig')
+        except Exception:
+            df = pd.read_csv(path, encoding='latin-1')
+        df.columns = [c.lstrip('﻿').strip() for c in df.columns]
+        cols = {c.lower(): c for c in df.columns}
         col  = next((cols[k] for k in ('symbol','ticker','symbols') if k in cols), None)
         sec_col = next((cols[k] for k in ('gics sector','sector','industry') if k in cols), None)
         if not col: return []
+
+        # For IND: build sector lookup from reference file when main CSV has none
+        sector_lookup: dict[str, str] = {}
+        if not sec_col and market == "IND":
+            ref = os.path.join(_PROJECT_ROOT, 'data', 'ind_niftytotalmarket_list_750.csv')
+            try:
+                rdf = pd.read_csv(ref, encoding='utf-8-sig')
+                rdf.columns = [c.lstrip('﻿').strip() for c in rdf.columns]
+                rcols = {c.lower(): c for c in rdf.columns}
+                rsym = rcols.get('symbol')
+                rind = next((rcols[k] for k in ('industry', 'sector') if k in rcols), None)
+                if rsym and rind:
+                    for _, rr in rdf.iterrows():
+                        sector_lookup[str(rr[rsym]).strip().upper()] = str(rr[rind]).strip()
+            except Exception:
+                pass
+
         out = []
         for _, row in df.iterrows():
             raw = str(row[col]).strip().upper().lstrip('$').replace('.', '-')
-            sec = str(row[sec_col]).strip() if sec_col else 'Unknown'
+            if sec_col:
+                sec = str(row[sec_col]).strip()
+            elif sector_lookup:
+                sec = sector_lookup.get(raw, 'Unknown')
+            else:
+                sec = 'Unknown'
             if raw and raw not in ('SYMBOL','TICKER','N/A'):
                 out.append({'symbol': raw, 'yf_sym': f"{raw}{cfg['suffix']}", 'sector': sec})
         return out
@@ -418,6 +466,11 @@ def _run_scan_inner(market: str, rules: list[dict], scan_name: str):
         meta = sym_meta[yf_sym]
         if df is None or df.empty or len(df) < max_period:
             continue
+        # Volume liquidity filter — skip illiquid stocks (20-day avg vol < 50k)
+        if 'Volume' in df.columns:
+            _avg_vol20 = float(df['Volume'].tail(20).mean())
+            if _avg_vol20 < 50_000:
+                continue
         try:
             close = df["Close"].dropna()
             ind   = _build_indicator_cache(close, rules)   # build ONCE — reused below
@@ -661,3 +714,154 @@ def ma_delete_scan(name):
 @ma_screener_bp.route("/ma-screener/guide")
 def ma_guide():
     return render_template("ma_screener_guide.html")
+
+
+# ── Dedicated market pages ─────────────────────────────────────────────────────
+
+def _render_dedicated(market: str, template: str):
+    data    = _load_results(market)
+    prog    = _get()
+    history = _load_history()
+    saved   = _load_saved_scans()
+    _, active_file, is_default_source = _get_active_source(market)
+    return render_template(
+        template,
+        stocks           = data.get("stocks", []),
+        last_time        = data.get("time"),
+        scan_name        = data.get("scan_name", ""),
+        rules_used       = data.get("rules", []),
+        scanned_count    = data.get("scanned_count", 0),
+        passed_count     = data.get("passed_count", 0),
+        price_data_asof  = data.get("price_data_asof"),
+        cache_hits       = data.get("cache_hits", 0),
+        yf_fetches       = data.get("yf_fetches", 0),
+        market           = market,
+        currency         = _MARKET[market]["currency"],
+        history          = history,
+        saved_scans      = saved,
+        predefined_scans = PREDEFINED_SCANS,
+        is_scanning      = prog["active"] and prog["market"] == market,
+        scan_error       = prog.get("error") if not prog["active"] else None,
+        error_flag       = request.args.get("error"),
+        restored         = request.args.get("restored") == "1",
+        is_default_source = is_default_source,
+        active_file      = active_file,
+        default_label    = _MARKET[market]["default_label"],
+    )
+
+
+@ma_screener_bp.route("/ma-screener-india", methods=["GET"])
+def ma_india_view():
+    return _render_dedicated("IND", "ma_screener_india.html")
+
+
+@ma_screener_bp.route("/ma-screener-us", methods=["GET"])
+def ma_us_view():
+    return _render_dedicated("US", "ma_screener_us.html")
+
+
+def _handle_file_upload(market: str):
+    """Save an uploaded CSV/XLSX, or handle use_default. Returns nothing; updates _LAST_CSV config."""
+    from werkzeug.utils import secure_filename
+    file        = request.files.get('file')
+    use_default = request.form.get('use_default') == '1'
+    if file and file.filename != '':
+        filename = secure_filename(file.filename)
+        ext      = os.path.splitext(filename)[1].lower()
+        save_path = os.path.join(_BASE, f"uploaded_{market.lower()}_tickers{ext}")
+        file.save(save_path)
+        with open(_LAST_CSV[market], 'w') as f:
+            json.dump({'path': save_path, 'name': filename}, f)
+    elif use_default:
+        if os.path.exists(_LAST_CSV[market]):
+            os.remove(_LAST_CSV[market])
+
+
+@ma_screener_bp.route("/ma-screener-india/process", methods=["POST"])
+def ma_india_process():
+    _handle_file_upload("IND")
+    scan_name = request.form.get("scan_name", "Custom Scan").strip()
+    rules_raw = request.form.get("rules_json", "[]")
+    try:
+        rules = json.loads(rules_raw)
+    except (json.JSONDecodeError, TypeError):
+        rules = []
+    if not rules:
+        preset_key = request.form.get("preset_key", "")
+        if preset_key and preset_key in PREDEFINED_SCANS:
+            rules     = PREDEFINED_SCANS[preset_key]["rules"]
+            scan_name = PREDEFINED_SCANS[preset_key]["name"]
+    if not rules:
+        return redirect(url_for("ma_screener.ma_india_view", error="no_rules"))
+    if not _get()["active"]:
+        threading.Thread(target=run_scan, args=("IND", rules, scan_name), daemon=True).start()
+    return redirect(url_for("ma_screener.ma_india_view", scanning=1))
+
+
+@ma_screener_bp.route("/ma-screener-us/process", methods=["POST"])
+def ma_us_process():
+    _handle_file_upload("US")
+    scan_name = request.form.get("scan_name", "Custom Scan").strip()
+    rules_raw = request.form.get("rules_json", "[]")
+    try:
+        rules = json.loads(rules_raw)
+    except (json.JSONDecodeError, TypeError):
+        rules = []
+    if not rules:
+        preset_key = request.form.get("preset_key", "")
+        if preset_key and preset_key in PREDEFINED_SCANS:
+            rules     = PREDEFINED_SCANS[preset_key]["rules"]
+            scan_name = PREDEFINED_SCANS[preset_key]["name"]
+    if not rules:
+        return redirect(url_for("ma_screener.ma_us_view", error="no_rules"))
+    if not _get()["active"]:
+        threading.Thread(target=run_scan, args=("US", rules, scan_name), daemon=True).start()
+    return redirect(url_for("ma_screener.ma_us_view", scanning=1))
+
+
+@ma_screener_bp.route("/ma-screener-india/clear-source", methods=["POST"])
+def ma_india_clear_source():
+    try:
+        if os.path.exists(_LAST_CSV["IND"]):
+            os.remove(_LAST_CSV["IND"])
+    except OSError:
+        pass
+    return redirect(url_for("ma_screener.ma_india_view"))
+
+
+@ma_screener_bp.route("/ma-screener-us/clear-source", methods=["POST"])
+def ma_us_clear_source():
+    try:
+        if os.path.exists(_LAST_CSV["US"]):
+            os.remove(_LAST_CSV["US"])
+    except OSError:
+        pass
+    return redirect(url_for("ma_screener.ma_us_view"))
+
+
+@ma_screener_bp.route("/ma-screener-india/restore/<snapshot_file>", methods=["POST"])
+def ma_restore_india(snapshot_file):
+    safe = os.path.basename(snapshot_file)
+    snap = os.path.join(_SNAP_DIR, safe)
+    if not os.path.exists(snap):
+        return redirect(url_for("ma_screener.ma_india_view"))
+    try:
+        with open(snap) as f: payload = json.load(f)
+        with open(os.path.join(_BASE, "ma_ind_results.json"), 'w') as f: json.dump(payload, f)
+    except Exception:
+        pass
+    return redirect(url_for("ma_screener.ma_india_view", restored=1))
+
+
+@ma_screener_bp.route("/ma-screener-us/restore/<snapshot_file>", methods=["POST"])
+def ma_restore_us(snapshot_file):
+    safe = os.path.basename(snapshot_file)
+    snap = os.path.join(_SNAP_DIR, safe)
+    if not os.path.exists(snap):
+        return redirect(url_for("ma_screener.ma_us_view"))
+    try:
+        with open(snap) as f: payload = json.load(f)
+        with open(os.path.join(_BASE, "ma_us_results.json"), 'w') as f: json.dump(payload, f)
+    except Exception:
+        pass
+    return redirect(url_for("ma_screener.ma_us_view", restored=1))

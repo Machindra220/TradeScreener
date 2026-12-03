@@ -1,4 +1,5 @@
 {% extends "base_authenticated.html" %}
+{% block title %}Universal Screener{% endblock %}
 {% block content %}
 <style>
 .tabular-nums{font-variant-numeric:tabular-nums}
@@ -61,12 +62,20 @@ details>summary::-webkit-details-marker{display:none}
       {% for key, p in preset_configs.items() %}<option value="{{ key }}">{{ p.name }}</option>{% endfor %}
     </select>
 
-    {% if saved_configs %}
-    <select onchange="loadSaved(this.value)" class="text-[10px] font-bold px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400">
-      <option value="">— Saved Configs —</option>
-      {% for k,cfg in saved_configs.items() %}<option value="{{ k }}">{{ cfg.name }}</option>{% endfor %}
-    </select>
-    {% endif %}
+    <div class="flex items-center gap-1">
+      <select onchange="loadSaved(this.value)" id="savedConfigSelect"
+              class="text-[10px] font-bold px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        <option value="">— Saved Configs {% if not saved_configs %}(none yet){% endif %} —</option>
+        {% for k,cfg in saved_configs.items() %}<option value="{{ k }}">{{ cfg.name }}</option>{% endfor %}
+      </select>
+      <button type="button" onclick="deleteSavedConfig()" title="Delete selected config"
+              class="p-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-400 dark:text-slate-500 hover:border-red-300 hover:text-red-500 dark:hover:border-red-700 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition"
+              aria-label="Delete saved config">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      </button>
+    </div>
 
     <button type="button" onclick="resetAll()" class="text-[10px] font-black uppercase px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-slate-800 transition">✕ Reset</button>
   </div>
@@ -172,13 +181,42 @@ details>summary::-webkit-details-marker{display:none}
     </div>
   </div>
 
+  <!-- Save config inline panel -->
+  <div id="savePanel" class="hidden border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-500/10 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3">
+    <div class="flex-1 min-w-0">
+      <p class="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-400 mb-1">Save Current Filter Configuration</p>
+      <p class="text-[9px] text-emerald-600 dark:text-emerald-500">Give this config a name. It will appear in the <strong>Saved Configs</strong> dropdown above so you can reload it anytime.</p>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <input id="saveNameInput" type="text" placeholder="e.g. Stage2 + RS Leaders"
+             class="text-[11px] font-bold px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-400 w-52"
+             onkeydown="if(event.key==='Enter'){event.preventDefault();doSaveConfig();}">
+      <button type="button" onclick="doSaveConfig()"
+              class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase rounded-xl transition shadow shadow-emerald-200 dark:shadow-emerald-900">
+        Save
+      </button>
+      <button type="button" onclick="document.getElementById('savePanel').classList.add('hidden')"
+              class="px-3 py-2 text-[10px] font-black uppercase rounded-xl border border-gray-200 dark:border-slate-700 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+        Cancel
+      </button>
+    </div>
+  </div>
+
   <!-- Action bar -->
   <div class="flex flex-wrap gap-2 items-center justify-between border-t border-gray-50 dark:border-slate-800 pt-4">
-    <button type="button" onclick="saveConfig()" class="text-[10px] font-black uppercase px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 transition">💾 Save Config</button>
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="button" onclick="toggleSavePanel()"
+              class="text-[10px] font-black uppercase px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition">
+        💾 Save Config
+      </button>
+      <span class="text-[10px] font-bold text-blue-500 dark:text-blue-400">
+        📊 Source: {% if market == 'IND' %}Nifty 500 Default{% else %}S&amp;P 500 Default{% endif %}
+      </span>
+    </div>
     <button id="scanBtn" type="submit"
             class="px-8 py-2.5 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40 relative overflow-hidden">
       <span id="scanFill"></span>
-      <span id="scanLabel">🚀 Run Universal Scan</span>
+      <span id="scanLabel" class="relative z-10">🚀 Run Universal Scan</span>
     </button>
   </div>
 </div>
@@ -231,7 +269,7 @@ details>summary::-webkit-details-marker{display:none}
       {% for s in stocks %}
       <tr data-sym="{{ s.symbol|lower }}"
           {% for ckey,_,ctype,_ in col_defs %}data-{{ ckey }}="{{ s.get(ckey, '') }}"{% endfor %}
-          class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors group">
+          class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 group">
 
         <td class="px-4 py-3">
           <div class="flex items-center gap-1.5">
@@ -302,37 +340,45 @@ details>summary::-webkit-details-marker{display:none}
 {% endif %}
 
 <!-- History -->
-<div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm">
-  <p class="px-4 py-2.5 text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest border-b border-gray-50 dark:border-slate-800">🕒 Last 5 Scans</p>
-  <div class="divide-y divide-gray-50 dark:divide-slate-800">
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-none">
+  <p class="px-4 py-2.5 text-[9px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest border-b border-slate-200 dark:border-slate-800">🕒 Scan History ({{ history|length }})</p>
+  <div class="divide-y divide-slate-100 dark:divide-slate-800">
     {% for h in history %}
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[10px]">
-      <span class="font-black text-blue-500 uppercase whitespace-nowrap">{{ h.time }}</span>
-      <span class="text-gray-500 dark:text-slate-400">{{ h.market }}</span>
-      <span class="font-bold text-gray-700 dark:text-slate-200 truncate max-w-[200px]">{{ h.scan_name }}</span>
-      <span class="font-black text-emerald-600 whitespace-nowrap">{{ h.count }} passed</span>
-      <span class="text-gray-400 whitespace-nowrap">of {{ h.scanned_count }}</span>
-      <span class="text-[9px] text-gray-400 whitespace-nowrap">{{ h.filter_count }} filters · {{ h.ma_rule_count }} MA rules</span>
+      <span class="font-black text-blue-500 dark:text-blue-400 w-[130px] shrink-0">{{ h.time }}</span>
+      <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black shrink-0
+        {% if h.market == 'IND' %}bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400{% else %}bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400{% endif %}">
+        {{ '🇮🇳' if h.market == 'IND' else '🇺🇸' }} {{ h.market }}
+      </span>
+      <span class="font-bold text-gray-700 dark:text-slate-300 truncate flex-1 min-w-[100px]">{{ h.scan_name or '—' }}</span>
+      <span class="font-black text-gray-800 dark:text-slate-200 whitespace-nowrap">{{ h.count }} found</span>
+      <span class="text-[9px] text-gray-400 dark:text-slate-500 whitespace-nowrap">of {{ h.scanned_count }}</span>
       {% if h.snapshot_file %}
       <form method="POST" action="{{ url_for('universal_screener.universal_restore', snap=h.snapshot_file) }}" class="ml-auto shrink-0">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="market" value="{{ h.market }}">
-        <button type="submit" onclick="return confirm('Restore?');" class="text-[9px] font-black uppercase text-indigo-500 hover:text-white hover:bg-indigo-600 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-500/30 transition">↺ Restore</button>
+        <button type="submit" onclick="return confirm('Restore this scan?');"
+          class="text-[9px] font-black text-blue-500 hover:text-white hover:bg-blue-600 dark:text-blue-400 dark:hover:text-white dark:hover:bg-blue-600 transition px-2.5 py-1 rounded-full border border-blue-200 dark:border-blue-700">↺ Restore</button>
       </form>
       {% endif %}
     </div>
-    {% else %}<p class="px-4 py-3 text-[10px] text-gray-400 italic">No scans yet.</p>{% endfor %}
+    {% endfor %}
+    {% if not history %}
+    <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No scans yet.</p>
+    {% endif %}
   </div>
 </div>
 </div>
 
 <script>
 const PROG_URL = "{{ url_for('universal_screener.universal_progress') }}";
-const SAVE_URL = "{{ url_for('universal_screener.universal_save_config') }}";
+const SAVE_URL   = "{{ url_for('universal_screener.universal_save_config') }}";
+const DELETE_URL = "{{ url_for('universal_screener.universal_delete_config') }}";
 const CSRF     = "{{ csrf_token }}";
 const MARKET   = "{{ market }}";
-const PRESETS  = {{ preset_configs | tojson }};
-const SAVED    = {{ saved_configs | tojson }};
+const PRESETS      = {{ preset_configs | tojson }};
+const SAVED        = {{ saved_configs | tojson }};
+const LAST_MA_RULES = {{ (last_config.get('ma_rules', [])) | tojson }};
 
 // ── Progress ──────────────────────────────────────────────────────────────────
 const scanBtn  = document.getElementById('scanBtn');
@@ -459,9 +505,7 @@ function collectMARules(){
 }
 
 // ── Save config ───────────────────────────────────────────────────────────────
-function saveConfig(){
-  const name=prompt('Save config as:',document.getElementById('scanNameInput').value||'My Config');
-  if(!name) return;
+function _collectFFData(){
   const ffData={};
   document.querySelectorAll('[name^="ff_"][name$="_enabled"]:checked').forEach(cb=>{
     const k=cb.name.replace('ff_','').replace('_enabled','');
@@ -471,19 +515,96 @@ function saveConfig(){
     const vmin=document.querySelector(`[name="ff_${k}_min"]`);
     const vmax=document.querySelector(`[name="ff_${k}_max"]`);
     if(op) entry.op=op.value;
-    if(val) entry.val=parseFloat(val.value);
+    if(val){
+      const n=parseFloat(val.value);
+      entry.val = isNaN(n) ? val.value : n;  // preserve string for choice filters
+    }
     if(vmin) entry.val_min=parseFloat(vmin.value);
     if(vmax) entry.val_max=parseFloat(vmax.value);
     ffData[k]=entry;
   });
+  return ffData;
+}
+
+function toggleSavePanel(){
+  const panel=document.getElementById('savePanel');
+  const isHidden=panel.classList.contains('hidden');
+  panel.classList.toggle('hidden');
+  if(isHidden){
+    const nameInput=document.getElementById('saveNameInput');
+    nameInput.value=document.getElementById('scanNameInput').value||'My Config';
+    nameInput.focus();
+    nameInput.select();
+  }
+}
+
+function doSaveConfig(){
+  const name=document.getElementById('saveNameInput').value.trim();
+  if(!name){ document.getElementById('saveNameInput').focus(); return; }
   const fd=new FormData();
   fd.append('csrf_token',CSRF);
   fd.append('name',name);
-  fd.append('config_json',JSON.stringify({fixed_filters:ffData, ma_rules:collectMARules(), market:MARKET}));
+  fd.append('config_json',JSON.stringify({fixed_filters:_collectFFData(), ma_rules:collectMARules(), market:MARKET}));
   fetch(SAVE_URL,{method:'POST',body:fd}).then(r=>r.json()).then(d=>{
-    if(d.status==='ok') alert('Saved: '+name);
-    else alert('Error: '+d.message);
+    if(d.status==='ok'){
+      // Add to dropdown immediately without page reload
+      const sel=document.getElementById('savedConfigSelect');
+      const existing=[...sel.options].find(o=>o.value===d.name);
+      if(!existing){
+        const opt=document.createElement('option');
+        opt.value=d.name; opt.text=name;
+        sel.appendChild(opt);
+        // Update placeholder text if it said "none yet"
+        sel.options[0].text='— Saved Configs —';
+      }
+      sel.value=d.name;
+      document.getElementById('savePanel').classList.add('hidden');
+      // Brief success flash on the button
+      const btn=document.querySelector('[onclick="toggleSavePanel()"]');
+      const orig=btn.innerHTML;
+      btn.innerHTML='✅ Saved!';
+      btn.classList.replace('text-emerald-600','text-emerald-700');
+      setTimeout(()=>{ btn.innerHTML=orig; btn.classList.replace('text-emerald-700','text-emerald-600'); },2000);
+    } else {
+      document.getElementById('saveNameInput').classList.add('border-red-400');
+      setTimeout(()=>document.getElementById('saveNameInput').classList.remove('border-red-400'),2000);
+    }
   });
+}
+
+function deleteSavedConfig(){
+  const sel=document.getElementById('savedConfigSelect');
+  const key=sel.value;
+  if(!key) return;
+  const label=sel.options[sel.selectedIndex].text;
+  // Inline confirmation: replace button temporarily
+  const btn=document.querySelector('[onclick="deleteSavedConfig()"]');
+  const orig=btn.innerHTML;
+  btn.innerHTML='Confirm?';
+  btn.classList.add('border-red-400','text-red-600','bg-red-50','dark:bg-red-500/10');
+  let confirmed=false;
+  function reset(){ if(!confirmed){ btn.innerHTML=orig; btn.classList.remove('border-red-400','text-red-600','bg-red-50','dark:bg-red-500/10'); btn.onclick=()=>deleteSavedConfig(); } }
+  const tid=setTimeout(reset, 3000);
+  btn.onclick=function(){
+    confirmed=true;
+    clearTimeout(tid);
+    btn.innerHTML='…';
+    const fd=new FormData();
+    fd.append('csrf_token',CSRF);
+    fd.append('key',key);
+    fetch(DELETE_URL,{method:'POST',body:fd}).then(r=>r.json()).then(d=>{
+      if(d.status==='ok'){
+        sel.remove(sel.selectedIndex);
+        sel.value='';
+        if(sel.options.length===1) sel.options[0].text='— Saved Configs (none yet) —';
+        btn.innerHTML='🗑 Deleted';
+        setTimeout(()=>{ btn.innerHTML=orig; btn.classList.remove('border-red-400','text-red-600','bg-red-50','dark:bg-red-500/10'); btn.onclick=()=>deleteSavedConfig(); },1500);
+      } else {
+        btn.innerHTML='Error';
+        setTimeout(()=>{ btn.innerHTML=orig; btn.classList.remove('border-red-400','text-red-600','bg-red-50','dark:bg-red-500/10'); btn.onclick=()=>deleteSavedConfig(); },2000);
+      }
+    });
+  };
 }
 
 // ── Sort + filter table ───────────────────────────────────────────────────────
@@ -505,5 +626,12 @@ function sortTable(key,type,th){
   document.querySelectorAll('.sort-arr').forEach(a=>a.textContent='');
   if(th) th.querySelector('.sort-arr').textContent=_sd===1?'▲':'▼';
 }
+
+// ── Restore last MA rules on page load ───────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function() {
+  if (LAST_MA_RULES && LAST_MA_RULES.length > 0) {
+    LAST_MA_RULES.forEach(function(rule) { addMARule(rule); });
+  }
+});
 </script>
 {% endblock %}

@@ -29,7 +29,7 @@ def load_index_symbols(csv_path):
         print(f"⚠️ Reference file missing at: {csv_path}")
         return []
     try:
-        df = pd.read_csv(csv_path)
+        df = pd.read_csv(csv_path, encoding='latin-1')
         df.columns = df.columns.str.strip().str.lower()
         if 'symbol' in df.columns:
             return [str(s).strip().upper().replace('$', '') for s in df['symbol'].dropna().unique()]

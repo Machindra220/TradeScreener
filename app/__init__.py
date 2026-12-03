@@ -38,7 +38,7 @@ def create_app():
     from app.routes.calendar import calendar_bp
     from app.routes.watchlist import watchlist_bp
     from app.routes.risk_calculator import risk_bp
-    from app.routes.performers import performers_bp, delivery_bp
+    from app.routes.performers import performers_bp
     from app.routes.screener import screener_bp
     from app.routes.momentum_strategy import momentum_bp
     from app.routes.stage2_delivery import stage2_delivery_bp
@@ -65,6 +65,8 @@ def create_app():
     from app.routes.ibd_rating_engine_us import ibd_engine_us_bp
     from app.routes.ibd_rating_engine_ind import ibd_engine_ind_bp
     from app.routes.stage2_launchpad_screener import stage2_launchpad_bp
+    from app.routes.stage2_launchpad_us import stage2_launchpad_us_bp
+    from app.routes.stage2_launchpad_india import stage2_launchpad_india_bp
     from app.routes.chart_us import chart_us_bp
     from app.routes.chart_combined import chart_combined_bp
     from app.routes.adaptive_rs_4d_screener import adaptive_4d_bp
@@ -78,7 +80,8 @@ def create_app():
     from app.routes.delivery_surge_screener import delivery_surge_bp
     from app.routes.us_volume_surge_screener import us_vol_surge_bp
     from app.routes.quant_screeners import quant_screeners_bp
-    from app.routes.momentum_scanner  import momentum_scan_bp
+    from app.routes.momentum_scanner    import momentum_scan_bp
+    from app.routes.momentum_scanner_us import momentum_scan_us_bp
     from app.routes.position_tracker  import position_tracker_bp
     from app.routes.trade_journal     import trade_journal_bp
     from app.routes.cache_admin import cache_admin_bp
@@ -89,7 +92,35 @@ def create_app():
     from app.routes.staircase_screener import staircase_bp
     from app.routes.trading_analytics import trading_analytics_bp
     from app.routes.chart_ind import chart_ind_bp
+    from app.routes.techfund_screener_india import techfund_ind_bp
+    from app.routes.techfund_screener_us    import techfund_us_bp
+    from app.routes.chart_screener import chart2_bp
+    from app.routes.pattern_screener import pattern_bp
+    from app.routes.trade_playbook   import playbook_bp
+    from app.routes.signal_convergence import convergence_bp
+    from app.routes.minervini_us_screener import minervini_us_bp
+    from app.routes.candle_screener import candle_bp
+    from app.routes.pre_market import pre_market_bp
+    from app.routes.qullamaggie_screener import qullamaggie_bp
+    from app.routes.quarterly_analyzer import quarterly_bp
+    from app.routes.elliott_wave_screener import elliott_bp
+    from app.routes.elliott_wave_screener_us import elliott_us_bp
+    from app.routes.rsi_breakout_screener import rsi_breakout_bp
+    from app.routes.rocket_stocks import rocket_stocks_bp
 
+    flask_app.register_blueprint(rsi_breakout_bp)
+    flask_app.register_blueprint(rocket_stocks_bp)
+    flask_app.register_blueprint(quarterly_bp)
+    flask_app.register_blueprint(elliott_bp)
+    flask_app.register_blueprint(elliott_us_bp)
+    flask_app.register_blueprint(qullamaggie_bp)
+    flask_app.register_blueprint(pre_market_bp)
+    flask_app.register_blueprint(candle_bp)
+    flask_app.register_blueprint(convergence_bp)
+    flask_app.register_blueprint(minervini_us_bp)
+    flask_app.register_blueprint(playbook_bp)
+    flask_app.register_blueprint(pattern_bp)
+    flask_app.register_blueprint(chart2_bp)
     flask_app.register_blueprint(chart_ind_bp)
     flask_app.register_blueprint(trading_analytics_bp)
     flask_app.register_blueprint(staircase_bp)
@@ -100,6 +131,7 @@ def create_app():
     flask_app.register_blueprint(quant_screeners_us_bp)
     flask_app.register_blueprint(cache_admin_bp)
     flask_app.register_blueprint(momentum_scan_bp)
+    flask_app.register_blueprint(momentum_scan_us_bp)
     flask_app.register_blueprint(position_tracker_bp)
     flask_app.register_blueprint(trade_journal_bp)
     flask_app.register_blueprint(quant_screeners_bp)
@@ -135,7 +167,7 @@ def create_app():
     flask_app.register_blueprint(notes_bp)
     flask_app.register_blueprint(watchlist_bp)
     flask_app.register_blueprint(performers_bp, url_prefix="/performers")
-    flask_app.register_blueprint(delivery_bp, url_prefix="/delivery")
+    # delivery_bp removed — /delivery/delivery-surge page retired
     # flask_app.register_blueprint(static_pages)
     flask_app.register_blueprint(volar_bp)    
     flask_app.register_blueprint(screener_us_bp)
@@ -152,6 +184,11 @@ def create_app():
     flask_app.register_blueprint(trendline_bp)
     flask_app.register_blueprint(ibd_engine_us_bp)
     flask_app.register_blueprint(stage2_launchpad_bp)
+    flask_app.register_blueprint(stage2_launchpad_us_bp)
+    flask_app.register_blueprint(stage2_launchpad_india_bp)
+    flask_app.register_blueprint(techfund_ind_bp)
+    flask_app.register_blueprint(techfund_us_bp)
+    
 
 
     # Home route
@@ -174,6 +211,9 @@ def create_app():
     @flask_app.context_processor
     def inject_csrf_token():
         return dict(csrf_token=generate_csrf())
+
+    import os as _os
+    flask_app.jinja_env.filters['basename'] = lambda p: _os.path.basename(p) if p else ''
 
         # ✅ Enable logging
     setup_logging(flask_app)
@@ -207,6 +247,36 @@ def create_app():
         except Exception:
             pass
         return response
+
+    # ── Migrate trades table: add market column if missing ────────────────────
+    with flask_app.app_context():
+        try:
+            import sqlite3 as _sqlite3
+            _db_path = flask_app.config["SQLALCHEMY_DATABASE_URI"].replace("sqlite:///", "")
+            with _sqlite3.connect(_db_path) as _c:
+                _existing = {r[1] for r in _c.execute("PRAGMA table_info(trades)")}
+                if "market" not in _existing:
+                    _c.execute("ALTER TABLE trades ADD COLUMN market TEXT DEFAULT 'India'")
+        except Exception:
+            pass
+
+    # ── Create strategies table if missing ────────────────────────────────────
+    with flask_app.app_context():
+        try:
+            import sqlite3 as _sqlite3
+            _db_path = flask_app.config["SQLALCHEMY_DATABASE_URI"].replace("sqlite:///", "")
+            with _sqlite3.connect(_db_path) as _c:
+                _c.execute("""
+                    CREATE TABLE IF NOT EXISTS strategies (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL,
+                        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE(name, user_id)
+                    )
+                """)
+        except Exception:
+            pass
 
     return flask_app
 #app = create_app()

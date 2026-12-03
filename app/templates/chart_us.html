@@ -1,804 +1,802 @@
 {% extends 'base_authenticated.html' %}
+{% block title %}{{ default_stock }} — US RS Chart{% endblock %}
 {% block content %}
-<div id="rs-workspace-root" class="max-w-7xl mx-auto px-4 py-4 space-y-3">
+<style>
+  .pane-wrap { overflow: hidden; position: relative; }
+  .pane-legend {
+    position: absolute; top: 6px; left: 10px; z-index: 10;
+    display: flex; flex-wrap: wrap; gap: 8px;
+    font-size: 10px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.04em; pointer-events: none;
+  }
+  .pane-legend .leg-item { display: flex; align-items: center; gap: 4px; text-shadow: 0 1px 3px rgba(0,0,0,1); }
+  .pane-legend .leg-swatch { width: 18px; height: 2px; border-radius: 2px; display: inline-block; }
+  #price-bg-shading .band { position: absolute; top: 0; bottom: 0; }
+  .range-btn.active { background: #4F46E5 !important; color: #fff !important; }
+  .range-btn { transition: background .15s, color .15s; }
+</style>
 
-    <div class="bg-gray-900 px-4 py-3 rounded-xl border border-gray-800 flex items-center gap-3 shadow-md">
-        <div class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></div>
-        <h3 class="text-xs font-black text-gray-200 uppercase tracking-wider">US Relative Strength Workspace</h3>
+<div id="rs-workspace-root" class="max-w-7xl mx-auto px-3 py-3 space-y-2">
+
+  <!-- Title bar -->
+  <div class="bg-gray-900 px-4 py-2.5 rounded-xl border border-gray-800 flex items-center justify-between gap-3 shadow">
+    <div class="flex items-center gap-2">
+      <div class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></div>
+      <h3 class="text-xs font-black text-gray-200 uppercase tracking-wider">🇺🇸 US Relative Strength Chart</h3>
+    </div>
+    <div class="flex items-center gap-2 text-[10px] text-gray-500 font-semibold uppercase">
+      <span id="active-ticker-badge"
+            class="bg-indigo-950 text-indigo-300 font-black px-2.5 py-1 rounded border border-indigo-800/60 tracking-widest">
+        —
+      </span>
+      <span id="sector-badge" class="hidden text-gray-400 border border-gray-800 px-2 py-1 rounded max-w-[160px] truncate"></span>
+      <span id="rs-status-badge" class="hidden font-black px-2.5 py-1 rounded border uppercase whitespace-nowrap tracking-wide transition-all"></span>
+      <span id="rs-pct-pill"    class="hidden font-black px-2 py-1 rounded border uppercase whitespace-nowrap tabular-nums"></span>
+      <span id="rs-outperf-label" class="hidden font-black tabular-nums uppercase"></span>
+    </div>
+  </div>
+
+  <!-- OHLCV hover bar -->
+  <div id="ohlcv-bar" class="hidden bg-gray-900 border border-gray-800 rounded-xl px-4 py-2 flex flex-wrap gap-5 text-[11px] font-bold uppercase tracking-tight">
+    <span class="text-gray-500">O <span id="tip-open"  class="text-gray-200">—</span></span>
+    <span class="text-gray-500">H <span id="tip-high"  class="text-emerald-400">—</span></span>
+    <span class="text-gray-500">L <span id="tip-low"   class="text-red-400">—</span></span>
+    <span class="text-gray-500">C <span id="tip-close" class="text-gray-200">—</span></span>
+    <span class="text-gray-500">Vol <span id="tip-vol" class="text-indigo-400">—</span></span>
+    <span class="text-gray-500">RS%tile <span id="tip-rspct" class="text-amber-400">—</span></span>
+    <span id="tip-52w" class="hidden text-gray-500">52W <span id="tip-52w-val" class="text-sky-400">—</span></span>
+  </div>
+
+  <!-- Error banner -->
+  <div id="error-banner" class="hidden bg-red-950/60 border border-red-800/60 text-red-300 text-[12px] font-semibold rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+    <span class="flex items-center gap-2"><span class="text-red-400">⚠</span><span id="error-banner-text">Something went wrong.</span></span>
+    <button onclick="document.getElementById('error-banner').classList.add('hidden')" class="text-red-400 hover:text-red-200 font-black px-2">✕</button>
+  </div>
+
+  <!-- Chart shell -->
+  <div id="chart-shell" class="bg-gray-950 rounded-2xl border border-gray-800 shadow-2xl relative overflow-hidden">
+
+    <!-- Toolbar -->
+    <div id="shell-toolbar" class="bg-gray-900/95 px-3 py-2 flex items-center justify-between gap-2 border-b border-gray-800 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap">
+        <input type="text" id="ticker-search" placeholder="Symbol (e.g. NVDA)…" value="{{ default_stock }}"
+               class="bg-gray-950 text-gray-200 text-[12px] font-bold uppercase px-3 py-1.5 rounded-lg border border-gray-700 focus:outline-none focus:border-indigo-500 w-36 transition-all"
+               onkeypress="if(event.key==='Enter') loadUSChartTelemetry(this.value)">
+        <button onclick="loadUSChartTelemetry(document.getElementById('ticker-search').value)"
+                class="bg-indigo-600 hover:bg-indigo-500 text-white font-black text-[11px] uppercase px-3 py-1.5 rounded-lg transition">
+          Analyze
+        </button>
+        <!-- Range -->
+        <div id="range-selector" class="flex items-center bg-gray-950 border border-gray-700 rounded-lg overflow-hidden">
+          <button data-range="3M" onclick="setRange('3M')" class="range-btn text-[11px] font-black uppercase px-2.5 py-1.5 text-gray-400 hover:text-white">3M</button>
+          <button data-range="6M" onclick="setRange('6M')" class="range-btn text-[11px] font-black uppercase px-2.5 py-1.5 text-gray-400 hover:text-white">6M</button>
+          <button data-range="1Y" onclick="setRange('1Y')" class="range-btn text-[11px] font-black uppercase px-2.5 py-1.5 text-gray-400 hover:text-white">1Y</button>
+          <button data-range="2Y" onclick="setRange('2Y')" class="range-btn text-[11px] font-black uppercase px-2.5 py-1.5 text-gray-400 hover:text-white">2Y</button>
+        </div>
+        <!-- EMA toggles -->
+        <div class="flex items-center gap-1 flex-wrap">
+          <span class="text-[9px] text-gray-600 font-bold uppercase">EMAs:</span>
+          <label class="flex items-center gap-1 cursor-pointer text-[10px] font-bold" style="color:#FACC15"><input type="checkbox" id="tog10"  checked onchange="toggleEma('ema10S',this)"> 10</label>
+          <label class="flex items-center gap-1 cursor-pointer text-[10px] font-bold" style="color:#F97316"><input type="checkbox" id="tog20"  checked onchange="toggleEma('ema20S',this)"> 20</label>
+          <label class="flex items-center gap-1 cursor-pointer text-[10px] font-bold" style="color:#EC4899"><input type="checkbox" id="tog50"  checked onchange="toggleEma('ema50S',this)"> 50</label>
+          <label class="flex items-center gap-1 cursor-pointer text-[10px] font-bold" style="color:#22D3EE"><input type="checkbox" id="tog100" checked onchange="toggleEma('ema100S',this)"> 100</label>
+          <label class="flex items-center gap-1 cursor-pointer text-[10px] font-bold" style="color:#818CF8"><input type="checkbox" id="tog150" checked onchange="toggleEma('ema150S',this)"> 150</label>
+          <label class="flex items-center gap-1 cursor-pointer text-[10px] font-bold" style="color:#9CA3AF"><input type="checkbox" id="tog200" checked onchange="toggleEma('ema200S',this)"> 200</label>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="exportChartPNG()" title="Download PNG"
+                class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-black text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 border border-gray-700">
+          <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          PNG
+        </button>
+        <button onclick="copyShareLink()" title="Copy share link"
+                class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-black text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 border border-gray-700">
+          <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 13a5 5 0 007.07 0l2.83-2.83a5 5 0 00-7.07-7.07L11.5 4.5M14 11a5 5 0 00-7.07 0L4.1 13.83a5 5 0 007.07 7.07L12.5 19.5"/></svg>
+          Share
+        </button>
+        <!-- Pane visibility toggles -->
+        <div class="flex items-center bg-gray-950 border border-gray-700 rounded-lg overflow-hidden">
+          <button id="bench-toggle-btn" onclick="toggleBenchPane()" title="Hide benchmark pane"
+                  class="text-[10px] font-black uppercase px-2.5 py-1.5 text-gray-300 hover:text-white hover:bg-gray-800 transition border-r border-gray-700 flex items-center gap-1 whitespace-nowrap">
+            <svg class="w-3 h-3 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Bench
+          </button>
+          <button id="div-toggle-btn" onclick="toggleDivPane()" title="Hide divergence pane"
+                  class="text-[10px] font-black uppercase px-2.5 py-1.5 text-gray-300 hover:text-white hover:bg-gray-800 transition flex items-center gap-1 whitespace-nowrap">
+            <svg class="w-3 h-3 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="1"/><rect x="2" y="14" width="20" height="8" rx="1"/></svg>
+            Divg
+          </button>
+        </div>
+        <button onclick="toggleChartFullscreen()" id="fullscreen-btn" title="Fullscreen"
+                class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-black text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 border border-gray-700">
+          <svg id="fs-icon-expand" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3"/></svg>
+          <svg id="fs-icon-collapse" class="w-3 h-3 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3v4a2 2 0 01-2 2H3M15 3v4a2 2 0 002 2h4M9 21v-4a2 2 0 00-2-2H3M15 21v-4a2 2 0 012-2h4"/></svg>
+          <span id="fs-label">Full</span>
+        </button>
+      </div>
     </div>
 
-    <div id="ohlcv-bar" class="hidden bg-gray-900 border border-gray-800 rounded-xl px-4 py-2 flex flex-wrap gap-5 text-[11px] font-bold uppercase tracking-tight">
-        <span class="text-gray-500">O <span id="tip-open" class="text-gray-200">—</span></span>
-        <span class="text-gray-500">H <span id="tip-high" class="text-green-400">—</span></span>
-        <span class="text-gray-500">L <span id="tip-low" class="text-red-400">—</span></span>
-        <span class="text-gray-500">C <span id="tip-close" class="text-gray-200">—</span></span>
-        <span class="text-gray-500">Vol <span id="tip-vol" class="text-indigo-400">—</span></span>
-        <span class="text-gray-500">RS %tile <span id="tip-rspct" class="text-amber-400">—</span></span>
+    <!-- RS Ratio pane -->
+    <div class="pane-wrap">
+      <div id="rs-ratio-viewport" class="w-full bg-gray-950" style="height:160px;"></div>
+      <div id="rs-legend" class="pane-legend"></div>
+    </div>
+    <div class="border-t border-gray-800/40"></div>
+
+    <!-- S&P 500 + RS overlay pane -->
+    <div class="pane-wrap">
+      <div id="spx-viewport" class="w-full bg-gray-950" style="height:110px;"></div>
+      <div id="spx-legend" class="pane-legend"></div>
+    </div>
+    <div class="border-t border-gray-800/40"></div>
+
+    <!-- Divergence histogram pane -->
+    <div class="pane-wrap">
+      <div id="div-viewport" class="w-full bg-gray-950" style="height:80px;"></div>
+      <div id="div-legend" class="pane-legend"></div>
+    </div>
+    <div class="border-t border-gray-800/40"></div>
+
+    <!-- Price + EMAs + Volume pane -->
+    <div class="pane-wrap bg-gray-950">
+      <div id="price-bg-shading" class="absolute inset-0 pointer-events-none z-0"></div>
+      <div id="price-viewport" class="w-full relative" style="height:400px;"></div>
+      <div id="price-legend" class="pane-legend"></div>
     </div>
 
-    <div id="error-banner" class="hidden bg-red-950/60 border border-red-800/60 text-red-300 text-[12px] font-semibold rounded-xl px-4 py-3 flex items-center justify-between gap-3">
-        <span class="flex items-center gap-2"><span class="text-red-400">⚠</span><span id="error-banner-text">Something went wrong.</span></span>
-        <button onclick="document.getElementById('error-banner').classList.add('hidden')" class="text-red-400 hover:text-red-200 font-black px-2">✕</button>
+    <!-- Spinner -->
+    <div id="chart-spinner" class="absolute inset-0 bg-gray-950/90 backdrop-blur-sm flex items-center justify-center z-50">
+      <div class="flex flex-col items-center gap-3">
+        <div class="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+        <p class="text-[10px] font-bold text-gray-400 tracking-widest uppercase">Loading Chart…</p>
+      </div>
     </div>
+  </div>
 
-    <div id="chart-shell" class="bg-gray-950 rounded-2xl border border-gray-800 shadow-2xl relative overflow-hidden">
-        <!-- In-shell toolbar: this row stays visible in fullscreen since it's inside chart-shell -->
-        <div id="shell-toolbar" class="bg-gray-900 px-3 py-2 flex items-center justify-between gap-2 border-b border-gray-800 flex-wrap">
-            <div class="flex items-center gap-2 flex-wrap">
-                <!-- RS Status badge: primary quick-read for strong RS -->
-                <span id="rs-status-badge" class="hidden text-[11px] font-black px-3 py-1.5 rounded-lg border uppercase whitespace-nowrap tracking-wide transition-all">— RS —</span>
-                <!-- Persistent RS percentile pill -->
-                <span id="rs-pct-pill" class="hidden text-[10px] font-black px-2.5 py-1.5 rounded-lg border uppercase whitespace-nowrap tabular-nums"></span>
-                <span id="active-ticker-badge" class="text-[11px] bg-indigo-950 text-indigo-300 font-bold px-2 py-1 rounded border border-indigo-800/50 uppercase whitespace-nowrap">
-                    Syncing Data...
-                </span>
-                <!-- GICS sector label -->
-                <span id="sector-badge" class="hidden text-[9px] text-gray-400 font-bold px-2 py-1 rounded border border-gray-800 uppercase whitespace-nowrap max-w-[140px] truncate"></span>
-                <input type="text" id="ticker-search" placeholder="US Symbol (e.g. NVDA)..." value="{{ default_stock }}"
-                       class="bg-gray-950 text-gray-200 text-[12px] font-bold uppercase px-3 py-1.5 rounded-lg border border-gray-800 focus:outline-none focus:border-indigo-500 w-40 transition-all"
-                       onkeypress="if(event.key==='Enter') loadUSChartTelemetry(this.value)">
-                <button onclick="loadUSChartTelemetry(document.getElementById('ticker-search').value)" class="bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] uppercase px-3 py-1.5 rounded-lg transition">
-                    Analyze
-                </button>
-                <div id="range-selector" class="flex items-center bg-gray-950 border border-gray-800 rounded-lg overflow-hidden">
-                    <button data-range="3M" onclick="setRange('3M')" class="range-btn text-[11px] font-black uppercase px-2.5 py-1.5 text-gray-400 hover:text-gray-200 transition">3M</button>
-                    <button data-range="6M" onclick="setRange('6M')" class="range-btn text-[11px] font-black uppercase px-2.5 py-1.5 text-gray-400 hover:text-gray-200 transition">6M</button>
-                    <button data-range="1Y" onclick="setRange('1Y')" class="range-btn text-[11px] font-black uppercase px-2.5 py-1.5 text-gray-400 hover:text-gray-200 transition">1Y</button>
-                    <button data-range="2Y" onclick="setRange('2Y')" class="range-btn text-[11px] font-black uppercase px-2.5 py-1.5 text-gray-400 hover:text-gray-200 transition">2Y</button>
-                </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <button id="export-png-btn" onclick="exportChartPNG()" title="Download PNG snapshot"
-                        class="bg-gray-800 hover:bg-gray-700 text-gray-200 font-black text-[11px] uppercase px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-gray-700">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-                    <span>PNG</span>
-                </button>
-                <button id="share-link-btn" onclick="copyShareLink()" title="Copy shareable link"
-                        class="bg-gray-800 hover:bg-gray-700 text-gray-200 font-black text-[11px] uppercase px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-gray-700">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.5M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L12.5 19.5"/></svg>
-                    <span>Share</span>
-                </button>
-                <button id="fullscreen-btn" onclick="toggleChartFullscreen()" title="Toggle fullscreen"
-                        class="bg-gray-800 hover:bg-gray-700 text-gray-200 font-black text-[11px] uppercase px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 border border-gray-700">
-                    <svg id="fs-icon-expand" xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-                    <svg id="fs-icon-collapse" xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v4a2 2 0 0 1-2 2H3M15 3v4a2 2 0 0 0 2 2h4M9 21v-4a2 2 0 0 0-2-2H3M15 21v-4a2 2 0 0 1 2-2h4"/></svg>
-                    <span id="fs-label">Fullscreen</span>
-                </button>
-            </div>
-        </div>
+  <!-- Legend key -->
+  <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-[10px] font-black uppercase text-gray-500 px-1">
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#3B82F6] rounded-sm"></span>True Alpha Divergence</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#60A5FA] rounded-sm"></span>Outperformance</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#F87171] rounded-sm"></span>Relative Weakness</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#B91C1C] rounded-sm"></span>Flushing Phase</span>
+    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#22C55E]"></span>RS Rising 3 Days</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:rgba(251,191,36,0.75)"></span>Vol Dry-up ↓</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:rgba(168,85,247,0.75)"></span>Vol Climax ↑</span>
+  </div>
 
-        <div class="pane-wrap relative">
-            <div id="rs-ratio-viewport" class="w-full bg-gray-950" style="height:170px;"></div>
-            <div id="rs-legend" class="pane-legend"></div>
-        </div>
-
-        <div class="border-t border-gray-800/60"></div>
-
-        <div class="pane-wrap relative">
-            <div id="spx-viewport" class="w-full bg-gray-950" style="height:120px;"></div>
-            <div id="spx-legend" class="pane-legend"></div>
-        </div>
-
-        <div class="border-t border-gray-800/60"></div>
-
-        <div class="pane-wrap relative">
-            <div id="div-viewport" class="w-full bg-gray-950" style="height:90px;"></div>
-            <div id="div-legend" class="pane-legend"></div>
-        </div>
-
-        <div class="border-t border-gray-800/60"></div>
-
-        <div class="pane-wrap relative bg-gray-950">
-            <div id="price-bg-shading" class="absolute inset-0 pointer-events-none"></div>
-            <div id="price-viewport" class="w-full relative" style="height:380px;"></div>
-            <div id="price-legend" class="pane-legend"></div>
-        </div>
-
-        <div id="chart-spinner" class="absolute inset-0 bg-gray-950/85 backdrop-blur-sm flex items-center justify-center z-50">
-            <div class="flex flex-col items-center gap-2">
-                <span class="animate-spin text-lg">⏳</span>
-                <p class="text-[9px] font-bold text-gray-400 tracking-widest uppercase">Compiling Real-Time Telemetry...</p>
-            </div>
-        </div>
+  <!-- Signal panel -->
+  <div id="signal-panel" class="hidden bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 rounded-xl px-4 py-3">
+    <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+      <h4 class="text-[11px] font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-2">
+        ✅ Bull Case Analysis
+      </h4>
+      <div class="flex items-center gap-3 flex-wrap">
+        <span id="rs-outperf-label2" class="hidden text-[10px] font-black tabular-nums text-gray-600 dark:text-gray-300 uppercase"></span>
+        <span id="w52h-label" class="hidden text-[10px] font-black tabular-nums uppercase"></span>
+        <span id="signal-score" class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase"></span>
+      </div>
     </div>
-
-    <style>
-        .pane-wrap { overflow: hidden; }
-        .pane-legend {
-            position: absolute; top: 6px; left: 10px; z-index: 10;
-            display: flex; flex-wrap: wrap; gap: 8px;
-            font-size: 10px; font-weight: 800; text-transform: uppercase;
-            letter-spacing: 0.02em; pointer-events: none;
-        }
-        .pane-legend .leg-item { display: flex; align-items: center; gap: 4px; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
-        .pane-legend .leg-swatch { width: 10px; height: 2px; border-radius: 2px; display: inline-block; }
-        .pane-legend .leg-swatch.dot { width: 7px; height: 7px; border-radius: 50%; }
-        #price-bg-shading .band { position: absolute; top: 0; bottom: 0; }
-        .range-btn.active { background: #4F46E5; color: #fff; }
-    </style>
-
-    <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-[10px] font-black uppercase text-gray-400 px-1 pt-1 border-t border-gray-900">
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#3B82F6] rounded-sm inline-block"></span>True Alpha Divergence</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#60A5FA] rounded-sm inline-block"></span>Outperformance</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#F87171] rounded-sm inline-block"></span>Relative Weakness</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#B91C1C] rounded-sm inline-block"></span>Flushing Phase</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#3B82F6]/15 rounded-sm inline-block border border-[#3B82F6]/40"></span>Price-pane shading: True Alpha</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#B91C1C]/15 rounded-sm inline-block border border-[#B91C1C]/40"></span>Price-pane shading: Flushing</span>
-        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#22C55E] inline-block"></span>RS Rising 3 Days</span>
+    <ul id="signal-list"  class="space-y-1.5 text-[12px] text-green-700 dark:text-green-500 list-none"></ul>
+    <p  id="signal-empty" class="hidden text-[12px] text-gray-500 italic">No bullish conditions confirmed.</p>
+    <div id="risk-block" class="hidden mt-3 pt-3 border-t border-gray-200 dark:border-gray-800/60">
+      <h4 class="text-[11px] font-black text-red-700 dark:text-red-300 uppercase tracking-wider mb-2">⚠️ Risk Flags</h4>
+      <ul id="risk-list" class="space-y-1.5 text-[12px] text-gray-600 dark:text-gray-400 list-none"></ul>
     </div>
+    <p class="mt-3 text-[10px] text-gray-500 dark:text-gray-600 italic">Mechanical read of indicators — not investment advice.</p>
+  </div>
 
-    <!-- BUY-CASE SIGNAL PANEL : generated client-side from the fetched series, see buildSignalPanel() -->
-    <div id="signal-panel" class="hidden bg-gradient-to-b from-emerald-950/40 to-gray-900 border border-emerald-800/40 rounded-xl px-4 py-3">
-        <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
-            <h4 class="text-[11px] font-black text-emerald-300 uppercase tracking-wider flex items-center gap-2">
-                ✅ Points Currently In The Bull Case
-            </h4>
-            <div class="flex items-center gap-3">
-                <span id="rs-outperf-label" class="hidden text-[10px] font-black tabular-nums text-gray-300 uppercase"></span>
-                <span id="signal-score" class="text-[10px] font-bold text-gray-400 uppercase"></span>
-            </div>
-        </div>
-        <ul id="signal-list" class="space-y-1.5 text-[12px] text-green-600 list-none"></ul>
-        <p id="signal-empty" class="hidden text-[12px] text-gray-500 italic">No bullish conditions are currently confirmed — see the risk flags instead.</p>
-        <div id="risk-block" class="hidden mt-3 pt-3 border-t border-gray-800/60">
-            <h4 class="text-[11px] font-black text-red-300 uppercase tracking-wider mb-2">⚠️ Points Against / Risk Flags</h4>
-            <ul id="risk-list" class="space-y-1.5 text-[12px] text-gray-400 list-none"></ul>
-        </div>
-        <p class="mt-3 text-[10px] text-gray-500 italic">Generated automatically from price/trend/relative-strength data on screen. This is a mechanical read of the indicators, not investment advice — always confirm with your own research.</p>
-    </div>
-
-    <!-- WHAT EACH PANE MEANS -->
-    <div class="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3">
-        <h4 class="text-[11px] font-black text-gray-300 uppercase tracking-wider mb-2">📋 What Each Pane Is Showing</h4>
-        <ul class="space-y-1.5 text-[12px] text-gray-400 list-none">
-            <li><span class="text-gray-200 font-bold">RS Ratio Matrix —</span> Stock price ÷ S&amp;P 500 price. A rising line means the stock is gaining ground on the broad market regardless of whether the stock itself is up or down that day. The 10 SMA / 21 EMA / 50 SMA are smoothing speeds — short, medium, long — used to confirm the trend isn't just noise.</li>
-            <li><span class="text-gray-200 font-bold">Benchmark Curve —</span> The raw S&amp;P 500 index level, plotted so you can read the overall market regime (risk-on / risk-off) alongside the stock's relative strength, without it being distorted by the stock's own price scale.</li>
-            <li><span class="text-gray-200 font-bold">RS Divergence Phase —</span> A four-state histogram comparing the 5-day slope of the RS ratio against the 5-day slope of the S&amp;P. Blue bars = stock rising while the market falls (strongest signal); light blue = both rising but the stock faster; light red = stock lagging a rising market; dark red = both falling together.</li>
-            <li><span class="text-gray-200 font-bold">Price + EMAs + Volume —</span> Daily OHLC candles with five exponential moving averages (10/20/50/100/200) to read short-, medium-, and long-term trend, plus a volume histogram colored by up/down day to confirm whether moves are backed by participation.</li>
-        </ul>
-    </div>
-
+  <!-- Pane guide -->
+  <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3">
+    <h4 class="text-[11px] font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-2">📋 Pane Guide</h4>
+    <ul class="space-y-1 text-[12px] text-gray-600 dark:text-gray-400 list-none">
+      <li><span class="text-gray-800 dark:text-gray-200 font-bold">RS Ratio —</span> Stock ÷ S&amp;P 500. Rising = outperforming. SMA 10 / EMA 21 / SMA 50 confirm trend speed.</li>
+      <li><span class="text-gray-800 dark:text-gray-200 font-bold">Benchmark —</span> S&amp;P 500 level + RS line overlaid for quick regime read.</li>
+      <li><span class="text-gray-800 dark:text-gray-200 font-bold">Divergence Phase —</span> 4-state histogram: Blue = True Alpha (stock ↑ market ↓) · Lt Blue = Outperf · Lt Red = Weakness · Dark Red = Flushing.</li>
+      <li><span class="text-gray-800 dark:text-gray-200 font-bold">Price + EMAs —</span> OHLC candles with 10/20/50/100/150/200 EMA. A faint dashed grey line shows the S&amp;P 500 normalised to the stock's first close — divergence above it = leading the market. Volume bars: green = up day, red = down day, amber = dry-up (below 70% of 20-bar avg during a price run), purple = climax (above 2× avg, labelled with the multiple). EMA 150 (dashed) follows Minervini's 30-week MA reference.</li>
+    </ul>
+  </div>
 
 </div>
 
-<script src="https://unpkg.com/lightweight-charts@3.3.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 let chart1 = null, chart2 = null, chart3 = null, chart4 = null;
-let candleSeries, volSeries, rsLineS, rsSma10S, rsEma21S, rsSma50S, spxSeries, divSeries;
-let rsOverlaySeries; // This line is for quick view RS Diversion with SPX
-let ema10S, ema20S, ema50S, ema100S, ema200S;
+let candleSeries, volSeries, rsLineS, rsSma10S, rsEma21S, rsSma50S, spxSeries, divSeries, rsOverlaySeries;
+let ema10S, ema20S, ema50S, ema100S, ema150S, ema200S, benchGhostS;
 let candleMap = {};
-let lastTelemetry = null;     // last successful fetch, reused by export/share/fullscreen redraw
+let lastTelemetry = null;
 let currentSymbol = '{{ default_stock }}';
-let currentRange = '6M';
+let currentRange  = '6M';
 
-const CONFIG = {
-    layout: { background: { type: 'solid', color: '#030712' }, textColor: '#9CA3AF', fontFamily: 'Inter, sans-serif', fontSize: 12 },
-    grid: { vertLines: { color: '#111827' }, horzLines: { color: '#111827' } },
-    crosshair: { mode: LightweightCharts.CrosshairMode.Normal, vertLine: { color: '#4B5563', labelBackgroundColor: '#1F2937' }, horzLine: { color: '#4B5563', labelBackgroundColor: '#1F2937' } },
-    rightPriceScale: { borderColor: '#1F2937' },
-    timeScale: { borderColor: '#1F2937', timeVisible: false }
+// EMA visibility state
+const emaSeriesMap = {};
+
+function toggleEma(name, cb) {
+  const s = emaSeriesMap[name];
+  if (!s) return;
+  s.applyOptions({ visible: cb.checked });
+}
+
+const BASE_CFG = {
+  layout: { background: { type: 'solid', color: '#030712' }, textColor: '#6B7280', fontFamily: 'Inter, ui-sans-serif, sans-serif', fontSize: 11 },
+  grid:   { vertLines: { color: '#0f172a' }, horzLines: { color: '#0f172a' } },
+  crosshair: {
+    mode: LightweightCharts.CrosshairMode.Normal,
+    vertLine: { color: '#374151', labelBackgroundColor: '#1F2937' },
+    horzLine: { color: '#374151', labelBackgroundColor: '#1F2937' }
+  },
+  rightPriceScale: { borderColor: '#1F2937' },
+  timeScale:       { borderColor: '#1F2937', timeVisible: false, fixLeftEdge: true, fixRightEdge: true }
 };
 
-// Legend definitions per pane — rendered as a fixed top-left HTML overlay
-// instead of relying on Lightweight Charts' built-in series titles, which
-// anchor to the right (price-axis) side and were covering the RS line.
 const LEGENDS = {
-    rs:   [
-        { label: 'RS Ratio', color: '#39ac39' },
-        { label: '10 SMA',   color: '#3B82F6' },
-        { label: '21 EMA',   color: '#A78BFA' },
-        { label: '50 SMA',   color: '#F59E0B' }
-    ],
-    // 👈 UPDATE THIS LINE TO EXTEND PANE 2 LABELS: Diversion view 
-    spx:   [ { label: 'S&P 500', color: '#94A3B8' }, { label: 'Overlaid RS Line (Left Axis)', color: '#22C55E' } ],
-    div:   [ { label: 'Divergence Phase', color: '#9CA3AF', swatch: false } ],
-    price: [
-        { label: 'EMA 10',  color: '#FACC15' },
-        { label: 'EMA 20',  color: '#F97316' },
-        { label: 'EMA 50',  color: '#EC4899' },
-        { label: 'EMA 100', color: '#22D3EE' },
-        { label: 'EMA 200', color: '#A3A3A3' }
-    ]
+  rs:    [{ label:'RS Ratio', color:'#22C55E' }, { label:'SMA 10', color:'#3B82F6' }, { label:'EMA 21', color:'#A78BFA' }, { label:'SMA 50', color:'#F59E0B' }],
+  spx:   [{ label:'S&P 500', color:'#94A3B8' }, { label:'RS (right)', color:'#22C55E' }],
+  div:   [{ label:'Divergence Phase', color:'#9CA3AF', swatch:false }],
+  price: [{ label:'10', color:'#FACC15' }, { label:'20', color:'#F97316' }, { label:'50', color:'#EC4899' }, { label:'100', color:'#22D3EE' }, { label:'150', color:'#818CF8' }, { label:'200', color:'#9CA3AF' }, { label:'S&P 500 (norm.)', color:'rgba(148,163,184,0.85)' }]
 };
 
-function renderLegend(elId, items) {
-    const el = document.getElementById(elId);
-    el.innerHTML = items.map(it =>
-        `<span class="leg-item" style="color:${it.color}">
-            ${it.swatch === false ? '' : `<span class="leg-swatch"></span>`}
-            ${it.label}
-        </span>`
-    ).join('');
+function renderLegend(id, items) {
+  document.getElementById(id).innerHTML = items.map(it =>
+    `<span class="leg-item" style="color:${it.color}">
+      ${it.swatch===false?'':'<span class="leg-swatch" style="background:'+it.color+'"></span>'}
+      ${it.label}
+    </span>`
+  ).join('');
 }
-
 function renderAllLegends() {
-    renderLegend('rs-legend', LEGENDS.rs);
-    renderLegend('spx-legend', LEGENDS.spx);
-    renderLegend('div-legend', LEGENDS.div);
-    renderLegend('price-legend', LEGENDS.price);
+  renderLegend('rs-legend',    LEGENDS.rs);
+  renderLegend('spx-legend',   LEGENDS.spx);
+  renderLegend('div-legend',   LEGENDS.div);
+  renderLegend('price-legend', LEGENDS.price);
 }
 
-function showError(message) {
-    document.getElementById('error-banner-text').innerText = message;
-    document.getElementById('error-banner').classList.remove('hidden');
+function showError(msg) {
+  document.getElementById('error-banner-text').innerText = msg;
+  document.getElementById('error-banner').classList.remove('hidden');
 }
-function hideError() {
-    document.getElementById('error-banner').classList.add('hidden');
-}
+function hideError() { document.getElementById('error-banner').classList.add('hidden'); }
 
 function initUSCharts() {
-    [chart1, chart2, chart3, chart4].forEach(c => { if(c) { try{c.remove();}catch(e){} } });
-    candleMap = {};
+  [chart1, chart2, chart3, chart4].forEach(c => { try { c && c.remove(); } catch(e){} });
+  candleMap = {};
+  const c1 = document.getElementById('rs-ratio-viewport'),
+        c2 = document.getElementById('spx-viewport'),
+        c3 = document.getElementById('div-viewport'),
+        c4 = document.getElementById('price-viewport');
+  [c1,c2,c3,c4].forEach(el => el.innerHTML = '');
 
-    const c1 = document.getElementById('rs-ratio-viewport'), c2 = document.getElementById('spx-viewport');
-    const c3 = document.getElementById('div-viewport'), c4 = document.getElementById('price-viewport');
-    [c1, c2, c3, c4].forEach(el => el.innerHTML = '');
+  chart1 = LightweightCharts.createChart(c1, { ...BASE_CFG, height: c1.clientHeight || 160, localization: { priceFormatter: p => p.toFixed(4) } });
+  chart2 = LightweightCharts.createChart(c2, { ...BASE_CFG, height: c2.clientHeight || 110 });
+  chart3 = LightweightCharts.createChart(c3, { ...BASE_CFG, height: c3.clientHeight || 80  });
+  chart4 = LightweightCharts.createChart(c4, {
+    ...BASE_CFG, height: c4.clientHeight || 400,
+    layout:    { ...BASE_CFG.layout, background: { type:'solid', color:'rgba(0,0,0,0)' } },
+    timeScale: { ...BASE_CFG.timeScale, timeVisible: true }
+  });
 
-    chart1 = LightweightCharts.createChart(c1, {
-        ...CONFIG, height: c1.clientHeight || 170,
-        localization: { priceFormatter: p => p.toFixed(4) },
-        rightPriceScale: { ...CONFIG.rightPriceScale, precision: 4 }
-    });
-    chart2 = LightweightCharts.createChart(c2, { ...CONFIG, height: c2.clientHeight || 120 });
-    chart3 = LightweightCharts.createChart(c3, { ...CONFIG, height: c3.clientHeight || 90 });
-    chart4 = LightweightCharts.createChart(c4, {
-        ...CONFIG, height: c4.clientHeight || 380,
-        layout: { ...CONFIG.layout, background: { type: 'solid', color: 'rgba(0,0,0,0)' } },
-        timeScale: { ...CONFIG.timeScale, timeVisible: true }
-    });
+  renderAllLegends();
 
-    renderAllLegends();
-
-    // ── Bidirectional crosshair sync across all 4 panes ─────────────────────
-    // Any pane the user hovers drives the crosshair on all others simultaneously.
-    // isSyncing flag prevents the cascade from triggering infinite re-entrancy
-    // (chart1 sets chart2 → chart2's handler fires → tries to set chart1 again).
-    let isSyncing = false;
-
-    function syncAllCrosshairs(time, sourceChart) {
-        if (isSyncing) return;
-        isSyncing = true;
-        try {
-            const all = [
-                { chart: chart1, series: rsLineS },
-                { chart: chart2, series: spxSeries },
-                { chart: chart3, series: divSeries },
-                { chart: chart4, series: candleSeries },
-            ];
-            if (time) {
-                all.forEach(({ chart, series }) => {
-                    if (chart !== sourceChart) {
-                        chart.setCrosshairPosition(NaN, time, series);
-                    }
-                });
-                // OHLCV bar always shows the hovered candle regardless of which pane
-                if (candleMap[time]) updateOHLCVTooltip(candleMap[time]);
-            } else {
-                all.forEach(({ chart }) => {
-                    if (chart !== sourceChart) chart.clearCrosshairPosition();
-                });
-            }
-        } finally {
-            isSyncing = false;
+  // Crosshair sync
+  let syncing = false;
+  function syncCross(time, src) {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const pairs = [
+        [chart1, rsLineS], [chart2, spxSeries], [chart3, divSeries], [chart4, candleSeries]
+      ];
+      pairs.forEach(([c, s]) => {
+        if (c !== src) {
+          if (time) { try { c.setCrosshairPosition(NaN, time, s); } catch(e) {} }
+          else      { try { c.clearCrosshairPosition(); } catch(e) {} }
         }
-    }
+      });
+      if (time && candleMap[time]) updateOHLCV(candleMap[time]);
+    } finally { syncing = false; }
+  }
+  [chart1,chart2,chart3,chart4].forEach((c,i) => {
+    const series = [rsLineS, spxSeries, divSeries, candleSeries][i];
+    c.subscribeCrosshairMove(p => syncCross(p.time||null, c));
+  });
 
-    chart1.subscribeCrosshairMove(p => syncAllCrosshairs(p.time || null, chart1));
-    chart2.subscribeCrosshairMove(p => syncAllCrosshairs(p.time || null, chart2));
-    chart3.subscribeCrosshairMove(p => syncAllCrosshairs(p.time || null, chart3));
-    chart4.subscribeCrosshairMove(p => syncAllCrosshairs(p.time || null, chart4));
-
-    function bindTimeScale(src, ...targets) {
-        src.timeScale().subscribeVisibleLogicalRangeChange(r => {
-            if (r) targets.forEach(t => t.timeScale().setVisibleLogicalRange(r));
-        });
-    }
-    bindTimeScale(chart4, chart1, chart2, chart3);
-    bindTimeScale(chart1, chart4, chart2, chart3);
-
-    // Redraw the price-pane background shading whenever the visible range changes,
-    // since the shading is positioned in pixel coordinates, not chart coordinates.
-    chart4.timeScale().subscribeVisibleLogicalRangeChange(() => paintDivergenceShading());
-    chart4.timeScale().subscribeVisibleTimeRangeChange(() => paintDivergenceShading());
-
-    // Keep charts crisp on container resize (window resize + fullscreen toggle)
-    if (window.__rsResizeObserver) window.__rsResizeObserver.disconnect();
-    window.__rsResizeObserver = new ResizeObserver(() => {
-        [[chart1, c1], [chart2, c2], [chart3, c3], [chart4, c4]].forEach(([chart, el]) => {
-            if (chart && el.clientWidth > 0) chart.resize(el.clientWidth, el.clientHeight);
-        });
-        paintDivergenceShading();
+  // Time scale sync
+  function bindTS(src, ...targets) {
+    src.timeScale().subscribeVisibleLogicalRangeChange(r => {
+      if (r) targets.forEach(t => t.timeScale().setVisibleLogicalRange(r));
     });
-    [c1, c2, c3, c4].forEach(el => window.__rsResizeObserver.observe(el));
+  }
+  bindTS(chart4, chart1, chart2, chart3);
+  bindTS(chart1, chart4, chart2, chart3);
+  chart4.timeScale().subscribeVisibleLogicalRangeChange(() => paintShading());
+  chart4.timeScale().subscribeVisibleTimeRangeChange(()   => paintShading());
+
+  if (window.__rsRO) window.__rsRO.disconnect();
+  window.__rsRO = new ResizeObserver(() => {
+    [[chart1,c1],[chart2,c2],[chart3,c3],[chart4,c4]].forEach(([c,el]) => {
+      if (c && el.clientWidth > 0) c.resize(el.clientWidth, el.clientHeight);
+    });
+    paintShading();
+  });
+  [c1,c2,c3,c4].forEach(el => window.__rsRO.observe(el));
 }
 
-function updateOHLCVTooltip(c) {
-    document.getElementById('tip-open').innerText  = c.open.toFixed(2);
-    document.getElementById('tip-high').innerText  = c.high.toFixed(2);
-    document.getElementById('tip-low').innerText   = c.low.toFixed(2);
-    document.getElementById('tip-close').innerText = c.close.toFixed(2);
-    document.getElementById('tip-vol').innerText   = c.volume >= 1e6 ? (c.volume/1e6).toFixed(2)+'M' : c.volume;
-    document.getElementById('tip-rspct').innerText = c.rs_pct !== undefined ? c.rs_pct : '—';
-    document.getElementById('ohlcv-bar').classList.remove('hidden');
+function updateOHLCV(c) {
+  document.getElementById('tip-open').innerText  = c.open.toFixed(2);
+  document.getElementById('tip-high').innerText  = c.high.toFixed(2);
+  document.getElementById('tip-low').innerText   = c.low.toFixed(2);
+  document.getElementById('tip-close').innerText = c.close.toFixed(2);
+  document.getElementById('tip-vol').innerText   = c.volume >= 1e6 ? (c.volume/1e6).toFixed(2)+'M' : c.volume.toLocaleString();
+  document.getElementById('tip-rspct').innerText = c.rs_pct !== undefined ? c.rs_pct : '—';
+  document.getElementById('ohlcv-bar').classList.remove('hidden');
 }
 
-/* ---------------- Fullscreen ---------------- */
-
+/* ── Fullscreen ── */
 function toggleChartFullscreen() {
-    const shell = document.getElementById('chart-shell');
-    if (!document.fullscreenElement) {
-        shell.requestFullscreen ? shell.requestFullscreen() : shell.webkitRequestFullscreen && shell.webkitRequestFullscreen();
-    } else {
-        document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen && document.webkitExitFullscreen();
-    }
+  const shell = document.getElementById('chart-shell');
+  if (!document.fullscreenElement) shell.requestFullscreen?.() || shell.webkitRequestFullscreen?.();
+  else document.exitFullscreen?.() || document.webkitExitFullscreen?.();
 }
-
 document.addEventListener('fullscreenchange', () => {
-    const isFs = !!document.fullscreenElement;
-    document.getElementById('fs-icon-expand').classList.toggle('hidden', isFs);
-    document.getElementById('fs-icon-collapse').classList.toggle('hidden', !isFs);
-    document.getElementById('fs-label').innerText = isFs ? 'Exit Fullscreen' : 'Fullscreen';
-    const shell = document.getElementById('chart-shell');
-    shell.classList.toggle('bg-gray-950', isFs);
-    shell.style.height = isFs ? '100vh' : '';
-    // The search box, range selector, and RS %tile badge live inside #chart-shell's
-    // toolbar already, so they stay visible and usable in fullscreen automatically.
-    if (isFs) {
-        const toolbarH = document.getElementById('shell-toolbar').offsetHeight;
-        const avail = window.innerHeight - toolbarH;
-        document.getElementById('rs-ratio-viewport').style.height = Math.round(avail * 0.20) + 'px';
-        document.getElementById('spx-viewport').style.height      = Math.round(avail * 0.16) + 'px';
-        document.getElementById('div-viewport').style.height      = Math.round(avail * 0.12) + 'px';
-        document.getElementById('price-viewport').style.height    = Math.round(avail * 0.52) + 'px';
-    } else {
-        document.getElementById('rs-ratio-viewport').style.height = '170px';
-        document.getElementById('spx-viewport').style.height      = '120px';
-        document.getElementById('div-viewport').style.height      = '90px';
-        document.getElementById('price-viewport').style.height    = '380px';
-    }
-    setTimeout(paintDivergenceShading, 60);
+  const fs = !!document.fullscreenElement;
+  document.getElementById('fs-icon-expand').classList.toggle('hidden', fs);
+  document.getElementById('fs-icon-collapse').classList.toggle('hidden', !fs);
+  document.getElementById('fs-label').innerText = fs ? 'Exit' : 'Full';
+  const shell = document.getElementById('chart-shell');
+  shell.style.height = fs ? '100vh' : '';
+  if (fs) {
+    const th = document.getElementById('shell-toolbar').offsetHeight;
+    const av = window.innerHeight - th;
+    const benchFrac = _benchPaneVisible ? 0.15 : 0;
+    const divFrac   = _divPaneVisible   ? 0.12 : 0;
+    const priceFrac = 1 - 0.20 - benchFrac - divFrac;
+    document.getElementById('rs-ratio-viewport').style.height = Math.round(av * 0.20) + 'px';
+    if (_benchPaneVisible) document.getElementById('spx-viewport').style.height = Math.round(av * benchFrac) + 'px';
+    if (_divPaneVisible)   document.getElementById('div-viewport').style.height  = Math.round(av * divFrac)   + 'px';
+    document.getElementById('price-viewport').style.height = Math.round(av * priceFrac) + 'px';
+  } else {
+    document.getElementById('rs-ratio-viewport').style.height = '160px';
+    document.getElementById('spx-viewport').style.height      = '110px';
+    document.getElementById('div-viewport').style.height      = '80px';
+    _syncPriceHeight();
+  }
+  setTimeout(paintShading, 60);
 });
 
-/* ---------------- Timeframe selector ---------------- */
-
-function setRange(range) {
-    currentRange = range;
-    document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.range === range));
-    loadUSChartTelemetry(currentSymbol, range);
+/* ── Range selector ── */
+function setRange(r) {
+  currentRange = r;
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.range===r));
+  loadUSChartTelemetry(currentSymbol, r);
+}
+function syncRangeBtns(r) {
+  document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.range===r));
 }
 
-function syncRangeButtons(range) {
-    document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.range === range));
+/* ── Divergence background shading ── */
+function paintShading() {
+  const host = document.getElementById('price-bg-shading');
+  if (!chart4 || !lastTelemetry) { host.innerHTML=''; return; }
+  const dh = lastTelemetry.series.div_hist;
+  const ts = chart4.timeScale();
+  const w  = document.getElementById('price-viewport').clientWidth;
+  if (!w) return;
+
+  const bands = [];
+  let active = null;
+  for (let i=0;i<dh.length;i++) {
+    const phase = dh[i].value===2?'alpha':dh[i].value===-2?'flush':null;
+    if (phase) {
+      if (active && active.phase===phase) active.endIdx=i;
+      else { if (active) bands.push(active); active={phase,startIdx:i,endIdx:i}; }
+    } else if (active) { bands.push(active); active=null; }
+  }
+  if (active) bands.push(active);
+
+  host.innerHTML = bands.map(b => {
+    const x1=ts.timeToCoordinate(dh[b.startIdx].time), x2=ts.timeToCoordinate(dh[b.endIdx].time);
+    if (x1===null||x2===null) return '';
+    const l=Math.min(x1,x2)-3, r=Math.max(x1,x2)+3;
+    if (r<0||l>w) return '';
+    const c = b.phase==='alpha'?'rgba(59,130,246,0.07)':'rgba(185,28,28,0.08)';
+    const bc= b.phase==='alpha'?'rgba(59,130,246,0.2)' :'rgba(185,28,28,0.2)';
+    return `<div class="band" style="left:${l}px;width:${r-l}px;background:${c};border-left:1px solid ${bc};border-right:1px solid ${bc};"></div>`;
+  }).join('');
 }
 
-/* ---------------- Price-pane background shading ---------------- */
-/* Tints date ranges in the price pane where the divergence phase (from the
-   pane above) is "True Alpha" (+2) or "Flushing" (-2), so the eye doesn't
-   have to scan down to correlate price action with the phase reading. */
-
-function paintDivergenceShading() {
-    const host = document.getElementById('price-bg-shading');
-    if (!chart4 || !lastTelemetry) { host.innerHTML = ''; return; }
-
-    const divHist = lastTelemetry.series.div_hist;
-    const ts = chart4.timeScale();
-    const width = document.getElementById('price-viewport').clientWidth;
-    if (!width) return;
-
-    // Collapse consecutive bars sharing the same "extreme" phase into single bands.
-    const bands = [];
-    let active = null;
-    for (let i = 0; i < divHist.length; i++) {
-        const v = divHist[i].value;
-        const phase = v === 2 ? 'alpha' : (v === -2 ? 'flush' : null);
-        if (phase) {
-            if (active && active.phase === phase) {
-                active.endIdx = i;
-            } else {
-                if (active) bands.push(active);
-                active = { phase, startIdx: i, endIdx: i };
-            }
-        } else if (active) {
-            bands.push(active);
-            active = null;
-        }
-    }
-    if (active) bands.push(active);
-
-    const html = bands.map(b => {
-        const x1 = ts.timeToCoordinate(divHist[b.startIdx].time);
-        const x2 = ts.timeToCoordinate(divHist[b.endIdx].time);
-        if (x1 === null || x2 === null) return '';
-        const left = Math.min(x1, x2) - 3;
-        const right = Math.max(x1, x2) + 3;
-        if (right < 0 || left > width) return ''; // off-screen, skip
-        const color = b.phase === 'alpha' ? 'rgba(59,130,246,0.06)' : 'rgba(185,28,28,0.07)';
-        const borderColor = b.phase === 'alpha' ? 'rgba(59,130,246,0.25)' : 'rgba(185,28,28,0.25)';
-        return `<div class="band" style="left:${left}px; width:${right-left}px; background:${color}; border-left:1px solid ${borderColor}; border-right:1px solid ${borderColor};"></div>`;
-    }).join('');
-
-    host.innerHTML = html;
-}
-
-/* ---------------- PNG export ---------------- */
-
+/* ── PNG export ── */
 function exportChartPNG() {
-    if (!chart1 || !chart2 || !chart3 || !chart4) return;
-    try {
-        const canvases = [chart1, chart2, chart3, chart4].map(c => c.takeScreenshot());
-        const totalHeight = canvases.reduce((sum, c) => sum + c.height, 0);
-        const width = Math.max(...canvases.map(c => c.width));
-
-        const out = document.createElement('canvas');
-        out.width = width;
-        out.height = totalHeight;
-        const ctx = out.getContext('2d');
-        ctx.fillStyle = '#030712';
-        ctx.fillRect(0, 0, width, totalHeight);
-
-        let y = 0;
-        canvases.forEach(c => { ctx.drawImage(c, 0, y); y += c.height; });
-
-        const link = document.createElement('a');
-        const rangeLabel = currentRange || '1Y';
-        link.download = `${currentSymbol}_rs_chart_${rangeLabel}.png`;
-        link.href = out.toDataURL('image/png');
-        link.click();
-    } catch (e) {
-        showError(`Couldn't generate the PNG snapshot: ${e.message}`);
-    }
+  if (!chart1||!chart4) return;
+  try {
+    const activeCharts = [chart1, ...(_benchPaneVisible?[chart2]:[]), ...(_divPaneVisible?[chart3]:[]), chart4];
+    const canvases = activeCharts.map(c=>c.takeScreenshot());
+    const totalH = canvases.reduce((a,c)=>a+c.height,0);
+    const w = Math.max(...canvases.map(c=>c.width));
+    const out = document.createElement('canvas');
+    out.width=w; out.height=totalH;
+    const ctx=out.getContext('2d');
+    ctx.fillStyle='#030712'; ctx.fillRect(0,0,w,totalH);
+    let y=0; canvases.forEach(c=>{ctx.drawImage(c,0,y);y+=c.height;});
+    const a=document.createElement('a');
+    a.download=`${currentSymbol}_rs_${currentRange}.png`;
+    a.href=out.toDataURL('image/png'); a.click();
+  } catch(e) { showError('PNG failed: '+e.message); }
 }
 
-/* ---------------- Share link ---------------- */
-
+/* ── Share link ── */
 function copyShareLink() {
-    const url = new URL(window.location.href);
-    url.searchParams.set('symbol', currentSymbol);
-    url.searchParams.set('range', currentRange);
-    const shareUrl = url.toString();
-
-    const fallbackCopy = () => {
-        const ta = document.createElement('textarea');
-        ta.value = shareUrl;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); } catch (e) {}
-        document.body.removeChild(ta);
-    };
-
-    const flashCopied = () => {
-        const btn = document.getElementById('share-link-btn');
-        const span = btn.querySelector('span');
-        const original = span.innerText;
-        span.innerText = 'Copied!';
-        setTimeout(() => { span.innerText = original; }, 1500);
-    };
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(shareUrl).then(flashCopied).catch(() => { fallbackCopy(); flashCopied(); });
-    } else {
-        fallbackCopy();
-        flashCopied();
-    }
+  const url=new URL(window.location.href);
+  url.searchParams.set('symbol',currentSymbol);
+  url.searchParams.set('range',currentRange);
+  const u=url.toString();
+  const flash=()=>{const b=document.getElementById('share-link-btn')||document.querySelector('[onclick="copyShareLink()"]');if(b){const s=b.querySelector('span')||b;const o=s.innerText;s.innerText='Copied!';setTimeout(()=>s.innerText=o,1500);}};
+  navigator.clipboard?.writeText(u).then(flash).catch(()=>{
+    const ta=document.createElement('textarea'); ta.value=u; ta.style.cssText='position:fixed;opacity:0';
+    document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');}catch(e){}
+    document.body.removeChild(ta); flash();
+  });
 }
 
-/* ---------------- Main load ---------------- */
-
+/* ── Main load ── */
 function loadUSChartTelemetry(symbol, range) {
-    if (!symbol || !symbol.trim()) return;
-    symbol = symbol.trim().toUpperCase().replace('.NS', '').replace('.', '-');
-    range = range || currentRange || '1Y';
+  if (!symbol?.trim()) return;
+  symbol = symbol.trim().toUpperCase().replace('.NS','').replace('.','-');
+  range  = range || currentRange || '1Y';
+  currentSymbol = symbol;
+  currentRange  = range;
+  syncRangeBtns(range);
+  hideError();
+  document.getElementById('chart-spinner').classList.remove('hidden');
+  initUSCharts();
 
-    currentSymbol = symbol;
-    currentRange = range;
-    syncRangeButtons(range);
-    hideError();
+  // Series setup
+  rsLineS  = chart1.addLineSeries({ color:'#22C55E', lineWidth:2.5, priceLineVisible:false, lastValueVisible:false });
+  rsSma10S = chart1.addLineSeries({ color:'#3B82F6', lineWidth:1,   priceLineVisible:false, lastValueVisible:false });
+  rsEma21S = chart1.addLineSeries({ color:'#A78BFA', lineWidth:1,   priceLineVisible:false, lastValueVisible:false });
+  rsSma50S = chart1.addLineSeries({ color:'#F59E0B', lineWidth:1.5, priceLineVisible:false, lastValueVisible:false });
 
-    document.getElementById('chart-spinner').classList.remove('hidden');
-    initUSCharts();
+  spxSeries = chart2.addLineSeries({ color:'#475569', lineWidth:1.5, priceLineVisible:false, lastValueVisible:false });
+  rsOverlaySeries = chart2.addLineSeries({ color:'#22C55E', lineWidth:1.5, priceScaleId:'left', priceLineVisible:false, lastValueVisible:false });
+  chart2.applyOptions({ leftPriceScale: { visible:false }, rightPriceScale: { visible:true } });
 
-    // Setup chart elements (titles intentionally omitted — Lightweight Charts
-    // anchors series titles to the right/price-axis side, which was covering
-    // the RS line; names now live in the left-aligned legend overlay instead)
-    rsLineS  = chart1.addLineSeries({ color: '#22C55E', lineWidth: 3, priceLineVisible: false, lastValueVisible: false });
-    rsSma10S = chart1.addLineSeries({ color: '#3B82F6', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-    rsEma21S = chart1.addLineSeries({ color: '#A78BFA', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-    rsSma50S = chart1.addLineSeries({ color: '#F59E0B', lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+  divSeries = chart3.addHistogramSeries({ base:0, priceLineVisible:false, lastValueVisible:false });
 
-    spxSeries = chart2.addLineSeries({ color: '#94A3B8', lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
-    divSeries = chart3.addHistogramSeries({ base: 0, priceLineVisible: false });
+  // Normalized S&P 500 ghost — dashed, anchored to stock's first close
+  benchGhostS = chart4.addLineSeries({
+    color: 'rgba(148,163,184,0.65)',
+    lineWidth: 1.5,
+    lineStyle: 2,
+    priceLineVisible: false,
+    lastValueVisible: false,
+    crosshairMarkerVisible: false,
+  });
 
-    // 👈 ADD THIS NEW INNER INITIALIZATION BLOCK RIGHT BELOW THEM: RS Diversion with SPX
-    rsOverlaySeries = chart2.addLineSeries({
-        color: '#22C55E',         // Vibrant emerald green matching the TraderLion reference layout
-        lineWidth: 1.5,
-        priceScaleId: 'left',     // 🛡️ CRITICAL: Isolate to the left scale to prevent axis distortion
-        priceLineVisible: false,
-        lastValueVisible: false
+  candleSeries = chart4.addCandlestickSeries({
+    upColor:'#16a34a', downColor:'#dc2626',
+    borderUpColor:'#16a34a', borderDownColor:'#dc2626',
+    wickUpColor:'#4ade80', wickDownColor:'#f87171'
+  });
+  ema10S  = chart4.addLineSeries({ color:'#FACC15', lineWidth:1,   priceLineVisible:false, lastValueVisible:false });
+  ema20S  = chart4.addLineSeries({ color:'#F97316', lineWidth:1,   priceLineVisible:false, lastValueVisible:false });
+  ema50S  = chart4.addLineSeries({ color:'#EC4899', lineWidth:1.5, priceLineVisible:false, lastValueVisible:false });
+  ema100S = chart4.addLineSeries({ color:'#22D3EE', lineWidth:1.5, priceLineVisible:false, lastValueVisible:false });
+  ema150S = chart4.addLineSeries({ color:'#818CF8', lineWidth:1.5, lineStyle:LightweightCharts.LineStyle.Dashed, priceLineVisible:false, lastValueVisible:false });
+  ema200S = chart4.addLineSeries({ color:'#9CA3AF', lineWidth:2,   priceLineVisible:false, lastValueVisible:false });
+  volSeries = chart4.addHistogramSeries({ priceFormat:{type:'volume'}, priceScaleId:'vol' });
+  chart4.priceScale('vol').applyOptions({ scaleMargins:{ top:0.88, bottom:0 } });
+
+  // Register in ema map for toggle
+  Object.assign(emaSeriesMap, {ema10S, ema20S, ema50S, ema100S, ema150S, ema200S});
+
+  fetch(`/api/v1/chart-telemetry-us/${symbol}?range=${range}`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.status==='error') throw new Error(data.message);
+      lastTelemetry = data;
+
+      document.getElementById('active-ticker-badge').innerText = data.symbol;
+
+      // Badges
+      const rsBadge   = document.getElementById('rs-status-badge');
+      const rsPctPill = document.getElementById('rs-pct-pill');
+      const sectorEl  = document.getElementById('sector-badge');
+      const rsOutEl   = document.getElementById('rs-outperf-label');
+      const state = data.rs_trend_state, pct = data.rs_percentile;
+
+      const badgeCls = state==='rising'
+        ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700'
+        : state==='falling'
+        ? 'bg-red-950/60 text-red-300 border-red-800'
+        : 'bg-amber-950/60 text-amber-300 border-amber-700';
+      rsBadge.className = `font-black px-2.5 py-1 rounded border uppercase whitespace-nowrap tracking-wide transition-all text-[10px] ${badgeCls}`;
+      rsBadge.innerText = state==='rising'?'▲ RS RISING':state==='falling'?'▼ RS FALLING':'↔ RS NEUTRAL';
+      rsBadge.classList.remove('hidden');
+
+      const pctCls = pct>=80?'bg-emerald-950/60 text-emerald-300 border-emerald-700':pct>=60?'bg-amber-950/60 text-amber-300 border-amber-700':'bg-red-950/60 text-red-300 border-red-800';
+      rsPctPill.className = `font-black px-2 py-1 rounded border uppercase whitespace-nowrap tabular-nums text-[10px] ${pctCls}`;
+      rsPctPill.innerText = `RS ${pct}%ile`;
+      rsPctPill.classList.remove('hidden');
+
+      if (data.sector) { sectorEl.innerText=data.sector; sectorEl.classList.remove('hidden'); }
+      else sectorEl.classList.add('hidden');
+
+      if (data.rs_outperf_3m!=null) {
+        const sign=data.rs_outperf_3m>=0?'+':'';
+        rsOutEl.className=`font-black tabular-nums uppercase text-[10px] ${data.rs_outperf_3m>=0?'text-emerald-400':'text-red-400'}`;
+        rsOutEl.innerText=`${sign}${data.rs_outperf_3m}% vs SPX 3M`;
+        rsOutEl.classList.remove('hidden');
+      }
+
+      // 52W data in OHLCV bar
+      if (data.pct_from_52w != null) {
+        const el = document.getElementById('tip-52w');
+        const val = document.getElementById('tip-52w-val');
+        const sign = data.pct_from_52w >= 0 ? '+' : '';
+        val.innerText = `${sign}${data.pct_from_52w}% from $${data.w52_high}`;
+        val.className = data.pct_from_52w >= -5 ? 'text-emerald-400' : data.pct_from_52w >= -15 ? 'text-amber-400' : 'text-red-400';
+        el.classList.remove('hidden');
+      }
+
+      const rsColor = state==='rising'?'#22C55E':state==='falling'?'#EF4444':'#F59E0B';
+      rsLineS.applyOptions({ color:rsColor });
+
+      data.series.candles.forEach(c => candleMap[c.time]=c);
+
+      candleSeries.setData(data.series.candles.map(c=>({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
+
+      // Normalized S&P 500 ghost on price pane
+      const spxRaw = data.series.spx_line, candleRaw = data.series.candles;
+      if (spxRaw.length && candleRaw.length) {
+        const spxBase = spxRaw[0].value, priceBase = candleRaw[0].close;
+        benchGhostS.setData(spxRaw.map(pt => ({ time: pt.time, value: (pt.value / spxBase) * priceBase })));
+      }
+
+      // Vol dry-up / climax coloring + climax markers
+      const candles = data.series.candles, nC = candles.length;
+      const climaxMarkersUS = [];
+      const volData = candles.map((c, i) => {
+        const isUp = c.close >= c.open;
+        // 20-bar rolling average (use vol_sma20 from API when available, else compute inline)
+        const avg20 = c.vol_sma20 || (() => {
+          const slice = candles.slice(Math.max(0, i - 19), i + 1);
+          return slice.reduce((s, x) => s + x.volume, 0) / slice.length;
+        })();
+        // Price run: close risen >5% over last 10 bars
+        const priceRunStart = i >= 10 ? candles[i - 10].close : c.close;
+        const inRun = priceRunStart > 0 && (c.close / priceRunStart - 1) > 0.05;
+        // Dry-up: volume < 70% of avg during a price run — participation waning
+        const isDryUp  = avg20 > 0 && c.volume < avg20 * 0.70 && inRun;
+        // Climax: volume > 2× avg — possible exhaustion/distribution
+        const isClimax = avg20 > 0 && c.volume > avg20 * 2.0;
+        if (isClimax && avg20 > 0)
+          climaxMarkersUS.push({ time: c.time, mult: (c.volume / avg20).toFixed(1) });
+        const color = isDryUp  ? 'rgba(251,191,36,0.55)'   // amber  — dry-up
+                    : isClimax ? 'rgba(168,85,247,0.55)'    // purple — climax
+                    : isUp     ? 'rgba(22,163,74,0.42)'     // green  — up day
+                    :            'rgba(220,38,38,0.42)';    // red    — down day
+        return { time: c.time, value: c.volume, color };
+      });
+      volSeries.setData(volData);
+      if (climaxMarkersUS.length)
+        volSeries.setMarkers(climaxMarkersUS.map(m => ({
+          time: m.time, position: 'aboveBar', color: '#A855F7', shape: 'arrowUp', size: 0, text: `${m.mult}×`
+        })));
+
+      ema10S.setData(data.series.ema10);
+      ema20S.setData(data.series.ema20);
+      ema50S.setData(data.series.ema50);
+      ema100S.setData(data.series.ema100);
+      ema150S.setData(data.series.ema150);
+      ema200S.setData(data.series.ema200);
+
+      rsLineS.setData(data.series.rs_ratio);
+      rsSma10S.setData(data.series.rs_sma10);
+      rsEma21S.setData(data.series.rs_ema21);
+      rsSma50S.setData(data.series.rs_sma50);
+      spxSeries.setData(data.series.spx_line);
+      rsOverlaySeries.setData(data.series.rs_ratio);
+      divSeries.setData(data.series.div_hist);
+
+      if (data.series.rs_up_markers?.length) {
+        candleSeries.setMarkers(data.series.rs_up_markers.map(pt=>({
+          time:pt.time, position:'belowBar', color:'#22C55E', shape:'circle', size:1, text:''
+        })));
+      }
+
+      [chart1,chart2,chart3,chart4].forEach(c=>c.timeScale().fitContent());
+      document.getElementById('chart-spinner').classList.add('hidden');
+      pushSymHistory(symbol);
+      _histIdx = -1;
+      setTimeout(paintShading, 30);
+      buildSignalPanel(data);
+    })
+    .catch(err => {
+      document.getElementById('chart-spinner').classList.add('hidden');
+      showError(`Couldn't load ${symbol}: ${err.message}`);
     });
-
-    // Configure Chart 2 to explicitly display the left-side scale axis
-    // chart2.applyOptions({
-    //     leftPriceScale: {
-    //         visible: true,
-    //         borderColor: '#1F2937'
-    //     }
-    // });
-
-    candleSeries = chart4.addCandlestickSeries({
-        upColor: '#22C55E', downColor: '#EF4444', borderUpColor: '#22C55E', borderDownColor: '#EF4444',
-        wickUpColor: '#22C55E', wickDownColor: '#EF4444'
-    });
-    ema10S  = chart4.addLineSeries({ color: '#FACC15', lineWidth: 1,   priceLineVisible: false, lastValueVisible: false });
-    ema20S  = chart4.addLineSeries({ color: '#F97316', lineWidth: 1,   priceLineVisible: false, lastValueVisible: false });
-    ema50S  = chart4.addLineSeries({ color: '#EC4899', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
-    ema100S = chart4.addLineSeries({ color: '#22D3EE', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
-    ema200S = chart4.addLineSeries({ color: '#A3A3A3', lineWidth: 2,   priceLineVisible: false, lastValueVisible: false });
-    volSeries = chart4.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '', scaleMargins: { top: 0.78, bottom: 0 } });
-
-    fetch(`/api/v1/chart-telemetry-us/${symbol}?range=${range}`)
-        .then(r => r.json())
-        .then(data => {
-            if (data.status === 'error') throw new Error(data.message);
-            lastTelemetry = data;
-
-            document.getElementById('active-ticker-badge').innerText = data.symbol;
-
-            // ── RS status badge ───────────────────────────────────────────
-            const rsBadge   = document.getElementById('rs-status-badge');
-            const rsPctPill = document.getElementById('rs-pct-pill');
-            const sectorEl  = document.getElementById('sector-badge');
-            const rsOutEl   = document.getElementById('rs-outperf-label');
-
-            const state = data.rs_trend_state;
-            const pct   = data.rs_percentile;
-
-            if (state === 'rising') {
-                rsBadge.className = 'text-[11px] font-black px-3 py-1.5 rounded-lg border uppercase whitespace-nowrap tracking-wide transition-all bg-emerald-950/60 text-emerald-300 border-emerald-700';
-                rsBadge.innerText = '📈 RS RISING';
-            } else if (state === 'falling') {
-                rsBadge.className = 'text-[11px] font-black px-3 py-1.5 rounded-lg border uppercase whitespace-nowrap tracking-wide transition-all bg-red-950/60 text-red-300 border-red-800';
-                rsBadge.innerText = '📉 RS FALLING';
-            } else {
-                rsBadge.className = 'text-[11px] font-black px-3 py-1.5 rounded-lg border uppercase whitespace-nowrap tracking-wide transition-all bg-amber-950/60 text-amber-300 border-amber-700';
-                rsBadge.innerText = '↔ RS NEUTRAL';
-            }
-            rsBadge.classList.remove('hidden');
-
-            // RS percentile pill (green ≥80 · amber 60–79 · red <60)
-            const pctCls = pct >= 80 ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700'
-                         : pct >= 60 ? 'bg-amber-950/60 text-amber-300 border-amber-700'
-                         :             'bg-red-950/60 text-red-300 border-red-800';
-            rsPctPill.className = `text-[10px] font-black px-2.5 py-1.5 rounded-lg border uppercase whitespace-nowrap tabular-nums ${pctCls}`;
-            rsPctPill.innerText = `RS ${pct}%tile`;
-            rsPctPill.classList.remove('hidden');
-
-            // Sector
-            if (data.sector) { sectorEl.innerText = data.sector; sectorEl.classList.remove('hidden'); }
-            else { sectorEl.classList.add('hidden'); }
-
-            // RS outperformance (3M)
-            if (data.rs_outperf_3m !== null && data.rs_outperf_3m !== undefined) {
-                const sign = data.rs_outperf_3m >= 0 ? '+' : '';
-                rsOutEl.className = `text-[10px] font-black tabular-nums uppercase ${data.rs_outperf_3m >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
-                rsOutEl.innerText = `${sign}${data.rs_outperf_3m}% vs S&P 500 (3M)`;
-                rsOutEl.classList.remove('hidden');
-            }
-
-            // RS line colour ramp
-            const rsColor = state === 'rising' ? '#22C55E' : state === 'falling' ? '#EF4444' : '#F59E0B';
-            rsLineS.applyOptions({ color: rsColor });
-
-            data.series.candles.forEach(c => candleMap[c.time] = c);
-
-            // Populate data streams across tracking panels
-            candleSeries.setData(data.series.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
-            volSeries.setData(data.series.candles.map(c => ({ time: c.time, value: c.volume, color: c.close >= c.open ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)' })));
-
-            ema10S.setData(data.series.ema10);
-            ema20S.setData(data.series.ema20);
-            ema50S.setData(data.series.ema50);
-            ema100S.setData(data.series.ema100);
-            ema200S.setData(data.series.ema200);
-
-            rsLineS.setData(data.series.rs_ratio);
-            rsSma10S.setData(data.series.rs_sma10);
-            rsEma21S.setData(data.series.rs_ema21);
-            rsSma50S.setData(data.series.rs_sma50);
-            spxSeries.setData(data.series.spx_line);
-            rsOverlaySeries.setData(data.series.rs_ratio);           // 👈 ADD THIS POPULATION LINE RIGHT HERE: Diversion view 
-            divSeries.setData(data.series.div_hist);
-
-            // ── Green dot markers where RS has risen 3 consecutive sessions ──
-            if (data.series.rs_up_markers && data.series.rs_up_markers.length) {
-                candleSeries.setMarkers(data.series.rs_up_markers.map(pt => ({
-                    time:     pt.time,
-                    position: 'belowBar',
-                    color:    '#22C55E',
-                    shape:    'circle',
-                    size:     1,
-                    text:     ''
-                })));
-            }
-
-            [chart1, chart2, chart3, chart4].forEach(c => c.timeScale().fitContent());
-            document.getElementById('chart-spinner').classList.add('hidden');
-            pushSymHistory(symbol);
-            _histIdx = -1;
-
-            setTimeout(paintDivergenceShading, 30);
-            buildSignalPanel(data);
-        })
-        .catch(err => {
-            document.getElementById('chart-spinner').classList.add('hidden');
-            showError(`Couldn't load ${symbol}: ${err.message}`);
-        });
 }
 
-/**
- * Builds the "points in favour / risk flags" panel purely from values
- * already present in the API response — no invented numbers.
- */
+/* ── Signal panel ── */
 function buildSignalPanel(data) {
-    const s = data.series;
-    const n = s.candles.length;
-    if (n < 2) { document.getElementById('signal-panel').classList.add('hidden'); return; }
+  const s=data.series, n=s.candles.length;
+  if (n<2) { document.getElementById('signal-panel').classList.add('hidden'); return; }
+  const last=s.candles[n-1], close=last.close, pct=data.rs_percentile;
+  const ema={10:s.ema10[n-1].value,20:s.ema20[n-1].value,50:s.ema50[n-1].value,100:s.ema100[n-1].value,150:s.ema150[n-1].value,200:s.ema200[n-1].value};
+  const rsNow=s.rs_ratio[n-1].value, rsSma50=s.rs_sma50[n-1].value, divNow=s.div_hist[n-1].value;
+  const last20=s.candles.slice(Math.max(0,n-20)), avgVol=last20.reduce((a,c)=>a+c.volume,0)/last20.length;
+  const idx1m=n-21,idx3m=n-63;
+  const rsAgo1m=idx1m>=0?s.rs_ratio[idx1m].value:null, rsAgo3m=idx3m>=0?s.rs_ratio[idx3m].value:null;
 
-    const last = s.candles[n - 1];
-    const close = last.close;
-    const pct = data.rs_percentile;
+  const pros=[], risks=[];
 
-    const ema = {
-        10:  s.ema10[n - 1].value,
-        20:  s.ema20[n - 1].value,
-        50:  s.ema50[n - 1].value,
-        100: s.ema100[n - 1].value,
-        200: s.ema200[n - 1].value
-    };
+  // EMA stack
+  if (ema[10]>ema[20]&&ema[20]>ema[50]&&ema[50]>ema[100]&&ema[100]>ema[200])
+    pros.push('Full bullish EMA stack (10>20>50>100>200) — clean uptrend structure.');
+  else if (ema[10]<ema[20]&&ema[20]<ema[50])
+    risks.push('Short-term EMAs (10/20/50) stacked downward — near-term trend is weak.');
 
-    const rsNow   = s.rs_ratio[n - 1].value;
-    const rsSma50 = s.rs_sma50[n - 1].value;
-    const divNow  = s.div_hist[n - 1].value; // -2..2 phase strength for the latest bar
+  // EMA 150 (Minervini's 30-week MA equivalent)
+  if (close>ema[150])
+    pros.push(`Price ($${close.toFixed(2)}) above EMA 150 ($${ema[150].toFixed(2)}) — passes Minervini's 30-week trend filter.`);
+  else
+    risks.push(`Price ($${close.toFixed(2)}) below EMA 150 ($${ema[150].toFixed(2)}) — fails Minervini's 30-week trend filter.`);
 
-    // 20-day volume average vs latest volume, for a participation check
-    const last20 = s.candles.slice(Math.max(0, n - 20));
-    const avgVol20 = last20.reduce((a, c) => a + c.volume, 0) / last20.length;
+  if (close>ema[200])
+    pros.push(`Price above EMA 200 ($${ema[200].toFixed(2)}) — long-term uptrend intact.`);
+  else
+    risks.push(`Price below EMA 200 ($${ema[200].toFixed(2)}) — long-term trend unfavorable.`);
 
-    // ~1-month (21 trading days) and ~3-month (63 days) RS direction, when enough history exists
-    const idx1m = n - 21, idx3m = n - 63;
-    const rsAgo1m = idx1m >= 0 ? s.rs_ratio[idx1m].value : null;
-    const rsAgo3m = idx3m >= 0 ? s.rs_ratio[idx3m].value : null;
+  if (close>ema[50])
+    pros.push(`Price holding above EMA 50 ($${ema[50].toFixed(2)}) — intermediate trend line respected.`);
+  else
+    risks.push(`Price below EMA 50 ($${ema[50].toFixed(2)}) — intermediate trend broken.`);
 
-    const pros = [];
-    const risks = [];
+  if (pct>=80) pros.push(`RS percentile ${pct} — leadership reading (top ${100-pct}%).`);
+  else if (pct<=30) risks.push(`RS percentile only ${pct} — lagging most of the universe.`);
 
-    // Trend stack
-    if (ema[10] > ema[20] && ema[20] > ema[50] && ema[50] > ema[100] && ema[100] > ema[200]) {
-        pros.push(`Full bullish EMA stack — 10 &gt; 20 &gt; 50 &gt; 100 &gt; 200, a clean uptrend structure.`);
-    } else if (ema[10] < ema[20] && ema[20] < ema[50]) {
-        risks.push(`Short-term EMAs (10/20/50) are stacked downward — near-term trend is weak.`);
-    }
+  if (rsNow>rsSma50) pros.push('RS ratio above its 50-day SMA — sustained outperformance vs S&amp;P.');
+  else risks.push('RS ratio below its 50-day SMA — sustained underperformance vs S&amp;P.');
 
-    if (close > ema[200]) {
-        pros.push(`Price ($${close.toFixed(2)}) is above the 200-day EMA ($${ema[200].toFixed(2)}) — long-term uptrend intact.`);
-    } else {
-        risks.push(`Price ($${close.toFixed(2)}) is below the 200-day EMA ($${ema[200].toFixed(2)}) — long-term trend is unfavorable.`);
-    }
+  if (rsAgo1m&&rsAgo3m) {
+    if (rsNow>rsAgo1m&&rsNow>rsAgo3m)      pros.push('RS ratio higher than 1M and 3M ago — relative strength improving.');
+    else if (rsNow<rsAgo1m&&rsNow<rsAgo3m) risks.push('RS ratio lower than 1M and 3M ago — relative strength deteriorating.');
+  }
 
-    if (close > ema[50]) {
-        pros.push(`Price is holding above the 50-day EMA ($${ema[50].toFixed(2)}), the standard intermediate-trend line.`);
-    } else {
-        risks.push(`Price has slipped below the 50-day EMA ($${ema[50].toFixed(2)}).`);
-    }
+  if (divNow===2)  pros.push('Divergence phase: True Alpha — RS rising while S&amp;P falls (strongest signal).');
+  else if (divNow===1)  pros.push('Divergence phase: Outperformance — both rising, stock faster.');
+  else if (divNow===-2) risks.push('Divergence phase: Flushing — both RS and S&amp;P falling together.');
+  else if (divNow===-1) risks.push('Divergence phase: Relative weakness — RS falling while S&amp;P rises.');
 
-    // Relative strength
-    if (pct >= 80) {
-        pros.push(`RS percentile is ${pct} — stronger than ~${pct}% of the comparison universe, a leadership reading.`);
-    } else if (pct <= 30) {
-        risks.push(`RS percentile is only ${pct} — lagging most of the comparison universe.`);
-    }
+  if (last.volume>avgVol*1.5&&close>=last.open)
+    pros.push(`Volume (${(last.volume/1e6).toFixed(2)}M) spiked above avg on an up day — buying participation.`);
+  else if (last.volume>avgVol*1.5&&close<last.open)
+    risks.push(`Volume (${(last.volume/1e6).toFixed(2)}M) spiked above avg on a down day — possible distribution.`);
 
-    if (rsNow > rsSma50) {
-        pros.push(`RS ratio is above its 50-day SMA — outperformance vs the S&amp;P is the established trend, not a blip.`);
-    } else {
-        risks.push(`RS ratio is below its 50-day SMA — the stock has been underperforming the S&amp;P on a sustained basis.`);
-    }
+  // 52W high proximity
+  if (data.pct_from_52w!=null) {
+    const p=data.pct_from_52w;
+    if (p>=-3) pros.push(`Within ${Math.abs(p)}% of 52-week high ($${data.w52_high}) — near-term price strength.`);
+    else if (p<=-25) risks.push(`${Math.abs(p)}% below 52-week high ($${data.w52_high}) — extended drawdown.`);
+    // Update badge
+    const lbl=document.getElementById('w52h-label');
+    const sign=p>=0?'+':'';
+    lbl.className=`hidden text-[10px] font-black tabular-nums uppercase ${p>=-10?'text-emerald-400':p>=-20?'text-amber-400':'text-red-400'}`;
+    lbl.innerText=`${sign}${p}% from 52W High`;
+    lbl.classList.remove('hidden');
+  }
 
-    if (rsAgo1m !== null && rsAgo3m !== null) {
-        if (rsNow > rsAgo1m && rsNow > rsAgo3m) {
-            pros.push(`RS ratio is higher than it was both 1 month and 3 months ago — relative strength is improving, not fading.`);
-        } else if (rsNow < rsAgo1m && rsNow < rsAgo3m) {
-            risks.push(`RS ratio is lower than 1 month and 3 months ago — relative strength has been deteriorating.`);
-        }
-    }
+  // RS outperf in signal panel header
+  if (data.rs_outperf_3m!=null) {
+    const el=document.getElementById('rs-outperf-label2'), sign=data.rs_outperf_3m>=0?'+':'';
+    el.className=`text-[10px] font-black tabular-nums uppercase ${data.rs_outperf_3m>=0?'text-emerald-400':'text-red-400'}`;
+    el.innerText=`${sign}${data.rs_outperf_3m}% vs SPX 3M`;
+    el.classList.remove('hidden');
+  }
 
-    // Divergence phase (today's bar)
-    if (divNow === 2) {
-        pros.push(`Today's divergence phase is "True Alpha" — RS rising while the S&amp;P falls, the strongest available signal in this model.`);
-    } else if (divNow === 1) {
-        pros.push(`Today's divergence phase is "Outperformance" — both the stock and market are rising, with the stock moving faster.`);
-    } else if (divNow === -2) {
-        risks.push(`Today's divergence phase is "Flushing" — both RS and the S&amp;P are falling together.`);
-    } else if (divNow === -1) {
-        risks.push(`Today's divergence phase shows relative weakness — RS is falling while the S&amp;P rises.`);
-    }
+  const list=document.getElementById('signal-list'), rlist=document.getElementById('risk-list');
+  list.innerHTML=''; rlist.innerHTML='';
+  if (pros.length) {
+    document.getElementById('signal-empty').classList.add('hidden');
+    pros.forEach(p=>{const li=document.createElement('li');li.className='flex items-start gap-2';li.innerHTML=`<span class="text-emerald-400 mt-0.5 shrink-0">●</span><span>${p}</span>`;list.appendChild(li);});
+  } else { document.getElementById('signal-empty').classList.remove('hidden'); }
+  if (risks.length) {
+    document.getElementById('risk-block').classList.remove('hidden');
+    risks.forEach(r=>{const li=document.createElement('li');li.className='flex items-start gap-2';li.innerHTML=`<span class="text-red-400 mt-0.5 shrink-0">●</span><span>${r}</span>`;rlist.appendChild(li);});
+  } else { document.getElementById('risk-block').classList.add('hidden'); }
 
-    // Participation
-    if (last.volume > avgVol20 * 1.5 && close >= last.open) {
-        pros.push(`Latest session's volume (${(last.volume/1e6).toFixed(2)}M) ran well above its 20-day average on an up day — signs of real buying interest.`);
-    } else if (last.volume > avgVol20 * 1.5 && close < last.open) {
-        risks.push(`Latest session's volume (${(last.volume/1e6).toFixed(2)}M) spiked above average on a down day — possible distribution.`);
-    }
-
-    // Render
-    const list = document.getElementById('signal-list');
-    const riskList = document.getElementById('risk-list');
-    list.innerHTML = '';
-    riskList.innerHTML = '';
-
-    if (pros.length) {
-        document.getElementById('signal-empty').classList.add('hidden');
-        pros.forEach(p => {
-            const li = document.createElement('li');
-            li.className = 'flex items-start gap-2';
-            li.innerHTML = `<span class="text-emerald-400 mt-0.5">●</span><span>${p}</span>`;
-            list.appendChild(li);
-        });
-    } else {
-        document.getElementById('signal-empty').classList.remove('hidden');
-    }
-
-    if (risks.length) {
-        document.getElementById('risk-block').classList.remove('hidden');
-        risks.forEach(r => {
-            const li = document.createElement('li');
-            li.className = 'flex items-start gap-2';
-            li.innerHTML = `<span class="text-red-400 mt-0.5">●</span><span>${r}</span>`;
-            riskList.appendChild(li);
-        });
-    } else {
-        document.getElementById('risk-block').classList.add('hidden');
-    }
-
-    document.getElementById('signal-score').innerText = `${pros.length} favorable · ${risks.length} risk flag${risks.length === 1 ? '' : 's'}`;
-    document.getElementById('signal-panel').classList.remove('hidden');
+  document.getElementById('signal-score').innerText=`${pros.length} favourable · ${risks.length} risk flag${risks.length===1?'':'s'}`;
+  document.getElementById('signal-panel').classList.remove('hidden');
 }
 
-// ── Recent symbol history (keyboard navigation with ↑/↓) ────────────────────
-const MAX_HISTORY = 10;
-function getSymHistory() { try { return JSON.parse(localStorage.getItem('us_chart_sym_history') || '[]'); } catch { return []; } }
-function pushSymHistory(sym) {
-    let h = getSymHistory().filter(s => s !== sym);
-    h.unshift(sym);
-    if (h.length > MAX_HISTORY) h = h.slice(0, MAX_HISTORY);
-    try { localStorage.setItem('us_chart_sym_history', JSON.stringify(h)); } catch {}
+/* ── Pane toggle helpers ── */
+
+function _syncPriceHeight() {
+    let h = 400;
+    if (!_divPaneVisible)   h += 80;
+    if (!_benchPaneVisible) h += 110;
+    const el = document.getElementById('price-viewport');
+    el.style.height = h + 'px';
+    if (chart4) chart4.resize(el.clientWidth, h);
+    setTimeout(paintShading, 30);
 }
-let _histIdx = -1;
-document.addEventListener('keydown', e => {
-    const inp = document.getElementById('ticker-search');
-    if (document.activeElement !== inp) return;
-    const h = getSymHistory();
-    if (e.key === 'ArrowUp' && h.length) {
-        e.preventDefault();
-        _histIdx = Math.min(_histIdx + 1, h.length - 1);
-        inp.value = h[_histIdx];
-    } else if (e.key === 'ArrowDown' && h.length) {
-        e.preventDefault();
-        _histIdx = Math.max(_histIdx - 1, -1);
-        inp.value = _histIdx >= 0 ? h[_histIdx] : '';
+
+let _benchPaneVisible = (() => {
+    try { const v = localStorage.getItem('us_chart_bench_pane'); return v === null ? true : v === '1'; } catch { return true; }
+})();
+
+let _divPaneVisible = (() => {
+    try { const v = localStorage.getItem('us_chart_div_pane'); return v === null ? true : v === '1'; } catch { return true; }
+})();
+
+function _applyBenchPane(visible) {
+    const wrap = document.getElementById('spx-viewport').closest('.pane-wrap');
+    const divider = wrap.nextElementSibling;
+    const btn = document.getElementById('bench-toggle-btn');
+    if (visible) {
+        wrap.style.display = '';
+        if (divider) divider.style.display = '';
+        if (btn) { btn.classList.remove('opacity-40'); btn.title = 'Hide benchmark pane'; }
+    } else {
+        wrap.style.display = 'none';
+        if (divider) divider.style.display = 'none';
+        if (btn) { btn.classList.add('opacity-40'); btn.title = 'Show benchmark pane'; }
     }
+    _syncPriceHeight();
+}
+
+function _applyDivPane(visible) {
+    const wrap = document.getElementById('div-viewport').closest('.pane-wrap');
+    const divider = wrap.nextElementSibling;
+    const btn = document.getElementById('div-toggle-btn');
+    if (visible) {
+        wrap.style.display = '';
+        if (divider) divider.style.display = '';
+        if (btn) { btn.classList.remove('opacity-40'); btn.title = 'Hide divergence pane'; }
+        if (chart3) chart3.resize(document.getElementById('div-viewport').clientWidth, 80);
+    } else {
+        wrap.style.display = 'none';
+        if (divider) divider.style.display = 'none';
+        if (btn) { btn.classList.add('opacity-40'); btn.title = 'Show divergence pane'; }
+    }
+    _syncPriceHeight();
+}
+
+function toggleBenchPane() {
+    _benchPaneVisible = !_benchPaneVisible;
+    try { localStorage.setItem('us_chart_bench_pane', _benchPaneVisible ? '1' : '0'); } catch {}
+    _applyBenchPane(_benchPaneVisible);
+}
+
+function toggleDivPane() {
+    _divPaneVisible = !_divPaneVisible;
+    try { localStorage.setItem('us_chart_div_pane', _divPaneVisible ? '1' : '0'); } catch {}
+    _applyDivPane(_divPaneVisible);
+}
+
+/* ── Symbol history (↑/↓ navigation) ── */
+const MAX_HIST=12;
+function getSymH(){try{return JSON.parse(localStorage.getItem('us_chart_sym_history')||'[]');}catch{return[];}}
+function pushSymHistory(sym){let h=getSymH().filter(s=>s!==sym);h.unshift(sym);if(h.length>MAX_HIST)h=h.slice(0,MAX_HIST);try{localStorage.setItem('us_chart_sym_history',JSON.stringify(h));}catch{}}
+let _histIdx=-1;
+document.addEventListener('keydown',e=>{
+  const inp=document.getElementById('ticker-search');
+  if(document.activeElement!==inp)return;
+  const h=getSymH();
+  if(e.key==='ArrowUp'&&h.length){e.preventDefault();_histIdx=Math.min(_histIdx+1,h.length-1);inp.value=h[_histIdx];}
+  else if(e.key==='ArrowDown'&&h.length){e.preventDefault();_histIdx=Math.max(_histIdx-1,-1);inp.value=_histIdx>=0?h[_histIdx]:'';}
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Honor ?symbol= and ?range= in the URL so shared links restore state
-    const params = new URLSearchParams(window.location.search);
-    const initSymbol = params.get('symbol') || '{{ default_stock }}';
-    const initRange = params.get('range') || '6M';
-    document.getElementById('ticker-search').value = initSymbol;
-    setTimeout(() => loadUSChartTelemetry(initSymbol, initRange), 150);
+  // Restore pane preferences before first render
+  if (!_benchPaneVisible) _applyBenchPane(false);
+  if (!_divPaneVisible)   _applyDivPane(false);
+
+  const p=new URLSearchParams(window.location.search);
+  const sym=p.get('symbol')||'{{ default_stock }}';
+  const rng=p.get('range')||'6M';
+  document.getElementById('ticker-search').value=sym;
+  setTimeout(()=>loadUSChartTelemetry(sym,rng),100);
 });
 </script>
 {% endblock %}

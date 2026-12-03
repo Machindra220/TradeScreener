@@ -94,9 +94,16 @@ def _read_ticker_file(filepath):
     """Read CSV or XLSX — accept Symbol/Ticker column (case-insensitive)."""
     ext = os.path.splitext(filepath)[1].lower()
     try:
-        df = pd.read_excel(filepath) if ext in ('.xlsx', '.xls') else pd.read_csv(filepath)
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except Exception:
+                df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Could not read file: {e}")
+    df.columns = [c.lstrip('﻿').strip() for c in df.columns]
     col_map = {c.lower(): c for c in df.columns}
     found   = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
     if found is None:
@@ -337,7 +344,8 @@ def run_scan(source_path, source_name):
 
     both     = build_section([r for r in raw_results if r['has_gap'] and r['has_vol']])
     vol_only = build_section([r for r in raw_results if r['has_vol'] and not r['has_gap']])
-    gap_only = build_section([r for r in raw_results if r['has_gap'] and not r['has_vol']])
+    gap_only = build_section([r for r in raw_results if r['has_gap'] and not r['has_vol']
+                               and r.get('volume_ratio', 0) >= 1.5])
 
     all_stocks  = both + vol_only + gap_only
     leaders_90  = [s['symbol'] for s in all_stocks if s.get('rs_percentile', 0) >= 90]

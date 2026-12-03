@@ -1,124 +1,261 @@
 {% extends 'base_authenticated.html' %}
+{% block title %}Research Notes{% endblock %}
 {% block content %}
 
-<!-- 📝 Notes Page Styles & Quill Editor -->
-<link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
-<script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+<link href="{{ url_for('static', filename='css/vendor/quill.snow.css') }}" rel="stylesheet">
+<script src="{{ url_for('static', filename='js/vendor/quill.min.js') }}"></script>
 
-<!-- Dark Mode Style Overrides for Quill Editor -->
 <style>
-  .dark .ql-toolbar.ql-snow {
-    background-color: #1e293b;
-    border-color: #334155 !important;
-    border-top-left-radius: 0.75rem;
-    border-top-right-radius: 0.75rem;
-  }
-  .dark .ql-container.ql-snow {
-    background-color: #0f172a;
-    border-color: #334155 !important;
-    color: #f1f5f9;
-    border-bottom-left-radius: 0.75rem;
-    border-bottom-right-radius: 0.75rem;
-  }
-  .dark .ql-stroke {
-    stroke: #94a3b8 !important;
-  }
-  .dark .ql-fill {
-    fill: #94a3b8 !important;
-  }
-  .dark .ql-picker {
-    color: #94a3b8 !important;
-  }
-  .dark .ql-picker-options {
-    background-color: #1e293b !important;
-    border-color: #334155 !important;
-  }
+  .dark .ql-toolbar.ql-snow { background:#1e293b; border-color:#334155!important; border-radius:.75rem .75rem 0 0; }
+  .dark .ql-container.ql-snow { background:#0f172a; border-color:#334155!important; color:#f1f5f9; border-radius:0 0 .75rem .75rem; }
+  .dark .ql-stroke { stroke:#94a3b8!important; }
+  .dark .ql-fill  { fill:#94a3b8!important; }
+  .dark .ql-picker { color:#94a3b8!important; }
+  .dark .ql-picker-options { background:#1e293b!important; border-color:#334155!important; }
+  /* Lightbox */
+  #lightbox { display:none; position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:9999; align-items:center; justify-content:center; }
+  #lightbox.open { display:flex; }
+  #lightbox img { max-width:90vw; max-height:90vh; border-radius:.75rem; box-shadow:0 25px 60px rgba(0,0,0,.6); }
+  #lightbox-close { position:absolute; top:1rem; right:1.5rem; color:#fff; font-size:2rem; cursor:pointer; line-height:1; }
 </style>
 
-<div class="max-w-7xl mx-auto px-4 py-8">
-  <!-- 🧭 Page Heading -->
-  <h2 class="text-2xl font-black text-center text-indigo-900 dark:text-indigo-300 uppercase tracking-tight mb-4">📝 New Day Notes</h2>
-
-  <!-- 🔔 Flash Messages -->
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-      {% for category, msg in messages %}
-        <div class="mb-4 px-4 py-3 rounded-xl bg-blue-100 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300 text-xs font-bold max-w-3xl mx-auto">
-          {{ msg }}
-        </div>
-      {% endfor %}
-    {% endif %}
-  {% endwith %}
-
-  <!-- ➕ Add Note Button -->
-  <div class="text-center mb-6">
+<div class="max-w-7xl mx-auto px-4 py-6">
+  <!-- Header row -->
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <h2 class="text-xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">📝 Research Notes</h2>
     <button onclick="openNoteModal()"
-            class="mb-4 px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40">
+            class="px-4 py-2 bg-indigo-600 text-white rounded-xl font-bold text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40">
       ➕ Add Note
     </button>
   </div>
 
-  <hr class="my-6 border-gray-100 dark:border-slate-800">
+  <!-- Flash messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, msg in messages %}
+        <div class="mb-4 px-4 py-3 rounded-xl
+          {% if category == 'error' %}bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300
+          {% else %}bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300{% endif %}
+          text-xs font-bold">{{ msg }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
 
-  <!-- 📋 Notes List -->
-  <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+  <!-- Search + filter bar -->
+  <form method="GET" action="{{ url_for('notes.notes_page') }}" class="flex flex-wrap gap-2 mb-5 items-center">
+    <input type="text" name="q" value="{{ search }}" placeholder="Search notes…"
+           class="flex-1 min-w-[200px] px-3 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-xl text-xs text-gray-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" />
+    {% if active_type %}<input type="hidden" name="type" value="{{ active_type }}">{% endif %}
+    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 transition">🔍 Search</button>
+    {% if search or active_type %}
+      <a href="{{ url_for('notes.notes_page') }}" class="px-3 py-2 text-xs text-gray-500 dark:text-slate-400 hover:text-red-500 transition">✕ Clear</a>
+    {% endif %}
+  </form>
+
+  <!-- Type filter chips -->
+  <div class="flex flex-wrap gap-2 mb-6">
+    {% set types = [('', 'All'), ('General', 'General'), ('Strategy', 'Strategy'), ('Observation', 'Observation'), ('Setup', 'Setup')] %}
+    {% for val, label in types %}
+      <a href="{{ url_for('notes.notes_page', type=val, q=search) }}"
+         class="px-3 py-1 rounded-full text-[10px] font-bold uppercase border transition
+           {% if active_type == val %}bg-indigo-600 text-white border-indigo-600
+           {% else %}bg-white dark:bg-slate-800 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-700 hover:border-indigo-400{% endif %}">
+        {{ label }}
+      </a>
+    {% endfor %}
+  </div>
+
+  <!-- Notes grid -->
+  {% if notes %}
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
     {% for note in notes %}
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none p-5 hover:shadow-md dark:hover:shadow-black/30 transition flex flex-col justify-between">
-      <div>
-        <!-- 🗓️ Note Header -->
-        <div class="mb-3 text-xs text-gray-500 dark:text-slate-400 flex justify-between items-center">
-          <span class="font-bold text-gray-900 dark:text-slate-200">{{ note.date }}</span>
-          <span class="text-[10px] font-black uppercase bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 px-2.5 py-0.5 rounded-lg border border-indigo-100 dark:border-indigo-800/50">{{ note.summary }}</span>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm hover:shadow-md dark:hover:shadow-black/30 transition flex flex-col">
+      <!-- Card header -->
+      <div class="px-4 pt-4 pb-2 flex items-start justify-between gap-2">
+        <div class="flex-1 min-w-0">
+          <div class="text-[10px] text-gray-400 dark:text-slate-500 mb-0.5">{{ note.date }}</div>
+          <div class="font-bold text-sm text-gray-900 dark:text-slate-100 truncate cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors" onclick="viewNote({{ note.id }})">{{ note.summary }}</div>
+          {% if note.tag %}
+            <div class="flex flex-wrap gap-1 mt-1">
+              {% for t in note.tag.split(',') %}
+                <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">{{ t.strip() }}</span>
+              {% endfor %}
+            </div>
+          {% endif %}
         </div>
+        <!-- Type badge -->
+        <span class="shrink-0 text-[9px] font-black uppercase px-2 py-0.5 rounded-full
+          {% if note.note_type == 'Strategy' %}bg-green-100 dark:bg-green-500/10 text-green-700 dark:text-green-300
+          {% elif note.note_type == 'Observation' %}bg-yellow-100 dark:bg-yellow-500/10 text-yellow-700 dark:text-yellow-300
+          {% elif note.note_type == 'Setup' %}bg-purple-100 dark:bg-purple-500/10 text-purple-700 dark:text-purple-300
+          {% else %}bg-indigo-100 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300{% endif %}">
+          {{ note.note_type or 'General' }}
+        </span>
+      </div>
 
-        <!-- 📄 Note Content -->
-        <div class="prose max-w-none text-xs text-gray-800 dark:text-slate-300 mb-4 dark:prose-invert">
+      <!-- Content preview (clickable to open full view) -->
+      <div class="px-4 pb-3 flex-1 cursor-pointer" onclick="viewNote({{ note.id }})">
+        <div class="prose max-w-none text-xs text-gray-700 dark:text-slate-300 dark:prose-invert line-clamp-4 overflow-hidden">
           {{ note.content | safe }}
         </div>
-
-        <!-- 🖼️ Note Images -->
-        {% if note.images %}
-        <div class="flex flex-wrap gap-3 mb-4">
-          {% for img in note.images %}
-          <div class="relative group">
-            <img src="{{ url_for('static', filename='uploads/' ~ img.filename) }}"
-                 class="rounded-xl border border-gray-200 dark:border-slate-800 w-[120px] h-[120px] object-cover shadow-sm">
-            <form method="POST"
-                  action="{{ url_for('notes.delete_image', id=img.id) }}"
-                  onsubmit="return confirm('Delete image?')"
-                  class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition">
-              <button type="submit"
-                      class="px-2 py-1 bg-red-600 text-white text-[10px] font-bold rounded-lg hover:bg-red-700 shadow-sm">
-                ❌
-              </button>
-            </form>
-          </div>
-          {% endfor %}
-        </div>
+        {% if note.content | length > 300 %}
+          <p class="text-[10px] text-indigo-500 mt-1 font-semibold">Click to read more…</p>
         {% endif %}
       </div>
 
-      <!-- 🛠️ Note Actions -->
-      <div class="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
-        <a href="{{ url_for('notes.edit_note', id=note.id) }}"
-           class="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold uppercase rounded-xl hover:bg-indigo-700 transition">
-          ✏️ Edit
-        </a>
-        <form method="POST" action="{{ url_for('notes.delete_note', id=note.id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit"
-                  onclick="return confirm('Delete this note?')"
-                  class="px-3 py-1.5 bg-red-600 text-white text-xs font-bold uppercase rounded-xl hover:bg-red-700 transition">
-            🗑️ Delete
+      <!-- Images strip -->
+      {% if note.images %}
+      <div class="px-4 pb-3 flex flex-wrap gap-2">
+        {% for img in note.images %}
+          {% set img_path = 'uploads/notes/' ~ img.filename if '/' not in img.filename else 'uploads/' ~ img.filename %}
+          <img src="{{ url_for('static', filename=img_path) }}"
+               alt="{{ img.original_filename or img.filename }}"
+               title="{{ img.original_filename or img.filename }}"
+               onclick="openLightbox(this.src)"
+               class="w-16 h-16 object-cover rounded-lg border border-gray-200 dark:border-slate-700 cursor-zoom-in hover:opacity-80 transition">
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Actions -->
+      <div class="px-4 py-3 border-t border-gray-100 dark:border-slate-800 flex justify-between items-center">
+        {% if note.updated_at %}
+          <span class="text-[9px] text-gray-400 dark:text-slate-600">Updated {{ note.updated_at.strftime('%d %b') }}</span>
+        {% else %}
+          <span></span>
+        {% endif %}
+        <div class="flex gap-2">
+          <button onclick="viewNote({{ note.id }})"
+                  class="px-3 py-1 bg-slate-600 text-white text-[10px] font-bold uppercase rounded-lg hover:bg-slate-500 transition">
+            👁 View
           </button>
-        </form>
+          <a href="{{ url_for('notes.edit_note', id=note.id) }}"
+             class="px-3 py-1 bg-indigo-600 text-white text-[10px] font-bold uppercase rounded-lg hover:bg-indigo-700 transition">
+            ✏️ Edit
+          </a>
+          <form method="POST" action="{{ url_for('notes.delete_note', id=note.id) }}" onsubmit="return confirm('Delete this note?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="px-3 py-1 bg-red-600 text-white text-[10px] font-bold uppercase rounded-lg hover:bg-red-700 transition">
+              🗑️
+            </button>
+          </form>
+        </div>
       </div>
     </div>
     {% endfor %}
   </div>
+  {% else %}
+  <div class="text-center py-20 text-gray-400 dark:text-slate-600">
+    <div class="text-5xl mb-3">📭</div>
+    <div class="text-sm font-bold">No notes yet{% if search %} matching "{{ search }}"{% endif %}</div>
+  </div>
+  {% endif %}
 </div>
 
-<!-- 🧾 Note Modal -->
+<!-- View Note Modal -->
+<div id="view-modal"
+     class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4"
+     onclick="closeViewModal(event)">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+    <!-- Modal header -->
+    <div class="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex items-start justify-between gap-4 flex-shrink-0">
+      <div class="flex-1 min-w-0">
+        <div id="vn-meta" class="text-[10px] text-gray-400 dark:text-slate-500 mb-1"></div>
+        <h3 id="vn-title" class="font-black text-base text-gray-900 dark:text-white"></h3>
+        <div id="vn-tags" class="flex flex-wrap gap-1 mt-1"></div>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <a id="vn-edit-link" href="#"
+           class="px-3 py-1.5 bg-indigo-600 text-white text-[10px] font-bold uppercase rounded-lg hover:bg-indigo-700 transition">
+          ✏️ Edit
+        </a>
+        <button onclick="closeViewModal()" class="text-gray-400 hover:text-red-500 text-2xl leading-none transition">×</button>
+      </div>
+    </div>
+    <!-- Modal body -->
+    <div class="px-6 py-5 overflow-y-auto flex-1">
+      <div id="vn-content" class="prose max-w-none text-sm text-gray-700 dark:text-slate-200 dark:prose-invert"></div>
+      <div id="vn-images" class="flex flex-wrap gap-3 mt-4"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Note data for JS -->
+<script>
+const NOTES_DATA = {
+  {% for note in notes %}
+  {{ note.id }}: {
+    id:       {{ note.id }},
+    title:    {{ note.summary | tojson }},
+    date:     {{ note.date | tojson }},
+    type:     {{ (note.note_type or 'General') | tojson }},
+    tag:      {{ (note.tag or '') | tojson }},
+    content:  {{ note.content | tojson }},
+    edit_url: {{ url_for('notes.edit_note', id=note.id) | tojson }},
+    images: [
+      {% for img in note.images %}
+      {% set img_path = 'uploads/notes/' ~ img.filename if '/' not in img.filename else 'uploads/' ~ img.filename %}
+      {{ url_for('static', filename=img_path) | tojson }}{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ]
+  }{% if not loop.last %},{% endif %}
+  {% endfor %}
+};
+
+function viewNote(id) {
+  const n = NOTES_DATA[id];
+  if (!n) return;
+
+  document.getElementById('vn-title').textContent   = n.title;
+  document.getElementById('vn-meta').textContent    = n.date + ' · ' + n.type;
+  document.getElementById('vn-content').innerHTML   = n.content;
+  document.getElementById('vn-edit-link').href      = n.edit_url;
+
+  // Tags
+  const tagsEl = document.getElementById('vn-tags');
+  tagsEl.innerHTML = n.tag
+    ? n.tag.split(',').map(t =>
+        `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${t.trim()}</span>`
+      ).join('')
+    : '';
+
+  // Images
+  const imgsEl = document.getElementById('vn-images');
+  imgsEl.innerHTML = n.images.length
+    ? n.images.map(src =>
+        `<img src="${src}" onclick="openLightbox('${src}')"
+              class="h-32 w-auto rounded-xl border border-gray-200 dark:border-slate-700 cursor-zoom-in hover:opacity-80 transition object-cover">`
+      ).join('')
+    : '';
+
+  const modal = document.getElementById('view-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeViewModal(e) {
+  if (e && e.target !== document.getElementById('view-modal')) return;
+  const modal = document.getElementById('view-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    const modal = document.getElementById('view-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+});
+</script>
+
+<!-- Lightbox -->
+<div id="lightbox" onclick="closeLightbox()">
+  <span id="lightbox-close" onclick="closeLightbox()">×</span>
+  <img id="lightbox-img" src="" alt="">
+</div>
+
+<!-- Add Note Modal -->
 <div id="note-modal"
      class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
   <form method="POST"
@@ -129,71 +266,83 @@
 
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-    <!-- 📅 Date -->
+    <div class="flex justify-between items-center">
+      <h3 class="font-black text-sm uppercase text-indigo-900 dark:text-indigo-300">Add Note</h3>
+      <button type="button" onclick="closeNoteModal()" class="text-gray-400 hover:text-red-500 text-xl leading-none">×</button>
+    </div>
+
+    <!-- Date -->
     <div>
-      <label for="date" class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Date</label>
-      <input type="date"
-             name="date"
-             value="{{ today if today else '' }}"
-             required
+      <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Date</label>
+      <input type="date" name="date" value="{{ today }}" required
              class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold" />
     </div>
 
-    <!-- 📝 Summary -->
+    <!-- Summary / Title -->
     <div>
-      <label for="summary" class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Summary</label>
-      <input type="text"
-             name="summary"
-             required
+      <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Title</label>
+      <input type="text" name="summary" required placeholder="Short title for this note"
              class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs" />
     </div>
 
-    <!-- 🧾 Quill Editor -->
+    <!-- Type + Tags row -->
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Type</label>
+        <select name="note_type" class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl text-xs">
+          <option value="General">General</option>
+          <option value="Strategy">Strategy</option>
+          <option value="Observation">Observation</option>
+          <option value="Setup">Setup</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Tags (comma-sep)</label>
+        <input type="text" name="tag" placeholder="e.g. VCP, breakout"
+               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl text-xs" />
+      </div>
+    </div>
+
+    <!-- Quill editor -->
     <div>
       <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Notes</label>
-      <div id="editor" class="border border-gray-300 dark:border-slate-700 rounded-xl" style="height: 200px;"></div>
+      <div id="editor" class="border border-gray-300 dark:border-slate-700 rounded-xl" style="height:200px;"></div>
       <input type="hidden" name="content" id="hidden-content">
     </div>
 
-    <!-- 📎 Image Upload -->
+    <!-- Image upload -->
     <div>
-      <label for="images" class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Attach Images</label>
-      <input type="file"
-             name="images"
-             multiple
-             accept="image/*"
-             class="w-full text-xs text-gray-500 dark:text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-[10px] file:font-bold file:bg-blue-50 dark:file:bg-blue-500/10 file:text-blue-700 dark:file:text-blue-300 border border-gray-300 dark:border-slate-700 rounded-xl" />
+      <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Attach Screenshots</label>
+      <input type="file" name="images" multiple accept="image/*"
+             class="w-full text-xs text-gray-500 dark:text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-indigo-50 dark:file:bg-indigo-500/10 file:text-indigo-700 dark:file:text-indigo-300 border border-gray-300 dark:border-slate-700 rounded-xl p-1" />
     </div>
 
-    <!-- ✅ Modal Actions -->
-    <div class="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-slate-800">
-      <button type="submit"
-              class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold uppercase hover:bg-indigo-700 transition shadow-md">
+    <!-- Actions -->
+    <div class="flex justify-end gap-3 pt-2 border-t border-gray-100 dark:border-slate-800">
+      <button type="submit" class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold uppercase hover:bg-indigo-700 transition shadow-md">
         💾 Save
       </button>
-      <button type="button"
-              onclick="closeNoteModal()"
+      <button type="button" onclick="closeNoteModal()"
               class="px-5 py-2.5 border border-gray-300 dark:border-slate-700 rounded-xl text-gray-700 dark:text-slate-300 text-xs font-bold uppercase hover:bg-gray-100 dark:hover:bg-slate-800 transition">
-        ❌ Cancel
+        Cancel
       </button>
     </div>
   </form>
 </div>
 
-<!-- 🧠 Quill Editor Logic -->
 <script>
   var quill = new Quill('#editor', {
     theme: 'snow',
-    placeholder: 'Write your notes here...',
+    placeholder: 'Write your notes here…',
     modules: {
       toolbar: [
-        [{ 'header': [1, 2, 3, false] }],
+        [{ header: [1, 2, 3, false] }],
         ['bold', 'italic', 'underline', 'strike'],
-        [{ 'color': [] }, { 'background': [] }],
-        [{ 'list': 'ordered' }, { 'list': 'bullet' }],
-        [{ 'align': [] }],
+        [{ color: [] }, { background: [] }],
+        [{ list: 'ordered' }, { list: 'bullet' }],
+        [{ align: [] }],
         ['blockquote', 'code-block'],
-        ['link', 'image'],
+        ['link'],
         ['clean']
       ]
     }
@@ -201,15 +350,17 @@
 
   function syncEditor() {
     document.getElementById('hidden-content').value = quill.root.innerHTML;
+    return true;
   }
+  function openNoteModal()  { document.getElementById('note-modal').classList.remove('hidden'); }
+  function closeNoteModal() { document.getElementById('note-modal').classList.add('hidden'); }
 
-  function openNoteModal() {
-    document.getElementById('note-modal').classList.remove('hidden');
+  function openLightbox(src) {
+    document.getElementById('lightbox-img').src = src;
+    document.getElementById('lightbox').classList.add('open');
   }
-
-  function closeNoteModal() {
-    document.getElementById('note-modal').classList.add('hidden');
-  }
+  function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
 </script>
 
 {% endblock %}

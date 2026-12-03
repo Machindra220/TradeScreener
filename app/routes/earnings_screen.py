@@ -68,7 +68,7 @@ def earnings_screener():
         return render_template('earnings_screener.html', stocks=[], source_name=None)
 
     # Read symbols from CSV
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, encoding='latin-1')
     # Appending .NS for Indian markets as per your current logic
     symbols = [s + ".NS" if not str(s).endswith(".NS") else s for s in df["symbol"].dropna().unique()]
     

@@ -127,7 +127,7 @@ def eps_screener_from_file():
     if not os.path.exists(path):
         return render_template("eps_screener.html", results_csv=[], results_manual=[], error=f"⚠️ Source file not found: {path}")
 
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, encoding='latin-1')
     symbols = [s + ".NS" for s in df["symbol"].dropna().unique()]
     source_name = "MCAPge250cr-50 Only"
     cache_key = "|".join(sorted(symbols))
@@ -162,7 +162,7 @@ def eps_screener_stage2_eps():
         flash(f"⚠️ Stage 2 source file not found: {path}", "error")
         return render_template("eps_screener.html", results_csv=[], results_manual=[], source_name=None)
 
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, encoding='latin-1')
     symbols = [s + ".NS" if not s.endswith(".NS") else s for s in df["symbol"].dropna().unique()]
     source_name = "Stage 2 + EPS Surge"
     cache_key = "stage2|" + "|".join(sorted(symbols))

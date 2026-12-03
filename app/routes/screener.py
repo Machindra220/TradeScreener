@@ -11,6 +11,8 @@ import re
 
 screener_bp = Blueprint("screener", __name__)
 
+_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data")
+
 # 📦 slugify file names - only used in sector analysis
 def slugify(text):
         return re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-')
@@ -148,7 +150,7 @@ def stage2_process():
     if not os.path.exists(path):
         return render_template("stage2.html", error=f"⚠️ Source file not found: {path}")
 
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, encoding='latin-1')
     symbols = [s + ".NS" for s in df["symbol"].dropna().unique()]
     source_name = "MCAPge250cr"
 
@@ -280,12 +282,12 @@ def sector_analysis_view():
 
 @screener_bp.route("/sector-analysis", methods=["POST"])
 def sector_analysis_process():
-    path = "data/sector_list.csv"
+    path = os.path.join(_DATA_DIR, "sector_list.csv")
     if not os.path.exists(path):
         return render_template("sector_analysis.html", error=f"⚠️ Source file not found: {path}", sectors=[])
 
     try:
-        df = pd.read_csv(path)
+        df = pd.read_csv(path, encoding='latin-1')
     except Exception as e:
         return render_template("sector_analysis.html", error=f"⚠️ Failed to read CSV: {e}", sectors=[])
 
@@ -317,7 +319,11 @@ def sector_analysis_process():
                            error=None)
 
 # ✅ Validate sector files on startup
-def validate_sector_files(sector_csv_path="data/sector_list.csv", sector_dir="data/sectors"):
+def validate_sector_files(sector_csv_path=None, sector_dir=None):
+    if sector_csv_path is None:
+        sector_csv_path = os.path.join(_DATA_DIR, "sector_list.csv")
+    if sector_dir is None:
+        sector_dir = os.path.join(_DATA_DIR, "sectors")
     errors = []
 
     try:
@@ -339,7 +345,7 @@ def validate_sector_files(sector_csv_path="data/sector_list.csv", sector_dir="da
                 errors.append(f"Missing file: {path}")
             else:
                 try:
-                    pd.read_csv(path)
+                    pd.read_csv(path, encoding='latin-1')
                 except Exception as e:
                     errors.append(f"Failed to read {path}: {e}")
 
@@ -358,11 +364,11 @@ validate_sector_files()
 # 🔍 Sector-wise stocks
 @screener_bp.route("/sector-analysis/<sector>")
 def sector_stocks(sector):
-    path = f"data/sectors/{slugify(sector)}.csv"
+    path = os.path.join(_DATA_DIR, "sectors", f"{slugify(sector)}.csv")
     if not os.path.exists(path):
         return render_template("sector_stocks.html", error=f"⚠️ Sector file not found: {path}", sector=sector)
 
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, encoding='latin-1')
     symbols = [s + ".NS" for s in df["symbol"].dropna().unique()]
     results = screen_stage2(symbols)
 

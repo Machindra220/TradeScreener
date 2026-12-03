@@ -1,4 +1,5 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
+{% block title %}Stage2 Screener{% endblock %}
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
   <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight mb-4">📈 Stage 2 Stocks</h2>
@@ -33,22 +34,22 @@
   {% if stocks %}
   <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
     <table class="min-w-full text-left text-xs">
-      <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase">
+      <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase">
         <tr>
-          <th class="px-6 py-4">#</th>
-          <th class="px-6 py-4">Symbol</th>
-          <th onclick="toggleSort('price')" data-sort="desc" class="px-6 py-4 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Price ▲</th>
-          <th class="px-6 py-4">30W MA</th>
-          <th onclick="toggleSort('volume')" data-sort="desc" class="px-6 py-4 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Volume ▲</th>
-          <th onclick="toggleSort('vol_avg')" data-sort="desc" class="px-6 py-4 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Avg Volume ▲</th>
-          <th class="px-6 py-4">Rel Strength</th>
-          <th onclick="toggleSort('days_present')" data-sort="desc" class="px-6 py-4 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Persistence</th>
-          <th class="px-6 py-4">Tag</th>
+          <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">#</th>
+          <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Symbol</th>
+          <th onclick="toggleSort('price')" data-sort="desc" class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Price ▲</th>
+          <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">30W MA</th>
+          <th onclick="toggleSort('volume')" data-sort="desc" class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Volume ▲</th>
+          <th onclick="toggleSort('vol_avg')" data-sort="desc" class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Avg Volume ▲</th>
+          <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Rel Strength</th>
+          <th onclick="toggleSort('days_present')" data-sort="desc" class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Persistence</th>
+          <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Tag</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-gray-50 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
+      <tbody class="divide-y divide-gray-200 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
         {% for stock in stocks %}
-        <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors group">
+        <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-slate-50/60 dark:even:bg-slate-800/20 group">
           <td class="px-6 py-4 font-bold text-gray-400 dark:text-slate-500">{{ stock.rank }}</td>
           <td class="px-6 py-4 font-black text-indigo-700 dark:text-indigo-300">
             <div class="flex items-center gap-2">

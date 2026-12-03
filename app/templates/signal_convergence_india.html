@@ -1,0 +1,499 @@
+﻿{% extends "base_authenticated.html" %}
+{% block title %}Signal Convergence — India{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-4 p-4 lg:p-6">
+
+  <!-- Header -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-bold text-gray-900 dark:text-white">🇮🇳 Signal Convergence — India</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+        NSE stocks appearing across multiple screeners simultaneously — highest conviction setups
+      </p>
+      <p id="last-scan-meta" class="hidden text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2 gap-y-1">
+        Last Run: <span id="last-scan-time" class="text-blue-500 dark:text-blue-400 ml-1"></span>
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span id="last-scan-symbols" class="text-emerald-500 font-black"></span>
+      </p>
+    </div>
+    <!-- Controls -->
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="run-btn" onclick="runScan()"
+              class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-medium
+                     bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white transition">
+        <svg id="run-icon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+        </svg>
+        <svg id="spin-icon" class="w-4 h-4 animate-spin hidden" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+        </svg>
+        <span id="run-label">🚀 Run India Scan</span>
+      </button>
+      <button id="export-btn" onclick="exportCsv()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium
+                     border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
+                     text-gray-700 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+        </svg>
+        Export CSV
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats bar -->
+  <div id="stats-bar" class="hidden">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-3 text-center">
+        <div id="stat-total" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">—</div>
+        <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Total Converging</div>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-3 text-center">
+        <div id="stat-high" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">—</div>
+        <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">High (≥5 screeners)</div>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-3 text-center">
+        <div id="stat-med" class="text-2xl font-bold text-amber-600 dark:text-amber-400">—</div>
+        <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Medium (3–4)</div>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-3 text-center">
+        <div id="stat-avail" class="text-2xl font-bold text-gray-700 dark:text-gray-300">—</div>
+        <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Active Screeners</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter bar -->
+  <div id="filter-bar" class="hidden">
+    <div class="flex flex-wrap items-center gap-2">
+      <input id="sym-filter" type="text" placeholder="Filter by symbol…"
+             oninput="applyFilter()"
+             class="text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
+                    text-gray-800 dark:text-white px-3 py-1.5 w-40 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+      <div class="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+        <span>Min:</span>
+        <select id="min-cnt" onchange="applyFilter()"
+                class="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
+                       text-gray-800 dark:text-white px-2 py-1 focus:outline-none">
+          <option value="2">2+</option>
+          <option value="3">3+</option>
+          <option value="4">4+</option>
+          <option value="5">5+</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+        <span>Pullback:</span>
+        <select id="badge-filter" onchange="applyFilter()"
+                class="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
+                       text-gray-800 dark:text-white px-2 py-1 focus:outline-none">
+          <option value="ALL">All</option>
+          <option value="Breakout Setup">🚀 Breakout Setup</option>
+          <option value="Strong Pullback">✅ Strong Pullback</option>
+          <option value="Normal Pullback">〰️ Normal</option>
+          <option value="Losing Strength">⚠️ Losing Strength</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
+        <span>RS:</span>
+        <select id="rs-filter" onchange="applyFilter()"
+                class="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
+                       text-gray-800 dark:text-white px-2 py-1 focus:outline-none">
+          <option value="ALL">All</option>
+          <option value="OUT">Outperforming (≥100)</option>
+          <option value="STRONG">Strong (≥110)</option>
+        </select>
+      </div>
+      <span id="filter-count" class="text-xs text-gray-400 ml-auto"></span>
+    </div>
+  </div>
+
+  <!-- Results table -->
+  <div id="results-wrap" class="hidden">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-200 dark:bg-slate-800/60">
+            <tr class="text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 w-8">#</th>
+              <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-gray-800 dark:hover:text-white" onclick="sortBy('symbol')">Symbol</th>
+              <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-gray-800 dark:hover:text-white" onclick="sortBy('count')">Score ↕</th>
+              <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right cursor-pointer hover:text-gray-800 dark:hover:text-white" onclick="sortBy('rs')" title="3-month return vs Nifty 500 ^CRSLDX (100 = index-level)">RS vs Nifty 500 ↕</th>
+              <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-center cursor-pointer hover:text-gray-800 dark:hover:text-white" onclick="sortBy('badge')">Pullback</th>
+              <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">SL (₹)</th>
+              <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Target 1 (₹)</th>
+              <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Target 2 (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="results-body" class="divide-y divide-gray-200 dark:divide-slate-800">
+          </tbody>
+        </table>
+      </div>
+      <div id="no-results" class="hidden text-center py-12 text-gray-400 dark:text-gray-500">
+        No symbols found. Try loosening your filters.
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty state -->
+  <div id="empty-state" class="flex flex-col items-center justify-center py-20 text-gray-400 dark:text-gray-500">
+    <svg class="w-16 h-16 mb-4 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+    </svg>
+    <p class="text-lg font-medium">Run India Convergence Scan</p>
+    <p class="text-sm mt-1">Reads cached screener results — no internet required for convergence</p>
+  </div>
+
+  <!-- Scan History -->
+  <div id="history-section" class="hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+      <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Recent India Scans (last 5)</h3>
+      <div id="history-list" class="divide-y divide-gray-200 dark:divide-gray-700"></div>
+    </div>
+  </div>
+
+  <!-- Screener reference card -->
+  <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 mt-2">
+    <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">India Screeners ({{ screener_labels|length }})</h3>
+    <div class="flex flex-wrap gap-1">
+      {% for s in screener_labels %}
+      <span class="text-xs bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300
+                   border border-blue-200 dark:border-blue-700 rounded-full px-2 py-0.5">{{ s }}</span>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const MARKET = 'IND';
+const CHART_BASE = '/analytics-chart-ind';
+const CURRENCY = '₹';
+
+let _allResults    = [];
+let _sortKey       = 'count';
+let _sortAsc       = false;
+let _available     = [];
+let _currentScanId = null;
+let _rsMap         = {};
+let _pbMap         = {};
+let _historyItems  = [];
+
+function scoreColor(n) {
+  if (n >= 7) return 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300';
+  if (n >= 5) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
+  if (n >= 3) return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+  return 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300';
+}
+
+function rsCell(sym) {
+  const v = _rsMap[sym];
+  if (v === undefined) return '<span class="text-xs text-gray-400 dark:text-gray-500">…</span>';
+  const cls = v >= 110 ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+            : v >= 100 ? 'text-emerald-500 dark:text-emerald-500'
+            : v >= 90  ? 'text-amber-500 dark:text-amber-400'
+            :             'text-red-500 dark:text-red-400';
+  const arrow = v >= 100 ? '▲' : '▼';
+  return `<span class="text-xs ${cls}" title="RS vs Nifty 500 (^CRSLDX)">${arrow} ${v}</span>`;
+}
+
+function badgeCell(sym) {
+  const pb = _pbMap[sym];
+  if (!pb) return '<span class="text-xs text-gray-400 dark:text-gray-500">…</span>';
+  const cfg = {
+    'Breakout Setup':  'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
+    'Strong Pullback': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+    'Normal Pullback': 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+    'Losing Strength': 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400',
+  };
+  const cls  = cfg[pb.badge] || cfg['Normal Pullback'];
+  const icon = pb.badge === 'Breakout Setup' ? '🚀' : pb.badge === 'Strong Pullback' ? '✅' : pb.badge === 'Losing Strength' ? '⚠️' : '〰️';
+  const depth = pb.depth_pct > 0 ? `<span class="block text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">−${pb.depth_pct}% from high</span>` : '';
+  return `<span class="inline-flex flex-col items-center gap-0.5">
+    <span class="text-xs font-medium px-2 py-0.5 rounded-full ${cls}">${icon} ${pb.badge}</span>
+    ${depth}
+  </span>`;
+}
+
+function priceCell(sym, field, colorClass) {
+  const pb = _pbMap[sym];
+  if (!pb) return '<span class="text-xs text-gray-400 dark:text-gray-500">…</span>';
+  const v = pb[field];
+  if (v === undefined || v === null) return '—';
+  return `<span class="text-xs font-semibold ${colorClass}">${v.toLocaleString('en-IN', {maximumFractionDigits: 2})}</span>`;
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById('results-body');
+  const none  = document.getElementById('no-results');
+  tbody.innerHTML = '';
+  if (!rows.length) { none.classList.remove('hidden'); return; }
+  none.classList.add('hidden');
+  rows.forEach((r, i) => {
+    const chartUrl = `${CHART_BASE}?symbol=${r.symbol}.NS`;
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-100/50 dark:even:bg-slate-800/20';
+    tr.innerHTML = `
+      <td class="px-4 py-3 text-gray-400 text-xs">${i+1}</td>
+      <td class="px-4 py-3">
+        <div class="flex items-center gap-1">
+          <a href="${chartUrl}" target="_blank"
+             class="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline"
+             title="Open chart">${r.symbol}</a>
+          <button type="button" onclick="copyTicker(this,'${r.symbol}')"
+                  class="p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors" title="Copy">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+          </button>
+        </div>
+      </td>
+      <td class="px-4 py-3">
+        <span class="inline-flex items-center gap-1 text-sm font-bold px-2.5 py-1 rounded-lg ${scoreColor(r.count)}">
+          ${r.count}/${_available.length || r.count}
+        </span>
+        <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1 mt-1.5" style="max-width:80px">
+          <div class="h-1 rounded-full bg-indigo-500" style="width:${Math.min(100, r.count/Math.max(_available.length,1)*100)}%"></div>
+        </div>
+      </td>
+      <td class="px-4 py-3 text-right" id="rs-${r.symbol}">${rsCell(r.symbol)}</td>
+      <td class="px-4 py-3 text-center" id="pb-${r.symbol}">${badgeCell(r.symbol)}</td>
+      <td class="px-4 py-3 text-right" id="sl-${r.symbol}">${priceCell(r.symbol, 'sl', 'text-red-600 dark:text-red-400')}</td>
+      <td class="px-4 py-3 text-right" id="t1-${r.symbol}">${priceCell(r.symbol, 't1', 'text-amber-600 dark:text-amber-400')}</td>
+      <td class="px-4 py-3 text-right" id="t2-${r.symbol}">${priceCell(r.symbol, 't2', 'text-emerald-600 dark:text-emerald-400')}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function fetchRS(results) {
+  if (!results.length) return;
+  fetch('/api/convergence/rs', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+    body: JSON.stringify({symbols: results.map(r => ({symbol: r.symbol, market: r.market}))})
+  })
+  .then(r => r.json())
+  .then(data => {
+    _rsMap = data;
+    Object.keys(data).forEach(sym => {
+      const cell = document.getElementById('rs-' + sym);
+      if (cell) cell.innerHTML = rsCell(sym);
+    });
+    // For symbols with no RS data, replace spinner with dash
+    results.forEach(r => {
+      if (data[r.symbol] !== undefined) return;
+      const cell = document.getElementById('rs-' + r.symbol);
+      if (cell) cell.innerHTML = '<span class="text-xs text-gray-400 dark:text-gray-600">—</span>';
+    });
+  }).catch(() => {});
+}
+
+function fetchPullback(results) {
+  if (!results.length) return;
+  fetch('/api/convergence/pullback', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+    body: JSON.stringify({symbols: results.map(r => ({symbol: r.symbol, market: r.market}))})
+  })
+  .then(r => r.json())
+  .then(data => {
+    _pbMap = data;
+    // Update cells for symbols that returned data
+    Object.keys(data).forEach(sym => {
+      const pb = document.getElementById('pb-' + sym);
+      const sl = document.getElementById('sl-' + sym);
+      const t1 = document.getElementById('t1-' + sym);
+      const t2 = document.getElementById('t2-' + sym);
+      if (pb) pb.innerHTML = badgeCell(sym);
+      if (sl) sl.innerHTML = priceCell(sym, 'sl', 'text-red-600 dark:text-red-400');
+      if (t1) t1.innerHTML = priceCell(sym, 't1', 'text-amber-600 dark:text-amber-400');
+      if (t2) t2.innerHTML = priceCell(sym, 't2', 'text-emerald-600 dark:text-emerald-400');
+    });
+    // For symbols with no data returned, replace spinner with dash
+    results.forEach(r => {
+      if (data[r.symbol] !== undefined) return;
+      const na = '<span class="text-xs text-gray-400 dark:text-gray-600">—</span>';
+      ['pb','sl','t1','t2'].forEach(id => {
+        const el = document.getElementById(id + '-' + r.symbol);
+        if (el) el.innerHTML = na;
+      });
+    });
+  }).catch(() => {});
+}
+
+function applyFilter() {
+  const sym      = document.getElementById('sym-filter').value.trim().toUpperCase();
+  const minCt    = parseInt(document.getElementById('min-cnt').value, 10);
+  const badge    = document.getElementById('badge-filter').value;
+  const rsFilter = document.getElementById('rs-filter').value;
+  let rows = [..._allResults];
+  if (sym)           rows = rows.filter(r => r.symbol.includes(sym));
+  if (minCt > 2)     rows = rows.filter(r => r.count >= minCt);
+  if (badge !== 'ALL') rows = rows.filter(r => (_pbMap[r.symbol] || {}).badge === badge);
+  if (rsFilter === 'OUT')    rows = rows.filter(r => (_rsMap[r.symbol] ?? 0) >= 100);
+  if (rsFilter === 'STRONG') rows = rows.filter(r => (_rsMap[r.symbol] ?? 0) >= 110);
+  rows.sort((a, b) => {
+    let av, bv;
+    if (_sortKey === 'rs')    { av = _rsMap[a.symbol] ?? -9999; bv = _rsMap[b.symbol] ?? -9999; }
+    else if (_sortKey === 'badge') { const o = {'Breakout Setup':4,'Strong Pullback':3,'Normal Pullback':2,'Losing Strength':1}; av = o[(_pbMap[a.symbol]||{}).badge]||0; bv = o[(_pbMap[b.symbol]||{}).badge]||0; }
+    else { av = a[_sortKey]; bv = b[_sortKey]; }
+    if (typeof av === 'string') return _sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+    return _sortAsc ? av - bv : bv - av;
+  });
+  renderTable(rows);
+  document.getElementById('filter-count').textContent = `${rows.length} symbols`;
+}
+
+function sortBy(key) {
+  if (_sortKey === key) _sortAsc = !_sortAsc;
+  else { _sortKey = key; _sortAsc = key === 'symbol'; }
+  applyFilter();
+}
+
+function updateStats(results, available) {
+  document.getElementById('stat-total').textContent = results.length;
+  document.getElementById('stat-high').textContent  = results.filter(r => r.count >= 5).length;
+  document.getElementById('stat-med').textContent   = results.filter(r => r.count >= 3 && r.count < 5).length;
+  document.getElementById('stat-avail').textContent = available.length;
+  document.getElementById('stats-bar').classList.remove('hidden');
+  document.getElementById('filter-bar').classList.remove('hidden');
+  document.getElementById('results-wrap').classList.remove('hidden');
+  document.getElementById('empty-state').classList.add('hidden');
+  _rsMap = {}; _pbMap = {};
+  fetchRS(results);
+  fetchPullback(results);
+}
+
+function runScan() {
+  const btn      = document.getElementById('run-btn');
+  const runIcon  = document.getElementById('run-icon');
+  const spinIcon = document.getElementById('spin-icon');
+  const label    = document.getElementById('run-label');
+  btn.disabled = true;
+  runIcon.classList.add('hidden');
+  spinIcon.classList.remove('hidden');
+  label.textContent = 'Scanning…';
+
+  fetch('/api/convergence/scan', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+    body: JSON.stringify({market: MARKET})
+  })
+  .then(r => r.json())
+  .then(data => {
+    _allResults    = data.results || [];
+    _available     = data.available || [];
+    _currentScanId = data.scan_id || null;
+    updateStats(_allResults, _available);
+    applyFilter();
+    document.getElementById('export-btn').classList.remove('hidden');
+    updateLastScanMeta({timestamp: data.timestamp, total: data.total});
+    loadHistory(false);
+  })
+  .catch(e => alert('Scan failed: ' + e))
+  .finally(() => {
+    btn.disabled = false;
+    runIcon.classList.remove('hidden');
+    spinIcon.classList.add('hidden');
+    label.textContent = '🚀 Run India Scan';
+  });
+}
+
+function exportCsv() {
+  if (!_allResults.length) return;
+  const rows = [['Symbol','Score','RS vs Nifty 500','Pullback','SL','Target1','Target2','Screeners']];
+  _allResults.forEach(r => {
+    const pb = _pbMap[r.symbol] || {};
+    rows.push([r.symbol, r.count,
+      _rsMap[r.symbol] !== undefined ? _rsMap[r.symbol] : '',
+      pb.badge || '', pb.sl || '', pb.t1 || '', pb.t2 || '',
+      '"' + (r.screeners || []).join('; ') + '"']);
+  });
+  const csv  = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], {type: 'text/csv'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  const now  = new Date();
+  const ts   = String(now.getDate()).padStart(2,'0') + String(now.getMonth()+1).padStart(2,'0') + String(now.getFullYear()).slice(2) + String(now.getHours()).padStart(2,'0') + String(now.getMinutes()).padStart(2,'0');
+  a.download = `convergence_india_${ts}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function updateLastScanMeta(h) {
+  if (!h) return;
+  document.getElementById('last-scan-time').textContent    = h.timestamp;
+  document.getElementById('last-scan-symbols').textContent = h.total + ' symbols converging';
+  const meta = document.getElementById('last-scan-meta');
+  meta.classList.remove('hidden');
+  meta.style.display = 'flex';
+}
+
+function loadHistory(autoRestore) {
+  fetch('/api/convergence/history')
+    .then(r => r.json())
+    .then(items => {
+      // Filter to India scans only
+      _historyItems = (items || []).filter(h => h.market === 'IND');
+      const section = document.getElementById('history-section');
+      const list    = document.getElementById('history-list');
+      if (!_historyItems.length) { section.classList.add('hidden'); return; }
+      section.classList.remove('hidden');
+      list.innerHTML = _historyItems.map((h, idx) => `
+        <div class="flex items-center justify-between py-2.5 gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="text-xs text-gray-400 dark:text-gray-500 shrink-0">${h.timestamp}</span>
+            <span class="text-sm font-medium text-gray-800 dark:text-white">${h.total} symbols</span>
+            <span class="text-xs text-gray-400">${h.available} screeners</span>
+            ${idx === 0 ? '<span class="text-[9px] font-bold bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 rounded px-1.5 py-0.5 uppercase">Latest</span>' : ''}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="restoreScan('${h.id}')"
+                    class="text-xs px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300
+                           border border-indigo-200 dark:border-indigo-700 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition">
+              Restore
+            </button>
+            <a href="/api/convergence/export/${h.id}" target="_blank"
+               class="text-xs px-3 py-1 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300
+                      border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 transition">
+              CSV
+            </a>
+          </div>
+        </div>`).join('');
+      if (autoRestore && _historyItems.length && !_allResults.length) {
+        restoreScan(_historyItems[0].id, _historyItems[0]);
+      }
+    });
+}
+
+function restoreScan(scanId, meta) {
+  fetch(`/api/convergence/history/${scanId}`)
+    .then(r => r.json())
+    .then(results => {
+      _allResults    = results || [];
+      _currentScanId = scanId;
+      _available     = [...new Set(_allResults.flatMap(r => r.screeners))];
+      updateStats(_allResults, _available);
+      applyFilter();
+      document.getElementById('export-btn').classList.remove('hidden');
+      const h = meta || _historyItems.find(x => x.id === scanId);
+      if (h) updateLastScanMeta(h);
+      if (!meta) window.scrollTo({top: 0, behavior: 'smooth'});
+    })
+    .catch(e => alert('Restore failed: ' + e));
+}
+
+document.addEventListener('DOMContentLoaded', () => loadHistory(true));
+
+function copyTicker(btn, symbol) {
+  navigator.clipboard.writeText(symbol).then(() => {
+    btn.classList.add('text-emerald-500');
+    setTimeout(() => btn.classList.remove('text-emerald-500'), 600);
+  }).catch(() => {});
+}
+</script>
+{% endblock %}

@@ -2,6 +2,7 @@ import os
 import json
 import uuid
 import threading
+import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta
 from flask import Blueprint, render_template, request, session, jsonify, redirect, url_for
@@ -151,6 +152,13 @@ def _normalize_stock(s):
     s.setdefault('rank_delta', None)
     s.setdefault('rank_status', 'stable')
     s.setdefault('rank_diff', 0)
+    s.setdefault('rvol', 0.0)
+    s.setdefault('rs_slope', 0.0)
+    s.setdefault('rs_rising_2w', False)
+    s.setdefault('rs_rising_1m', False)
+    s.setdefault('vol_expanding', False)
+    s.setdefault('close_to_high_pct', 0.0)
+    s.setdefault('nd_score', 0.0)
     return s
 
 
@@ -178,9 +186,16 @@ def _read_ticker_file(filepath):
     """Read CSV or XLSX, accept any column named Symbol/Ticker (case-insensitive)."""
     ext = os.path.splitext(filepath)[1].lower()
     try:
-        df = pd.read_excel(filepath) if ext in ('.xlsx', '.xls') else pd.read_csv(filepath)
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except UnicodeDecodeError:
+                df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Could not read file: {e}")
+    df.columns = [str(c).lstrip('﻿ï»¿').strip() for c in df.columns]
     col_map = {c.lower(): c for c in df.columns}
     found = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
     if found is None:
@@ -326,11 +341,63 @@ def run_scan(symbols, source_name):
             if any(v is None for v in [rs_3m, rs_6m, volar_3m, volar_6m]):
                 continue
 
+            # RS slope: linear regression of RS line (stock/benchmark ratio) over 15 days.
+            LB_SLOPE = 15
+            rs_slope = 0.0
+            if len(close) >= LB_SLOPE:
+                rs_line   = close.iloc[-LB_SLOPE:].values / idx_aligned.iloc[-LB_SLOPE:].values
+                x         = np.arange(LB_SLOPE, dtype=float)
+                slope_raw = np.polyfit(x, rs_line, 1)[0]
+                mean_rs   = rs_line.mean()
+                rs_slope  = round(float(slope_raw / mean_rs * 100), 4) if mean_rs > 0 else 0.0
+
+            # RS trend signals — intra-scan, no cross-scan history needed.
+            rs_rising_2w = rs_slope > 0   # kept for Weinstein preset compatibility
+            rs_rising_1m = False
+            start_3m_now = close.iloc[-LB_3M]
+            ip3_now = (idx_curr / float(idx_aligned.iloc[-LB_3M])) - 1
+            rs_now_base = (1 + ((curr / float(start_3m_now)) - 1)) / (1 + ip3_now) - 1 if (1 + ip3_now) != 0 else None
+            if rs_now_base is not None and len(close) >= LB_3M + 20:
+                curr_xd      = float(close.iloc[-20])
+                start_3m_xd  = float(close.iloc[-(LB_3M + 20)])
+                idx_xd       = float(idx_aligned.iloc[-20])
+                idx_start_xd = float(idx_aligned.iloc[-(LB_3M + 20)])
+                if idx_xd > 0 and idx_start_xd > 0:
+                    p_xd  = (curr_xd / start_3m_xd)   - 1
+                    ip_xd = (idx_xd  / idx_start_xd)  - 1
+                    rs_xd = (1 + p_xd) / (1 + ip_xd) - 1 if (1 + ip_xd) != 0 else None
+                    if rs_xd is not None:
+                        rs_rising_1m = rs_now_base > rs_xd
+
+            # RVOL: today's volume vs 20-day avg
+            # vol_expanding: avg of last 10 days > avg of prior 10 days (Weinstein volume trend)
+            rvol = 0.0
+            vol_expanding = False
+            if 'Volume' in stock_df.columns:
+                vol_series = stock_df['Volume'].dropna()
+                if len(vol_series) >= 21:
+                    avg_vol   = float(vol_series.iloc[-21:-1].mean())
+                    today_vol = float(vol_series.iloc[-1])
+                    rvol = round(today_vol / avg_vol, 2) if avg_vol > 0 else 0.0
+                if len(vol_series) >= 20:
+                    avg_vol_recent = float(vol_series.iloc[-10:].mean())
+                    avg_vol_prior  = float(vol_series.iloc[-20:-10].mean())
+                    vol_expanding = avg_vol_prior > 0 and avg_vol_recent > avg_vol_prior
+
+            # Close-to-High %: buying pressure at close
+            close_to_high_pct = 0.0
+            if 'High' in stock_df.columns:
+                day_high = float(stock_df['High'].iloc[-1])
+                close_to_high_pct = round(curr / day_high * 100, 1) if day_high > 0 else 0.0
+
             raw_results.append({
                 "symbol":   sym,
                 "price":    round(curr, 2),
                 "rs_3m":    rs_3m,   "volar_3m": volar_3m, "perf_3m": round(perf_3m * 100, 2),
                 "rs_6m":    rs_6m,   "volar_6m": volar_6m, "perf_6m": round(perf_6m * 100, 2),
+                "rvol": rvol, "rs_slope": rs_slope, "rs_rising_2w": rs_rising_2w,
+                "rs_rising_1m": rs_rising_1m, "vol_expanding": vol_expanding,
+                "close_to_high_pct": close_to_high_pct,
             })
         except Exception as e:
             print(f"  ERROR {sym}: {e}")
@@ -342,6 +409,15 @@ def run_scan(symbols, source_name):
         df = pd.DataFrame(raw_results)
         df['rs3_pct'] = df['rs_3m'].rank(pct=True).mul(100).round(0).fillna(0).astype(int)
         df['rs6_pct'] = df['rs_6m'].rank(pct=True).mul(100).round(0).fillna(0).astype(int)
+
+        # Custom ND Score (0–100): RS %tile 35% + RVOL 35% + VOLAR 3M 30%
+        rvol_cap    = df['rvol'].clip(upper=4.0)
+        volar_norm  = df['volar_3m'].clip(lower=0, upper=10) / 10
+        rs_score    = df['rs3_pct'] * 0.35
+        rvol_score  = (rvol_cap / 4.0) * 35
+        volar_score = volar_norm * 30
+        df['nd_score'] = (rs_score + rvol_score + volar_score).round(1).clip(upper=100)
+
         df.sort_values('rs_3m', ascending=False, inplace=True)
         df.reset_index(drop=True, inplace=True)
         df['rank'] = df.index + 1
@@ -353,8 +429,8 @@ def run_scan(symbols, source_name):
             row['vol_h']  = (h['vol_h']  + [row['volar_3m']])[-5:]
             row['perf_h'] = (h['perf_h'] + [row['perf_3m']])[-5:]
             row['rank_h'] = (h.get('rank_h', []) + [row['rank']])[-5:]
-            row['rs3_up'] = len(row['rs3_h']) > 1 and all(x < y for x, y in zip(row['rs3_h'], row['rs3_h'][1:]))
-            row['rs6_up'] = len(row['rs6_h']) > 1 and all(x < y for x, y in zip(row['rs6_h'], row['rs6_h'][1:]))
+            row['rs3_up'] = len(row['rs3_h']) >= 2 and row['rs3_h'][-1] > row['rs3_h'][-2]
+            row['rs6_up'] = len(row['rs6_h']) >= 2 and row['rs6_h'][-1] > row['rs6_h'][-2]
             # Single-scan rank delta (Memory design-system #9)
             row['rank_delta'] = (row['rank_h'][-2] - row['rank_h'][-1]) if len(row['rank_h']) > 1 else None
             # Rank status for filter chip (Memory #9 — new entrant / big mover)

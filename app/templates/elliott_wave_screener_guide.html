@@ -1,0 +1,340 @@
+{% extends 'base_authenticated.html' %}
+{% block title %}Elliott Wave Screener — How to Use{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-8">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between gap-4 mb-8 pb-6 border-b border-gray-100 dark:border-slate-800">
+        <div>
+            <div class="flex items-center gap-2 mb-1">
+                <a href="{{ url_for('elliott_wave_screener.elliott_wave_view') }}"
+                   class="text-xs font-black text-indigo-600 dark:text-indigo-400 hover:underline uppercase">← India Screener</a>
+                <span class="text-gray-300 dark:text-slate-700">|</span>
+                <a href="{{ url_for('elliott_wave_screener_us.elliott_wave_us_view') }}"
+                   class="text-xs font-black text-blue-600 dark:text-blue-400 hover:underline uppercase">US Screener</a>
+                <span class="text-gray-300 dark:text-slate-700">|</span>
+                <a href="{{ url_for('elliott_wave_screener.elliott_wave_theory_guide') }}"
+                   class="text-xs font-black text-purple-600 dark:text-purple-400 hover:underline uppercase">Full Theory Guide</a>
+            </div>
+            <h1 class="text-2xl font-black text-indigo-950 dark:text-indigo-300 uppercase tracking-tight">
+                Elliott Wave Screener — Implementation & Usage Guide
+            </h1>
+            <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                What we built, how the 3 engines work, how to read the results, and how to execute trades.
+            </p>
+        </div>
+        <div class="flex gap-2 shrink-0">
+            <a href="{{ url_for('elliott_wave_screener.elliott_wave_view') }}"
+               class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-black uppercase hover:bg-indigo-700 transition shadow-lg">
+                🇮🇳 India
+            </a>
+            <a href="{{ url_for('elliott_wave_screener_us.elliott_wave_us_view') }}"
+               class="bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-black uppercase hover:bg-blue-700 transition shadow-lg">
+                🇺🇸 US
+            </a>
+        </div>
+    </div>
+
+    <!-- What This Screener Does -->
+    <div class="bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/30 rounded-2xl p-6 mb-10">
+        <h2 class="text-sm font-black uppercase text-indigo-700 dark:text-indigo-300 mb-3">What This Screener Does</h2>
+        <p class="text-xs text-indigo-800 dark:text-indigo-200 leading-relaxed">
+            This screener scans the entire Nifty 500 (India) or S&amp;P 500 (US) universe looking for stocks that have <strong>completed a Wave 2 correction</strong> within an ongoing Elliott Wave impulse structure. These are stocks coiled for the most powerful move in any Elliott Wave cycle — the <strong>Wave 3 advance</strong>.
+        </p>
+        <p class="text-xs text-indigo-700 dark:text-indigo-300 mt-2 leading-relaxed">
+            Three independent algorithms detect the same event (Wave 2 completion) using different mathematical approaches. When a stock appears in <strong>two or more engines simultaneously</strong>, the confidence in the setup is significantly higher.
+        </p>
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-[10px] font-bold uppercase">
+            <div class="bg-blue-100 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 px-3 py-2 rounded-lg text-center">Engine 1 — NumPy Extrema</div>
+            <div class="bg-emerald-100 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 px-3 py-2 rounded-lg text-center">Engine 2 — ZigZag 5%</div>
+            <div class="bg-amber-100 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 px-3 py-2 rounded-lg text-center">Engine 3 — Rolling + Volume</div>
+        </div>
+    </div>
+
+    <!-- Quick Reference -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <h2 class="text-sm font-black uppercase text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            Quick Reference — All Three Engines
+        </h2>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">Engine</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-indigo-500">Detection Method</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-purple-500">Fib Retracement Window</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-amber-500">Staleness (Max Bars since W2)</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-red-500">Stop Loss</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-emerald-500">Target 2 (W3)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-slate-800 text-gray-600 dark:text-slate-300">
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-blue-700 dark:text-blue-300">🔵 Engine 1 — NumPy</td>
+                        <td class="px-4 py-3">5-bar rolling extrema (local high/low)</td>
+                        <td class="px-4 py-3 font-bold text-purple-600 dark:text-purple-300">38.2% – 78.6%</td>
+                        <td class="px-4 py-3">≤ 12 bars</td>
+                        <td class="px-4 py-3 text-red-500 font-bold">W2 low − 0.5 × ATR(14)</td>
+                        <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400 font-bold">W2 low + 1.618 × W1 height</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-emerald-700 dark:text-emerald-300">🟢 Engine 2 — ZigZag</td>
+                        <td class="px-4 py-3">≥5% directional reversal threshold</td>
+                        <td class="px-4 py-3 font-bold text-purple-600 dark:text-purple-300">38.2% – 70.0%</td>
+                        <td class="px-4 py-3">≤ 15 bars</td>
+                        <td class="px-4 py-3 text-red-500 font-bold">W2 low − 0.5 × ATR(14)</td>
+                        <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400 font-bold">W2 low + 1.618 × W1 height</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-amber-700 dark:text-amber-300">🟡 Engine 3 — Rolling</td>
+                        <td class="px-4 py-3">5-day centred rolling window + volume check</td>
+                        <td class="px-4 py-3 font-bold text-purple-600 dark:text-purple-300">35.0% – 65.0%</td>
+                        <td class="px-4 py-3">≤ 12 bars</td>
+                        <td class="px-4 py-3 text-red-500 font-bold">W2 low − 0.5 × ATR(14)</td>
+                        <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400 font-bold">W2 low + 1.618 × W1 height</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Engine Deep Dives -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-5">
+            <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">Engine 1 — NumPy Local Extrema</h2>
+        </div>
+        <div class="space-y-3 text-xs text-gray-600 dark:text-slate-300 leading-relaxed">
+            <p><strong class="text-gray-900 dark:text-slate-100">How it detects pivots:</strong> For every bar in the daily price history, it checks whether that bar's high is the highest within a ±5-bar window (a local peak). Similarly for lows. This is equivalent to asking: "Was today's high the highest in the last 5 and next 5 trading days?" — capturing only structurally significant turning points, not every minor wiggle.</p>
+            <p><strong class="text-gray-900 dark:text-slate-100">Consecutive pivot merge:</strong> If two adjacent peaks are found, only the higher one is kept (and vice versa for troughs). This prevents double-counting a rounded top as two separate Wave 1 highs.</p>
+            <p><strong class="text-gray-900 dark:text-slate-100">Entry trigger:</strong> The last 3 clean pivots form the pattern LOW (Wave 0/start) → HIGH (Wave 1 peak) → LOW (Wave 2 bottom). The retracement from the Wave 1 high back to the Wave 2 low must be <strong>38.2% – 78.6%</strong> of the Wave 1 advance. The Wave 2 must have occurred within the last <strong>12 bars</strong>.</p>
+            <div class="bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-xl p-3 text-[11px]">
+                <strong class="text-blue-700 dark:text-blue-300">Best for:</strong> Active swing traders who want more signals, including slightly noisier Wave 2s. The wider Fibonacci window (up to 78.6%) catches stocks with deep corrections that are still valid Wave 2s.
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-5">
+            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">Engine 2 — ZigZag 5% Threshold ★ Primary Engine</h2>
+        </div>
+        <div class="space-y-3 text-xs text-gray-600 dark:text-slate-300 leading-relaxed">
+            <p><strong class="text-gray-900 dark:text-slate-100">How it detects pivots:</strong> Instead of looking for local extrema by bar count, it tracks the <em>percentage change</em> from the last confirmed pivot. A new swing high is only registered after the price has reversed <strong>≥5%</strong> from that high — confirming the move was a genuine structural change in direction, not random noise.</p>
+            <p><strong class="text-gray-900 dark:text-slate-100">Why 5%?</strong> Daily noise for most mid-to-large-cap stocks is 0.5–2%. A 5% filter ensures the pivot is institutionally significant — it represents a deliberate directional commitment, not day-to-day volatility.</p>
+            <p><strong class="text-gray-900 dark:text-slate-100">Entry trigger:</strong> Same LOW→HIGH→LOW structure as Engine 1, but with a tighter Fibonacci window of <strong>38.2% – 70%</strong>. The stricter upper bound (70% vs 78.6%) means only clean, textbook Wave 2 retracements pass. Wave 2 must be within the last <strong>15 bars</strong>.</p>
+            <div class="bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-100 dark:border-emerald-900/30 rounded-xl p-3 text-[11px]">
+                <strong class="text-emerald-700 dark:text-emerald-300">Best for:</strong> Primary trading decisions. This is the most professionally used Elliott Wave algorithm and produces the highest-conviction setups. When in doubt, default to Engine 2 results. <strong>If only one engine shows a stock, Engine 2 findings should be prioritised.</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-5">
+            <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">Engine 3 — Rolling Window + Volume Confirmation</h2>
+        </div>
+        <div class="space-y-3 text-xs text-gray-600 dark:text-slate-300 leading-relaxed">
+            <p><strong class="text-gray-900 dark:text-slate-100">How it detects pivots:</strong> Uses a 5-day centred rolling window — the peak of a 5-day window (2 days before + the bar + 2 days after) is a local high. This is distinct from Engine 1 because it uses centred (symmetric) windows, making it slightly more sensitive to recent data.</p>
+            <p><strong class="text-gray-900 dark:text-slate-100">Volume confirmation:</strong> The unique addition here is a check on volume at the Wave 2 low. The volume on the Wave 2 bottom must be <strong>≥80% of the 20-day average volume</strong>. This confirms institutional activity — smart money is showing up at the low, suggesting accumulation is occurring at the Wave 2 bottom rather than passive price drift.</p>
+            <p><strong class="text-gray-900 dark:text-slate-100">Vol Ratio column:</strong> The result table shows a <strong>Vol Ratio</strong> for each stock — this is the volume at the Wave 2 low divided by the 20-day average. A Vol Ratio ≥1.5× at the Wave 2 low is an exceptionally strong signal (institutional buying).</p>
+            <div class="bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/30 rounded-xl p-3 text-[11px]">
+                <strong class="text-amber-700 dark:text-amber-300">Best for:</strong> Large-cap stocks with high liquidity. Filter for <strong>Vol Ratio ≥ 1.5×</strong> to find the highest-conviction accumulation setups. Less reliable on small and mid caps where volume patterns are erratic.
+            </div>
+        </div>
+    </div>
+
+    <!-- Pre-Filters -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-indigo-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">Quality Pre-Filters (Applied Before Any Engine)</h2>
+        </div>
+        <p class="text-xs text-gray-600 dark:text-slate-300 mb-4">These filters run on every stock <em>before</em> any wave detection. A stock failing either filter is excluded entirely and won't appear in any engine's results.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/30 rounded-xl p-4">
+                <p class="font-black text-sm text-indigo-700 dark:text-indigo-300 mb-2">📈 Filter 1 — EMA 200 Uptrend</p>
+                <p class="text-xs text-gray-600 dark:text-slate-300">Current price must be <strong>above the 200-day EMA</strong>. This ensures we are only trading in the direction of the larger Intermediate-degree trend. A Wave 2 completion inside a Stage 3 (downtrend) stock is a bear market rally, not an Elliott impulse setup.</p>
+                <p class="text-[10px] mt-2 text-indigo-500 font-bold">Stocks failing: Stage 3–4 downtrends, post-peak distribution stocks, bear market rallies.</p>
+            </div>
+            <div class="bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/30 rounded-xl p-4">
+                <p class="font-black text-sm text-indigo-700 dark:text-indigo-300 mb-2">💧 Filter 2 — Minimum Liquidity</p>
+                <p class="text-xs text-gray-600 dark:text-slate-300">The 20-day average daily volume must exceed <strong>50,000 shares/day (India)</strong> or <strong>100,000 shares/day (US)</strong>. This eliminates illiquid stocks where: (1) wave structures are distorted by low volume, (2) bid-ask spreads erode R:R, (3) exits at stop losses may be difficult.</p>
+                <p class="text-[10px] mt-2 text-indigo-500 font-bold">Stocks failing: Micro-caps, low-float stocks, suspended/thin-trade securities.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reading the Results -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-teal-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">Reading the Results Table</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">Column</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-teal-500">What it means</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-gray-400">How to use it</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-slate-800 text-gray-600 dark:text-slate-300">
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Entry (₹/$)</td>
+                        <td class="px-4 py-3">The last closing price at the time of scan</td>
+                        <td class="px-4 py-3">Use as the reference price. Buy at or near this level on confirmation (next day open, or breakout above Wave 1 high).</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-red-500">Stop Loss (₹/$)</td>
+                        <td class="px-4 py-3">Wave 2 low minus 0.5 × ATR(14)</td>
+                        <td class="px-4 py-3"><strong>Hard invalidation stop.</strong> If price closes below this level, the Wave 2 count is invalid. Exit without discretion.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Target 1 (₹/$)</td>
+                        <td class="px-4 py-3">The Wave 1 high — the previous swing peak</td>
+                        <td class="px-4 py-3">First resistance level. Book 25–30% of position here. If price consolidates at this level, it confirms Wave 3 is extending.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-indigo-600 dark:text-indigo-300">Target 2 — W3 (₹/$)</td>
+                        <td class="px-4 py-3">Wave 2 low + 1.618 × Wave 1 height</td>
+                        <td class="px-4 py-3">The classical Wave 3 Fibonacci projection. Book 50% of remaining position here. Trail the rest with a stop below Wave 4 lows.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-purple-600 dark:text-purple-300">W2 Retrace %</td>
+                        <td class="px-4 py-3">How deep Wave 2 retraced into Wave 1 (as % of W1)</td>
+                        <td class="px-4 py-3">50–61.8% = textbook Wave 2. ≥65% = deep correction, strong Wave 3 likely. &lt;40% = shallow, possible Wave 4 miscount — verify manually.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-amber-600">R:R</td>
+                        <td class="px-4 py-3">Risk:Reward ratio to Target 2 from current entry</td>
+                        <td class="px-4 py-3">Minimum 1.5:1 to pass screening. Focus on ≥2.5:1. Green = ≥3:1, Amber = ≥2:1, Grey = borderline.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-teal-600 dark:text-teal-300">Vol Ratio (Engine 3)</td>
+                        <td class="px-4 py-3">Volume at Wave 2 low ÷ 20-day average volume</td>
+                        <td class="px-4 py-3">≥1.5× = institutional accumulation at the low. Strongest signal. &lt;1.0× = low conviction — treat with caution.</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-bold text-gray-500">Bars Since W2</td>
+                        <td class="px-4 py-3">Trading days since the Wave 2 low</td>
+                        <td class="px-4 py-3">Freshness indicator. 0–5 bars = very fresh, highest probability. &gt;10 bars = staler setup, likely already moving — verify on chart before entry.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Step by Step Usage -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-pink-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">Step-by-Step Usage Workflow</h2>
+        </div>
+        <div class="space-y-4 text-xs text-gray-600 dark:text-slate-300">
+            <div class="flex gap-4">
+                <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shrink-0">1</div>
+                <div>
+                    <p class="font-bold text-gray-900 dark:text-slate-100 mb-1">Run the scan (end of day, after market close)</p>
+                    <p>Click "🌊 Run Elliott Scan". The screener fetches the latest price data via cache and processes all 3 engines. Progress bar shows real-time status. Takes 3–8 minutes depending on cache warmth.</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shrink-0">2</div>
+                <div>
+                    <p class="font-bold text-gray-900 dark:text-slate-100 mb-1">Start with Engine 2 (ZigZag) results</p>
+                    <p>Engine 2 is the primary engine. Sort by R:R descending. Focus on stocks with R:R ≥ 2.5:1 and W2 retrace between 50–65%.</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shrink-0">3</div>
+                <div>
+                    <p class="font-bold text-gray-900 dark:text-slate-100 mb-1">Cross-check with Engine 1</p>
+                    <p>If the same stock appears in Engine 1 as well, that is a <strong>dual-engine confirmation</strong> — higher probability. Prioritise these for your watchlist.</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shrink-0">4</div>
+                <div>
+                    <p class="font-bold text-gray-900 dark:text-slate-100 mb-1">Check Engine 3 for volume confirmation</p>
+                    <p>If the stock also appears in Engine 3 with Vol Ratio ≥ 1.5×, you have triple confirmation with institutional footprint at the Wave 2 low. This is a tier-1 setup.</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shrink-0">5</div>
+                <div>
+                    <p class="font-bold text-gray-900 dark:text-slate-100 mb-1">Manual chart review (mandatory)</p>
+                    <p>Click the symbol link to open the chart. Visually verify: (a) the Wave 1 advance is clear and clean, (b) Wave 2 retracement is orderly (not a sharp gap-down), (c) current price is at or near the Wave 2 low — not already 10–15% above it. Algorithms can mislabel; your eyes are the final filter.</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shrink-0">6</div>
+                <div>
+                    <p class="font-bold text-gray-900 dark:text-slate-100 mb-1">Set the trade</p>
+                    <p><strong>Entry:</strong> Buy at close or on next-day breakout above the Wave 1 high (more aggressive breakout version). <strong>Stop:</strong> Stop Loss column value. <strong>T1:</strong> Target 1 (Wave 1 high) — book 30%. <strong>T2:</strong> Target 2 (W3 Fibonacci projection) — book 50%. <strong>Trail:</strong> After T1 hit, trail stop to breakeven and ride with the remaining position.</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-xs shrink-0">7</div>
+                <div>
+                    <p class="font-bold text-gray-900 dark:text-slate-100 mb-1">Check Signal Convergence</p>
+                    <p>Elliott Wave results feed into the Signal Convergence screener. A stock flagged by Elliott Wave <em>and</em> another screener (e.g. Volar Stage2, Minervini, RS/ROC) appearing in convergence is an extremely high-conviction setup worth full position sizing.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Do's and Don'ts -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+        <div class="flex items-center gap-2 mb-4">
+            <span class="w-3 h-3 rounded-full bg-orange-500"></span>
+            <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">Common Pitfalls & How to Avoid Them</h2>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div class="space-y-3">
+                <p class="font-black text-emerald-600 dark:text-emerald-400 uppercase text-[10px]">✅ Do This</p>
+                <ul class="space-y-2 text-gray-600 dark:text-slate-300">
+                    <li class="flex gap-2"><span class="text-emerald-500 font-black">→</span> Always verify on chart before entering — algorithms can mislabel waves</li>
+                    <li class="flex gap-2"><span class="text-emerald-500 font-black">→</span> Focus on "Bars Since W2" ≤ 5 for the freshest setups</li>
+                    <li class="flex gap-2"><span class="text-emerald-500 font-black">→</span> Prefer stocks present in Engine 2 regardless of other engines</li>
+                    <li class="flex gap-2"><span class="text-emerald-500 font-black">→</span> Scale position size to R:R — larger for ≥3:1 setups</li>
+                    <li class="flex gap-2"><span class="text-emerald-500 font-black">→</span> Run the scan after market close for the most accurate daily pivots</li>
+                    <li class="flex gap-2"><span class="text-emerald-500 font-black">→</span> Cross-check with Signal Convergence for multi-screener confirmation</li>
+                </ul>
+            </div>
+            <div class="space-y-3">
+                <p class="font-black text-red-600 dark:text-red-400 uppercase text-[10px]">❌ Avoid This</p>
+                <ul class="space-y-2 text-gray-600 dark:text-slate-300">
+                    <li class="flex gap-2"><span class="text-red-500 font-black">→</span> Don't enter if the stock is already 15%+ above the Stop Loss — risk is too high</li>
+                    <li class="flex gap-2"><span class="text-red-500 font-black">→</span> Don't hold through earnings if the stock hasn't reached Target 1 yet</li>
+                    <li class="flex gap-2"><span class="text-red-500 font-black">→</span> Don't use Engine 1 results alone — always cross-reference with Engine 2</li>
+                    <li class="flex gap-2"><span class="text-red-500 font-black">→</span> Don't ignore the broader market — in a bear market, even valid wave counts fail</li>
+                    <li class="flex gap-2"><span class="text-red-500 font-black">→</span> Don't add to a position that has not yet confirmed the Wave 3 breakout</li>
+                    <li class="flex gap-2"><span class="text-red-500 font-black">→</span> Don't treat "Bars Since W2 = 10+" setups as fresh — the move may have already started</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="flex items-center justify-between pt-6 border-t border-gray-100 dark:border-slate-800 flex-wrap gap-3">
+        <a href="{{ url_for('elliott_wave_screener.elliott_wave_theory_guide') }}"
+           class="text-xs font-black text-purple-600 dark:text-purple-400 hover:underline uppercase">
+            ← Full Theory Guide
+        </a>
+        <div class="flex gap-2">
+            <a href="{{ url_for('elliott_wave_screener.elliott_wave_view') }}"
+               class="bg-indigo-600 text-white px-5 py-2 rounded-xl text-xs font-black uppercase hover:bg-indigo-700 transition shadow-lg">
+                🇮🇳 India Screener
+            </a>
+            <a href="{{ url_for('elliott_wave_screener_us.elliott_wave_us_view') }}"
+               class="bg-blue-600 text-white px-5 py-2 rounded-xl text-xs font-black uppercase hover:bg-blue-700 transition shadow-lg">
+                🇺🇸 US Screener
+            </a>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

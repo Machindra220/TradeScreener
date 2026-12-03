@@ -1,9 +1,95 @@
 {% extends "base_authenticated.html" %}
 {% block title %}Trading Stats{% endblock %}
 {% block content %}
+<style>
+  /* Section label accent */
+  .stat-section { margin-bottom: 1.5rem; }
+  .stat-section-label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+    padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1.5px solid;
+  }
+  .stat-section-label.perf   { color: #6366f1; border-color: #6366f1; }
+  .stat-section-label.counts { color: #3b82f6; border-color: #3b82f6; }
+  .stat-section-label.wl     { color: #10b981; border-color: #10b981; }
+  .stat-section-label.risk   { color: #f43f5e; border-color: #f43f5e; }
+
+  /* Stat card subtitle */
+  .stat-sub { font-size: 9px; font-weight: 600; opacity: .65; margin-top: 3px; }
+
+  /* Chart card left-border accent */
+  .chart-card { border-left: 3px solid #6366f1; }
+
+  /* Filter chips */
+  .range-chip {
+    display: inline-block; padding: 5px 12px; border-radius: 9999px;
+    font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em;
+    border: 1.5px solid; cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+  }
+  .range-chip.active  { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+  .range-chip.inactive {
+    background: transparent; color: #64748b; border-color: #e2e8f0;
+  }
+  .dark .range-chip.inactive { color: #94a3b8; border-color: #334155; }
+  .range-chip.inactive:hover { border-color: #818cf8; color: #4f46e5; }
+  .dark .range-chip.inactive:hover { color: #818cf8; border-color: #818cf8; }
+
+  /* Button group divider */
+  .btn-divider { width: 1px; height: 24px; background: #e2e8f0; align-self: center; }
+  .dark .btn-divider { background: #334155; }
+
+  /* Hero P&L banner (#1) */
+  .hero-banner {
+    border-radius: 20px; padding: 28px 32px;
+    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e40af 100%);
+    color: #fff; position: relative; overflow: hidden;
+  }
+  .hero-banner::before {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 80% 50%, rgba(99,102,241,.22) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .hero-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 9999px; padding: 4px 14px;
+    font-size: 11px; font-weight: 800; white-space: nowrap;
+  }
+
+  /* Mini stock panels (#4) */
+  .mini-row {
+    display: grid; grid-template-columns: 72px 1fr auto;
+    align-items: center; gap: 10px; padding: 5px 0;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .dark .mini-row { border-bottom-color: #334155; }
+  .mini-row:last-child { border-bottom: none; }
+  .mini-bar-wrap { height: 6px; background: #e2e8f0; border-radius: 9999px; overflow: hidden; }
+  .dark .mini-bar-wrap { background: #334155; }
+  .mini-bar { height: 100%; border-radius: 9999px; }
+  .mini-bar.indigo { background: #6366f1; }
+  .mini-bar.green  { background: #10b981; }
+  .mini-bar.red    { background: #f43f5e; }
+</style>
 
 <div class="max-w-7xl mx-auto px-4 py-8">
-  <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight mb-6">📊 Trading Performance Overview</h2>
+  <div class="flex items-center justify-between flex-wrap gap-4 mb-6">
+    <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">Trading Performance — <span class="{% if market == 'US' %}text-blue-500 dark:text-blue-400{% else %}text-orange-500 dark:text-orange-400{% endif %}">{{ market }}</span></h2>
+    <div class="flex items-center gap-2">
+      <a href="{{ url_for('stats.stats_dashboard', range=filter_range, market='India') }}"
+         class="px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition border
+                {% if market == 'India' %}bg-orange-500 text-white border-orange-500{% else %}bg-white dark:bg-slate-900 text-gray-500 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:border-orange-400 dark:hover:border-orange-500{% endif %}">
+        IN India
+      </a>
+      {% if has_us_trades %}
+      <a href="{{ url_for('stats.stats_dashboard', range=filter_range, market='US') }}"
+         class="px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition border
+                {% if market == 'US' %}bg-blue-500 text-white border-blue-500{% else %}bg-white dark:bg-slate-900 text-gray-500 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500{% endif %}">
+        US
+      </a>
+      {% endif %}
+    </div>
+  </div>
 
   <div id="loading-spinner" class="fixed inset-0 flex items-center justify-center bg-white/80 dark:bg-slate-950/80 backdrop-blur-sm z-50 hidden">
     <div class="text-center">
@@ -12,124 +98,309 @@
     </div>
   </div>
 
-  <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-6">
-    <form method="GET" action="{{ url_for('stats.stats_dashboard') }}" class="mb-4">
-      <label for="range" class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-2">📅 Time Filter</label>
-      <select name="range" id="range" onchange="this.form.submit()"
-              class="w-full max-w-xs px-3 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-bold">
-        <option value="all_time" {% if request.args.get('range') == 'all_time' %}selected{% endif %}>All Time</option>
-        <option value="last_7_days" {% if request.args.get('range') == 'last_7_days' %}selected{% endif %}>Last 7 Days</option>
-        <option value="last_30_days" {% if request.args.get('range') == 'last_30_days' %}selected{% endif %}>Last 30 Days</option>
-        <option value="last_90_days" {% if request.args.get('range') == 'last_90_days' %}selected{% endif %}>Last 90 Days</option>
-        <option value="ytd" {% if request.args.get('range') == 'ytd' %}selected{% endif %}>Year to Date</option>
-        <option value="last_year" {% if request.args.get('range') == 'last_year' %}selected{% endif %}>Last Year</option>
-      </select>
-    </form>
+  <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-6">
 
-    <p class="text-xs text-gray-500 dark:text-slate-400 font-medium mb-4">
-      Showing stats for: <strong class="text-indigo-600 dark:text-indigo-400 font-bold">{{ request.args.get('range', 'All Time')|replace('_', ' ')|title }}</strong>
-    </p>
-
-    <div class="flex flex-wrap gap-2 mb-4">
-      <a href="{{ url_for('stats.refresh_stats', range=request.args.get('range', 'all_time')) }}"
-         class="px-4 py-2 bg-amber-400 hover:bg-amber-500 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 text-slate-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/50 rounded-xl text-xs font-bold uppercase transition">🔄 Refresh Stats</a>
-      <a href="{{ url_for('export.export_history', range=request.args.get('range', 'all_time'), format='excel') }}"
-         class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold uppercase transition shadow-md shadow-emerald-200 dark:shadow-emerald-950/40">📤 Excel Export</a>
-      <a href="{{ url_for('export.export_history', range=request.args.get('range', 'all_time'), format='pdf') }}"
-         class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold uppercase transition shadow-md shadow-rose-200 dark:shadow-rose-950/40">🧾 PDF Export</a>
-      <a href="{{ url_for('export.export_stats_only', range=request.args.get('range', 'all_time'), format='excel') }}"
-         class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold uppercase transition shadow-md shadow-teal-200 dark:shadow-teal-950/40">📊 Metrics (Excel)</a>
-      <a href="{{ url_for('export.export_stats_only', range=request.args.get('range', 'all_time'), format='pdf') }}"
-         class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold uppercase transition shadow-md shadow-purple-200 dark:shadow-purple-950/40">📊 Metrics (PDF)</a>
-      <button onclick="window.print()" class="px-4 py-2 bg-gray-600 dark:bg-slate-700 hover:bg-gray-700 dark:hover:bg-slate-600 text-white rounded-xl text-xs font-bold uppercase transition">
-        🖨️ Print / Save as PDF
-      </button>
+    <!-- #6 Time filter chips -->
+    <p class="text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-2">📅 Time Range</p>
+    <div class="flex flex-wrap gap-1.5 mb-5">
+      {% for val, lbl in [('all_time','All Time'),('last_7_days','7 Days'),('last_30_days','30 Days'),('last_90_days','90 Days'),('ytd','YTD'),('last_year','Last Year')] %}
+      <a href="{{ url_for('stats.stats_dashboard', range=val, market=market) }}"
+         class="range-chip {% if filter_range == val %}active{% else %}inactive{% endif %}">{{ lbl }}</a>
+      {% endfor %}
     </div>
 
-    <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-widest">📅 Stats last computed: {{ last_computed }}</p>
-  </div>
+    <!-- #5-B Action buttons — two groups with divider -->
+    <div class="flex flex-wrap gap-2 items-center">
+      <!-- Group 1: data actions -->
+      <a href="{{ url_for('stats.refresh_stats', range=filter_range, market=market) }}"
+         class="px-3 py-1.5 bg-amber-400 hover:bg-amber-500 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 text-slate-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/50 rounded-lg text-[10px] font-black uppercase transition">🔄 Refresh</a>
+      <button onclick="window.print()"
+              class="px-3 py-1.5 bg-gray-600 dark:bg-slate-700 hover:bg-gray-700 dark:hover:bg-slate-600 text-white rounded-lg text-[10px] font-black uppercase transition">🖨️ Print</button>
+      <!-- #10 Timestamp badge — right next to Refresh -->
+      <span class="text-[9px] font-bold text-gray-400 dark:text-slate-500 bg-gray-50 dark:bg-slate-800 border border-gray-100 dark:border-slate-700 px-2 py-1 rounded-lg" title="Stats last computed">🕐 {{ last_computed }}</span>
 
-  <!-- Key Metrics Stat Cards -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-    {% for label, value, color, tooltip in [
-      ('Realized P&L', '₹%.2f'|format(realized_pnl), 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300', 'Total profit/loss from closed trades'),
-      ('Open Trades', open_trades, 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-800/40 text-blue-700 dark:text-blue-300', 'Trades still open'),
-      ('Closed Trades', closed_trades, 'bg-gray-50 dark:bg-slate-800/60 border-gray-200 dark:border-slate-800 text-gray-700 dark:text-slate-300', 'Trades that are closed'),
-      ('Win Rate', win_rate ~ '%', 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300', 'Percentage of winning trades'),
-      ('Expectancy', '₹' ~ expectancy, 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300', 'Average profit per trade'),
-      ('Profit Factor', profit_factor, 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300', 'Ratio of gross profit to gross loss'),
-      ('Avg Win Hold', avg_win_hold ~ ' Days', 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-800/40 text-blue-700 dark:text-blue-300', 'Average duration of winning trades'),
-      ('Avg Loss Hold', avg_loss_hold ~ ' Days', 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-800/40 text-blue-700 dark:text-blue-300', 'Average duration of losing trades'),
-      ('Avg Win', '₹' ~ avg_win, 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300', 'Average profit from winning trades'),
-      ('Avg Loss', '₹' ~ avg_loss, 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300', 'Average loss from losing trades'),
-      ('Win Streak', win_streak, 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300', 'Longest consecutive wins'),
-      ('Loss Streak', loss_streak, 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300', 'Longest consecutive losses'),
-      ('Avg Daily Vol', avg_daily_vol, 'bg-gray-50 dark:bg-slate-800/60 border-gray-200 dark:border-slate-800 text-gray-700 dark:text-slate-300', 'Average daily trading volume'),
-      ('Avg Size', avg_size, 'bg-gray-50 dark:bg-slate-800/60 border-gray-200 dark:border-slate-800 text-gray-700 dark:text-slate-300', 'Average trade size'),
-      ('Max Drawdown', max_drawdown ~ '%', 'bg-rose-100 dark:bg-rose-500/20 border-rose-300 dark:border-rose-800/60 text-rose-800 dark:text-rose-300', 'Maximum drop from peak equity'),
-      ('Avg Trade Drawdown', avg_drawdown ~ '%', 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300', 'Average drawdown per trade'),
-      ('Avg R Multiple', avg_r_multiple, 'bg-purple-50 dark:bg-purple-500/10 border-purple-200 dark:border-purple-800/40 text-purple-700 dark:text-purple-300', 'Average return relative to risk (R multiple)')
-    ] %}
-    <div class="p-4 rounded-2xl border {{ color }} transition hover:shadow-md dark:hover:shadow-black/30" title="{{ tooltip }}">
-      <h4 class="text-xs font-bold uppercase tracking-wider opacity-80 mb-1">{{ label }}</h4>
-      <p class="text-xl font-black">{{ value }}</p>
+      <!-- Divider -->
+      <div class="btn-divider"></div>
+
+      <!-- Group 2: exports -->
+      <span class="text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-wider">Export:</span>
+      <a href="{{ url_for('export.export_history', range=filter_range, market=market, format='excel') }}"
+         class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-black uppercase transition" title="Full trade history">📤 History XLS</a>
+      <a href="{{ url_for('export.export_history', range=filter_range, market=market, format='pdf') }}"
+         class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-black uppercase transition" title="Full trade history">📤 History PDF</a>
+      <a href="{{ url_for('export.export_stats_only', range=filter_range, market=market, format='excel') }}"
+         class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[10px] font-black uppercase transition" title="Metrics only">📊 Metrics XLS</a>
+      <a href="{{ url_for('export.export_stats_only', range=filter_range, market=market, format='pdf') }}"
+         class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-black uppercase transition" title="Metrics only">📊 Metrics PDF</a>
     </div>
-    {% endfor %}
   </div>
 
+  <!-- #1 Hero P&L Banner -->
+  {% set c = currency %}
+  {% set win_count = ((win_rate | float) / 100 * closed_trades) | round | int %}
+  {% set loss_count = closed_trades - win_count %}
+  <div class="hero-banner flex flex-wrap items-center gap-6 mb-6">
+    <div style="flex:1;min-width:200px;position:relative">
+      <div class="text-[9px] font-black uppercase tracking-widest mb-1" style="color:rgba(255,255,255,.5)">Realized P&amp;L · {{ filter_range | replace('_',' ') | title }}</div>
+      <div class="font-black" style="font-size:clamp(2rem,5vw,3rem);line-height:1;color:{% if realized_pnl >= 0 %}#34d399{% else %}#fb7185{% endif %}">{{ c }}{{ '%.2f'|format(realized_pnl) }}</div>
+      <div class="text-[11px] mt-1.5" style="color:rgba(255,255,255,.45)">{{ market }} Market</div>
+    </div>
+    <div class="flex gap-7 flex-wrap" style="position:relative">
+      <div class="text-center">
+        <div class="text-2xl font-black" style="color:#fff">{{ win_rate }}%</div>
+        <div class="text-[9px] font-bold uppercase tracking-wider mt-0.5" style="color:rgba(255,255,255,.45)">Win Rate</div>
+      </div>
+      <div class="text-center">
+        <div class="text-2xl font-black" style="color:#fff">{{ closed_trades }}</div>
+        <div class="text-[9px] font-bold uppercase tracking-wider mt-0.5" style="color:rgba(255,255,255,.45)">Closed</div>
+      </div>
+      <div class="text-center">
+        <div class="text-2xl font-black" style="color:#fff">{{ avg_r_multiple }}</div>
+        <div class="text-[9px] font-bold uppercase tracking-wider mt-0.5" style="color:rgba(255,255,255,.45)">Avg R</div>
+      </div>
+      <div class="text-center">
+        <div class="text-2xl font-black" style="color:{% if (profit_factor | float) >= 1 %}#34d399{% else %}#fb7185{% endif %}">{{ '∞' if profit_factor == 999 else profit_factor }}</div>
+        <div class="text-[9px] font-bold uppercase tracking-wider mt-0.5" style="color:rgba(255,255,255,.45)">Prof Factor</div>
+      </div>
+    </div>
+    <div style="position:relative">
+      <span class="hero-pill" style="color:#34d399">▲ {{ win_count }}W · {{ loss_count }}L of {{ closed_trades }}</span>
+    </div>
+  </div>
+
+  <!-- Key Metrics — Grouped Sections (#2, #3, #9) -->
+
+  <!-- Section 1: Performance -->
+  <div class="stat-section bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-4">
+    <div class="stat-section-label perf">⚡ Performance</div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+
+      <div class="p-3 rounded-xl border {% if realized_pnl >= 0 %}bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300{% else %}bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300{% endif %} hover:shadow-md dark:hover:shadow-black/30 transition" title="Total profit/loss from closed trades">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Realized P&L</h4>
+        <p class="text-xl font-black">{{ c }}{{ '%.2f'|format(realized_pnl) }}</p>
+        <p class="stat-sub">{{ closed_trades }} closed trades</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Percentage of winning trades">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Win Rate</h4>
+        <p class="text-xl font-black">{{ win_rate }}%</p>
+        <!-- #9 Win/Loss count split -->
+        <p class="stat-sub">{{ win_count }}W / {{ loss_count }}L of {{ closed_trades }}</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Average profit per trade">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Expectancy</h4>
+        <p class="text-xl font-black">{{ c }}{{ expectancy }}</p>
+        <p class="stat-sub">avg profit per trade</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Ratio of gross profit to gross loss (∞ = no losing trades)">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Profit Factor</h4>
+        <p class="text-xl font-black">{{ '∞' if profit_factor == 999 else profit_factor }}</p>
+        <p class="stat-sub">gross profit ÷ gross loss</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-purple-50 dark:bg-purple-500/10 border-purple-200 dark:border-purple-800/40 text-purple-700 dark:text-purple-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Average return relative to risk (R multiple)">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Avg R Multiple</h4>
+        <p class="text-xl font-black">{{ avg_r_multiple }}</p>
+        <p class="stat-sub">return vs initial risk</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Section 2: Trade Activity -->
+  <div class="stat-section bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-4">
+    <div class="stat-section-label counts">📋 Trade Activity</div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+
+      <div class="p-3 rounded-xl border bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-800/40 text-blue-700 dark:text-blue-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Trades still open">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Open Trades</h4>
+        <p class="text-xl font-black">{{ open_trades }}</p>
+        <p class="stat-sub">currently running</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-gray-50 dark:bg-slate-800/60 border-gray-200 dark:border-slate-800 text-gray-700 dark:text-slate-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Trades that are closed">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Closed Trades</h4>
+        <p class="text-xl font-black">{{ closed_trades }}</p>
+        <p class="stat-sub">{{ win_count }}W · {{ loss_count }}L</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-gray-50 dark:bg-slate-800/60 border-gray-200 dark:border-slate-800 text-gray-700 dark:text-slate-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Average capital invested per closed trade">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Avg Position Size</h4>
+        <p class="text-xl font-black">{{ c }}{{ '%.2f'|format(avg_daily_vol) }}</p>
+        <p class="stat-sub">capital per trade</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-gray-50 dark:bg-slate-800/60 border-gray-200 dark:border-slate-800 text-gray-700 dark:text-slate-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Average shares per entry ticket">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Avg Shares/Entry</h4>
+        <p class="text-xl font-black">{{ avg_size }}</p>
+        <p class="stat-sub">shares per entry</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Section 3: Win / Loss Profile -->
+  <div class="stat-section bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-4">
+    <div class="stat-section-label wl">🏆 Win / Loss Profile</div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+
+      <div class="p-3 rounded-xl border bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Average profit from winning trades">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Avg Win</h4>
+        <p class="text-xl font-black">{{ c }}{{ avg_win }}</p>
+        <p class="stat-sub">per winning trade</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Average loss from losing trades">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Avg Loss</h4>
+        <p class="text-xl font-black">{{ c }}{{ avg_loss }}</p>
+        <p class="stat-sub">per losing trade</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-800/40 text-blue-700 dark:text-blue-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Average duration of winning trades">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Avg Win Hold</h4>
+        <p class="text-xl font-black">{{ avg_win_hold }}d</p>
+        <p class="stat-sub">days in winners</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-800/40 text-blue-700 dark:text-blue-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Average duration of losing trades">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Avg Loss Hold</h4>
+        <p class="text-xl font-black">{{ avg_loss_hold }}d</p>
+        <p class="stat-sub">days in losers</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Longest consecutive wins">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Win Streak</h4>
+        <p class="text-xl font-black">{{ win_streak }}</p>
+        <p class="stat-sub">consecutive wins</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Longest consecutive losses">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Loss Streak</h4>
+        <p class="text-xl font-black">{{ loss_streak }}</p>
+        <p class="stat-sub">consecutive losses</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Section 4: Risk & Drawdown -->
+  <div class="stat-section bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-8">
+    <div class="stat-section-label risk">🛡️ Risk &amp; Drawdown</div>
+    <div class="grid grid-cols-2 sm:grid-cols-2 gap-3">
+
+      <div class="p-3 rounded-xl border bg-rose-100 dark:bg-rose-500/20 border-rose-300 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Maximum drop from peak equity">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Max Drawdown</h4>
+        <p class="text-xl font-black">{{ max_drawdown }}%</p>
+        <p class="stat-sub">peak-to-trough decline</p>
+      </div>
+
+      <div class="p-3 rounded-xl border bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300 hover:shadow-md dark:hover:shadow-black/30 transition" title="Average drawdown per trade">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Avg Trade Drawdown</h4>
+        <p class="text-xl font-black">{{ avg_drawdown }}%</p>
+        <p class="stat-sub">avg per-trade dip</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- #4 Mini-table stock panels -->
   <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-    <div class="p-6 rounded-2xl border border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm dark:shadow-none">
-      <h4 class="text-xs font-black uppercase text-gray-700 dark:text-slate-300 tracking-wider mb-3">📈 Most Traded Stocks</h4>
-      <ul class="list-disc list-inside text-xs font-bold text-gray-800 dark:text-slate-300 space-y-1">
-        {% for stock, data in stock_stats.items() %}
-          <li><span class="text-indigo-600 dark:text-indigo-400 font-black">{{ stock }}</span> ({{ data.count }} trades): ₹{{ "%.2f"|format(data.pnl) }}</li>
-        {% endfor %}
-      </ul>
+    <!-- Most Traded -->
+    <div class="p-5 rounded-2xl border border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm dark:shadow-none">
+      <div class="text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-slate-400 mb-4 flex items-center gap-2">
+        <span class="inline-block w-2 h-2 rounded-full bg-indigo-500 flex-shrink-0"></span>Most Traded Stocks
+      </div>
+      {% if stock_stats %}
+      {% set max_count = stock_stats.values() | map(attribute='count') | list | max %}
+      {% for stock, data in stock_stats.items() %}
+      <div class="mini-row">
+        <span class="text-[11px] font-black text-indigo-600 dark:text-indigo-400 truncate">{{ stock }}</span>
+        <div class="mini-bar-wrap"><div class="mini-bar indigo" style="width:{{ (data.count / max_count * 100) | int }}%"></div></div>
+        <span class="text-[11px] font-bold text-gray-500 dark:text-slate-400 whitespace-nowrap">{{ data.count }} trades</span>
+      </div>
+      {% endfor %}
+      {% else %}
+      <p class="text-xs text-gray-400 dark:text-slate-500 italic">No closed trades yet.</p>
+      {% endif %}
     </div>
-    <div class="p-6 rounded-2xl border border-emerald-100 dark:border-emerald-950/40 bg-emerald-50/30 dark:bg-emerald-500/5 shadow-sm dark:shadow-none">
-      <h4 class="text-xs font-black uppercase text-emerald-800 dark:text-emerald-300 tracking-wider mb-3">💰 Most Profitable Stocks</h4>
-      <ul class="list-disc list-inside text-xs font-bold text-gray-800 dark:text-slate-300 space-y-1">
-        {% for stock, data in most_profitable_stats.items() %}
-          <li><span class="text-emerald-700 dark:text-emerald-400 font-black">{{ stock }}</span> (₹{{ "%.2f"|format(data.pnl) }}): {{ data.count }} trades</li>
-        {% endfor %}
-      </ul>
+    <!-- Most Profitable -->
+    <div class="p-5 rounded-2xl border border-emerald-100 dark:border-emerald-950/40 bg-emerald-50/30 dark:bg-emerald-500/5 shadow-sm dark:shadow-none">
+      <div class="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-4 flex items-center gap-2">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0"></span>Most Profitable Stocks
+      </div>
+      {% if most_profitable_stats %}
+      {% set max_pnl = most_profitable_stats.values() | map(attribute='pnl') | list | map('abs') | list | max %}
+      {% for stock, data in most_profitable_stats.items() %}
+      <div class="mini-row">
+        <span class="text-[11px] font-black text-emerald-700 dark:text-emerald-400 truncate">{{ stock }}</span>
+        <div class="mini-bar-wrap"><div class="mini-bar {% if data.pnl >= 0 %}green{% else %}red{% endif %}" style="width:{{ ((data.pnl | abs) / max_pnl * 100) | int }}%"></div></div>
+        <span class="text-[11px] font-bold whitespace-nowrap {% if data.pnl >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-rose-600 dark:text-rose-400{% endif %}">{% if data.pnl >= 0 %}+{% endif %}{{ currency }}{{ "%.2f"|format(data.pnl) }}</span>
+      </div>
+      {% endfor %}
+      {% else %}
+      <p class="text-xs text-gray-400 dark:text-slate-500 italic">No closed trades yet.</p>
+      {% endif %}
     </div>
   </div>
 
-  <!-- Chart Visualizations Section -->
-  <div class="space-y-8">
-    <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
-      <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-4">📉 Equity Curve</h3>
-      <canvas id="equityCurveChart" class="w-full h-64"></canvas>
+  {% set no_data_msg %}
+  <p class="text-xs text-gray-400 dark:text-slate-500 italic py-8 text-center">No closed trades yet — charts will appear once trades are closed.</p>
+  {% endset %}
+
+  <!-- Chart Visualizations Section (#8 left-border accent + consistent headers) -->
+  <div class="space-y-6">
+
+    <div class="chart-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
+      <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-1">📉 Equity Curve</h3>
+      <p class="text-[9px] text-gray-400 dark:text-slate-500 uppercase font-bold mb-4">Cumulative P&L over time</p>
+      {% if equity_curve %}
+      <div class="relative h-80"><canvas id="equityCurveChart" class="w-full h-full"></canvas></div>
+      {% else %}{{ no_data_msg }}{% endif %}
     </div>
 
-    <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
-      <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-4">📊 Profit/Loss by Date</h3>
-      <canvas id="pnlBarChart" class="w-full h-64"></canvas>
+    <!-- #7 P&L by Date + P&L by Week side-by-side -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="chart-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
+        <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-1">📊 P&L by Date</h3>
+        <p class="text-[9px] text-gray-400 dark:text-slate-500 uppercase font-bold mb-4">Per-day profit/loss · line = running total</p>
+        {% if trade_bars %}
+        <div class="relative h-72"><canvas id="pnlBarChart" class="w-full h-full"></canvas></div>
+        {% else %}{{ no_data_msg }}{% endif %}
+      </div>
+
+      <div class="chart-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
+        <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-1">📅 P&L by Week</h3>
+        <p class="text-[9px] text-gray-400 dark:text-slate-500 uppercase font-bold mb-4">Per-week profit/loss · line = running total</p>
+        {% if weekly_bars %}
+        <div class="relative h-72"><canvas id="weeklyBarChart" class="w-full h-full"></canvas></div>
+        {% else %}{{ no_data_msg }}{% endif %}
+      </div>
     </div>
 
-    <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
-      <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-4">📊 Profit/Loss by Week</h3>
-      <canvas id="weeklyBarChart" class="w-full h-64"></canvas>
+    <div class="chart-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
+      <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-1">📅 Monthly P&L</h3>
+      <p class="text-[9px] text-gray-400 dark:text-slate-500 uppercase font-bold mb-4">Last 12 months · line = running total</p>
+      {% if monthly_bars %}
+      <div class="relative h-80"><canvas id="monthlyPnlChart" class="w-full h-full"></canvas></div>
+      {% else %}{{ no_data_msg }}{% endif %}
     </div>
 
-    <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
-      <h4 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-4">Monthly Profit/Loss (Last 12 Months)</h4>
-      <canvas id="monthlyPnlChart" class="w-full h-64"></canvas>
-    </div>
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/vendor/chart.umd.min.js') }}"></script>
 <script>
   // Dynamic Chart.js Theme Token Extraction
   const isDarkMode = document.documentElement.classList.contains('dark');
   const gridColor = isDarkMode ? 'rgba(51, 65, 85, 0.4)' : 'rgba(226, 232, 240, 0.8)';
   const textColor = isDarkMode ? '#94a3b8' : '#64748b';
+  const currencySymbol = {{ currency | tojson }};
 
   // Helper to format currency and percentage consistently
   const formatTooltip = (val, pct) => {
-    let text = `P&L: ₹${val.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+    let text = `P&L: ${currencySymbol}${val.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
     if (pct !== undefined && pct !== null) {
       text += ` (${pct > 0 ? '+' : ''}${pct}%)`;
     }
@@ -137,6 +408,7 @@
   };
 
   // 📉 Equity Curve Line Chart
+  if (document.getElementById('equityCurveChart')) {
   const equityData = {{ equity_curve | tojson }};
   const eqLabels = equityData.map(p => p.date);
   const eqValues = equityData.map(p => p.value);
@@ -147,141 +419,188 @@
     data: {
       labels: eqLabels,
       datasets: [{
-        label: 'Account Value',
+        label: 'Cumulative P&L',
         data: eqValues,
         borderColor: '#4f46e5',
-        backgroundColor: 'rgba(79, 70, 229, 0.15)',
+        backgroundColor: ctx => {
+          const chart = ctx.chart;
+          const { ctx: c, chartArea } = chart;
+          if (!chartArea) return 'rgba(79,70,229,0.12)';
+          const gradient = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+          gradient.addColorStop(0, 'rgba(79,70,229,0.25)');
+          gradient.addColorStop(1, 'rgba(79,70,229,0.01)');
+          return gradient;
+        },
         fill: true,
-        tension: 0.3,
-        pointRadius: 3
+        tension: 0.35,
+        pointRadius: 2,
+        pointHoverRadius: 5,
+        borderWidth: 2
       }]
     },
     options: {
       responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
       plugins: {
         tooltip: {
           callbacks: {
             label: function(context) {
-              const currentVal = context.parsed.y;
-              const growthPct = (((currentVal - startingEq) / startingEq) * 100).toFixed(2);
-              return `Value: ₹${currentVal.toLocaleString()} (${growthPct > 0 ? '+' : ''}${growthPct}%)`;
+              const val = context.parsed.y;
+              const pct = startingEq ? (((val - startingEq) / Math.abs(startingEq)) * 100).toFixed(2) : 0;
+              const sign = val >= 0 ? '+' : '−';
+              const pctSign = pct >= 0 ? '+' : '';
+              return `  P&L: ${sign}${currencySymbol}${Math.abs(val).toLocaleString(undefined, {minimumFractionDigits: 2})}  (${pctSign}${pct}%)`;
             }
           }
         },
         legend: { display: false }
       },
       scales: {
-        x: { 
-          title: { display: true, text: 'Date', color: textColor, font: { size: 10, weight: 'bold' } },
-          ticks: { color: textColor, font: { size: 10 } },
+        x: {
+          ticks: { color: textColor, font: { size: 10 }, maxRotation: 35 },
           grid: { color: gridColor }
         },
-        y: { 
-          title: { display: true, text: 'Equity (₹)', color: textColor, font: { size: 10, weight: 'bold' } },
-          ticks: { color: textColor, font: { size: 10 } },
-          grid: { color: gridColor }
+        y: {
+          ticks: {
+            color: textColor,
+            font: { size: 10 },
+            callback: v => `${currencySymbol}${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString()}`
+          },
+          grid: {
+            color: ctx => ctx.tick.value === 0
+              ? (isDarkMode ? 'rgba(148,163,184,0.55)' : 'rgba(100,116,139,0.45)')
+              : gridColor,
+            lineWidth: ctx => ctx.tick.value === 0 ? 2 : 1
+          }
         }
       }
     }
   });
+  } // end equityCurveChart guard
 
-  // 📊 Daily P&L Bar Chart
-  const tradeBars = {{ trade_bars | tojson }};
-  new Chart(document.getElementById('pnlBarChart'), {
-    type: 'bar',
-    data: {
-      labels: tradeBars.map(t => t.date),
-      datasets: [{
-        label: 'Daily P&L',
-        data: tradeBars.map(t => t.pnl),
-        backgroundColor: tradeBars.map(t => t.pnl >= 0 ? '#10b981' : '#f43f5e'),
-        borderRadius: 4
-      }]
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        tooltip: {
-          callbacks: {
-            label: function(context) {
-              const data = tradeBars[context.dataIndex];
-              return formatTooltip(data.pnl, data.return_pct);
+  // ── Shared P&L bar + cumulative-line factory ──────────────────────────────
+  function makePnlChart(canvasId, bars, labelKey, pnlKey) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+
+    const labels = bars.map(b => b[labelKey]);
+    const values = bars.map(b => b[pnlKey]);
+
+    // Build cumulative running total
+    let running = 0;
+    const cumulative = values.map(v => { running += v; return Math.round(running * 100) / 100; });
+
+    const zeroGridColor = isDarkMode ? 'rgba(148,163,184,0.55)' : 'rgba(100,116,139,0.45)';
+
+    // Adaptive bar sizing: fewer bars → wider, many bars → tighter, capped at 48px
+    const n = values.length;
+    const barPct      = n <= 6  ? 0.5
+                      : n <= 12 ? 0.6
+                      : n <= 20 ? 0.72
+                      : 0.82;
+    const categoryPct = n <= 6  ? 0.6 : 0.85;
+    const maxBarThick = Math.min(48, Math.max(12, Math.floor(560 / n)));
+
+    new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            type: 'bar',
+            label: 'Period P&L',
+            data: values,
+            backgroundColor: values.map(v => v >= 0 ? 'rgba(16,185,129,0.70)' : 'rgba(244,63,94,0.70)'),
+            borderColor:     values.map(v => v >= 0 ? '#10b981' : '#f43f5e'),
+            borderWidth: 1,
+            borderRadius: 5,
+            borderSkipped: false,
+            barPercentage: barPct,
+            categoryPercentage: categoryPct,
+            maxBarThickness: maxBarThick,
+            order: 2
+          },
+          {
+            type: 'line',
+            label: 'Cumulative P&L',
+            data: cumulative,
+            borderColor: '#6366f1',
+            backgroundColor: 'rgba(99,102,241,0.08)',
+            fill: false,
+            tension: 0.35,
+            pointRadius: 3,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#6366f1',
+            borderWidth: 2,
+            order: 1,
+            yAxisID: 'y2'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            display: true,
+            position: 'top',
+            align: 'end',
+            labels: {
+              color: textColor,
+              font: { size: 10, weight: 'bold' },
+              usePointStyle: true,
+              pointStyleWidth: 10,
+              padding: 16
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                const val = context.parsed.y;
+                const sign = val >= 0 ? '+' : '';
+                const fmt = v => `${sign}${currencySymbol}${Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}${v < 0 ? '' : ''}`;
+                const label = context.dataset.label === 'Cumulative P&L' ? 'Cumulative' : 'Period';
+                return `  ${label}: ${val >= 0 ? '+' : '−'}${currencySymbol}${Math.abs(val).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+              }
             }
           }
         },
-        legend: { display: false }
-      },
-      scales: {
-        x: { ticks: { color: textColor, font: { size: 10 } }, grid: { color: gridColor } },
-        y: { ticks: { color: textColor, font: { size: 10 } }, grid: { color: gridColor } }
-      }
-    }
-  });
-
-  // 📊 Weekly P&L Bar Chart
-  const weeklyBars = {{ weekly_bars | tojson }};
-  new Chart(document.getElementById('weeklyBarChart'), {
-    type: 'bar',
-    data: {
-      labels: weeklyBars.map(w => w.week),
-      datasets: [{
-        label: 'Weekly P&L',
-        data: weeklyBars.map(w => w.pnl),
-        backgroundColor: weeklyBars.map(w => w.pnl >= 0 ? '#10b981' : '#f43f5e'),
-        borderRadius: 4
-      }]
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        tooltip: {
-          callbacks: {
-            label: function(context) {
-              const data = weeklyBars[context.dataIndex];
-              return formatTooltip(data.pnl, data.return_pct);
+        scales: {
+          x: {
+            ticks: { color: textColor, font: { size: 10 }, maxRotation: 35 },
+            grid: { color: gridColor }
+          },
+          y: {
+            position: 'left',
+            ticks: {
+              color: textColor,
+              font: { size: 10 },
+              callback: v => `${currencySymbol}${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString()}`
+            },
+            grid: {
+              color: ctx => ctx.tick.value === 0 ? zeroGridColor : gridColor,
+              lineWidth: ctx => ctx.tick.value === 0 ? 2 : 1
             }
+          },
+          y2: {
+            position: 'right',
+            ticks: {
+              color: '#818cf8',
+              font: { size: 10 },
+              callback: v => `${currencySymbol}${v >= 0 ? '' : '−'}${Math.abs(v).toLocaleString()}`
+            },
+            grid: { drawOnChartArea: false }
           }
-        },
-        legend: { display: false }
-      },
-      scales: {
-        x: { ticks: { color: textColor, font: { size: 10 } }, grid: { color: gridColor } },
-        y: { ticks: { color: textColor, font: { size: 10 } }, grid: { color: gridColor } }
+        }
       }
-    }
-  });
+    });
+  }
 
-  // 📊 Monthly P&L Bar Chart
-  const monthlyBars = {{ monthly_bars | tojson }};
-  new Chart(document.getElementById('monthlyPnlChart'), {
-    type: 'bar',
-    data: {
-      labels: monthlyBars.map(m => m.month),
-      datasets: [{
-        label: 'Monthly P&L',
-        data: monthlyBars.map(m => m.pnl),
-        backgroundColor: monthlyBars.map(m => m.pnl >= 0 ? '#10b981' : '#f43f5e'),
-        borderRadius: 4
-      }]
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        tooltip: {
-          callbacks: {
-            label: function(context) {
-              const data = monthlyBars[context.dataIndex];
-              return formatTooltip(data.pnl, data.return_pct);
-            }
-          }
-        },
-        legend: { display: false }
-      },
-      scales: {
-        x: { ticks: { color: textColor, font: { size: 10 } }, grid: { color: gridColor } },
-        y: { ticks: { color: textColor, font: { size: 10 } }, grid: { color: gridColor } }
-      }
-    }
-  });
+  // Instantiate all three bar charts
+  makePnlChart('pnlBarChart',    {{ trade_bars   | tojson }}, 'date',  'pnl');
+  makePnlChart('weeklyBarChart', {{ weekly_bars  | tojson }}, 'week',  'pnl');
+  makePnlChart('monthlyPnlChart',{{ monthly_bars | tojson }}, 'month', 'pnl');
 </script>
 {% endblock %}

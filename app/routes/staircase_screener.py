@@ -27,7 +27,7 @@ import threading
 import traceback
 import numpy as np
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, date
 from flask import Blueprint, render_template, request, redirect, url_for, jsonify, send_file
 from werkzeug.utils import secure_filename
 
@@ -36,36 +36,47 @@ from app.services.market_data_cache import ind_cache, us_cache, latest_bar_date
 staircase_bp = Blueprint("staircase", __name__)
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
-_PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-_BASE         = os.path.join(_PROJECT_ROOT, 'uploads', 'staircase')
-_SNAP_DIR     = os.path.join(_BASE, 'snapshots')
-for _d in (_BASE, _SNAP_DIR):
+_PROJECT_ROOT  = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+_BASE          = os.path.join(_PROJECT_ROOT, 'uploads', 'staircase')
+_SNAP_DIR_IND  = os.path.join(_BASE, 'snapshots', 'ind')
+_SNAP_DIR_US   = os.path.join(_BASE, 'snapshots', 'us')
+for _d in (_BASE, _SNAP_DIR_IND, _SNAP_DIR_US):
     os.makedirs(_d, exist_ok=True)
 
 HISTORY_LIMIT = 5
 
+TIMEFRAMES = {
+    "1d":  {"label": "Daily",   "lookback_days": 500,  "min_bars": 250, "rs_bars": 63},
+    "1wk": {"label": "Weekly",  "lookback_days": 2200, "min_bars": 100, "rs_bars": 13},
+    "1mo": {"label": "Monthly", "lookback_days": 4000, "min_bars": 36,  "rs_bars": 3},
+}
+
 MARKET_CFG = {
     "IND": {
-        "cache":         ind_cache,
-        "default_csv":   os.path.join(_PROJECT_ROOT, 'data', 'nifty_500.csv'),
-        "default_label": "Nifty 500",
-        "suffix":        ".NS",
-        "currency":      "₹",
-        "benchmark":     "^CRSLDX",
-        "bench_fb":      "^NSEI",
-        "results_json":  os.path.join(_BASE, 'staircase_ind_results.json'),
-        "history_json":  os.path.join(_BASE, 'staircase_ind_history.json'),
+        "cache":           ind_cache,
+        "default_csv":     os.path.join(_PROJECT_ROOT, 'data', 'nifty_500.csv'),
+        "default_label":   "Nifty 500",
+        "suffix":          ".NS",
+        "currency":        "₹",
+        "benchmark":       "^CRSLDX",
+        "bench_fb":        "^NSEI",
+        "results_json":    os.path.join(_BASE, 'staircase_ind_results.json'),
+        "history_json":    os.path.join(_BASE, 'staircase_ind_history.json'),
+        "snap_dir":        _SNAP_DIR_IND,
+        "last_csv_config": os.path.join(_BASE, 'last_csv_ind.json'),
     },
     "US": {
-        "cache":         us_cache,
-        "default_csv":   os.path.join(_PROJECT_ROOT, 'data', 'sp500.csv'),
-        "default_label": "S&P 500",
-        "suffix":        "",
-        "currency":      "$",
-        "benchmark":     "^GSPC",
-        "bench_fb":      None,
-        "results_json":  os.path.join(_BASE, 'staircase_us_results.json'),
-        "history_json":  os.path.join(_BASE, 'staircase_us_history.json'),
+        "cache":           us_cache,
+        "default_csv":     os.path.join(_PROJECT_ROOT, 'data', 'sp500.csv'),
+        "default_label":   "S&P 500",
+        "suffix":          "",
+        "currency":        "$",
+        "benchmark":       "^GSPC",
+        "bench_fb":        None,
+        "results_json":    os.path.join(_BASE, 'staircase_us_results.json'),
+        "history_json":    os.path.join(_BASE, 'staircase_us_history.json'),
+        "snap_dir":        _SNAP_DIR_US,
+        "last_csv_config": os.path.join(_BASE, 'last_csv_us.json'),
     },
 }
 
@@ -145,15 +156,37 @@ def _normalise_df(df, sym=None):
     return df
 
 
+# ── CSV source helpers ────────────────────────────────────────────────────────
+
+def _get_active_source(market: str):
+    """Returns (filepath, display_name, is_default)."""
+    cfg = MARKET_CFG[market]
+    lcc = cfg.get("last_csv_config")
+    if lcc and os.path.exists(lcc):
+        try:
+            with open(lcc) as f:
+                c = json.load(f)
+            fp = c.get("path", "")
+            if fp and os.path.exists(fp):
+                return fp, c.get("name", os.path.basename(fp)), False
+        except (json.JSONDecodeError, OSError):
+            pass
+    return cfg["default_csv"], cfg["default_label"], True
+
+
 # ── Symbol loader ─────────────────────────────────────────────────────────────
 
-def _load_symbols(market: str) -> list[dict]:
+def _load_symbols(market: str, custom_csv=None) -> list[dict]:
     cfg  = MARKET_CFG[market]
-    path = cfg["default_csv"]
+    path = custom_csv or cfg["default_csv"]
     if not os.path.exists(path):
         return []
     try:
-        df = pd.read_csv(path)
+        try:
+            df = pd.read_csv(path, encoding='utf-8-sig')
+        except Exception:
+            df = pd.read_csv(path, encoding='latin-1')
+        df.columns = [c.lstrip('﻿').strip() for c in df.columns]
         cols = {c.lower().strip(): c for c in df.columns}
         col  = next((cols[k] for k in ('symbol', 'ticker', 'symbols') if k in cols), None)
         sec_col = next((cols[k] for k in ('gics sector', 'sector', 'industry') if k in cols), None)
@@ -173,7 +206,8 @@ def _load_symbols(market: str) -> list[dict]:
 
 # ── Core detection function ───────────────────────────────────────────────────
 
-def _detect_staircase(yf_sym: str, df: pd.DataFrame, bench_close: pd.Series) -> dict | None:
+def _detect_staircase(yf_sym: str, df: pd.DataFrame, bench_close: pd.Series,
+                      min_bars: int = 250, rs_bars: int = 63) -> dict | None:
     """
     Detect rising staircase pattern on a single stock's DataFrame.
     Returns a result dict if the pattern is found, None otherwise.
@@ -200,7 +234,7 @@ def _detect_staircase(yf_sym: str, df: pd.DataFrame, bench_close: pd.Series) -> 
         low    = df['Low'].dropna()
         volume = df['Volume'].fillna(0)
 
-        if len(close) < 250:
+        if len(close) < min_bars:
             return None
 
         curr_price = float(close.iloc[-1])
@@ -283,11 +317,11 @@ def _detect_staircase(yf_sym: str, df: pd.DataFrame, bench_close: pd.Series) -> 
 
         # ── RS vs benchmark (ratio-of-relatives, 63-day) ─────────────────────
         rs_val = None
-        if bench_close is not None and len(close) >= 63:
+        if bench_close is not None and len(close) >= rs_bars:
             try:
                 bc = bench_close.reindex(close.index).ffill().bfill()
-                s_ret = (float(close.iloc[-1]) / float(close.iloc[-63])) - 1
-                b_ret = (float(bc.iloc[-1])    / float(bc.iloc[-63]))    - 1
+                s_ret = (float(close.iloc[-1]) / float(close.iloc[-rs_bars])) - 1
+                b_ret = (float(bc.iloc[-1])    / float(bc.iloc[-rs_bars]))    - 1
                 if (1 + b_ret) != 0:
                     rs_val = round(((1 + s_ret) / (1 + b_ret) - 1) * 100, 2)
             except Exception:
@@ -363,20 +397,42 @@ def _detect_staircase(yf_sym: str, df: pd.DataFrame, bench_close: pd.Series) -> 
 
 # ── Background scan ───────────────────────────────────────────────────────────
 
-def run_scan(market: str):
+def run_scan(market: str, timeframe: str = "1d", custom_csv=None):
     try:
-        _run_inner(market)
+        _run_inner(market, timeframe, custom_csv)
     except Exception as e:
         traceback.print_exc()
         _set(active=False, stage="error", error=str(e)[:120])
 
 
-def _run_inner(market: str):
-    cfg = MARKET_CFG[market]
+def _drop_incomplete_bar(df: pd.DataFrame, interval: str) -> pd.DataFrame:
+    """Drop the last bar if it's the current incomplete week (Mon–Fri only)."""
+    if interval != "1wk" or df is None or df.empty:
+        return df
+    today = date.today()
+    if today.weekday() >= 5:  # Sat/Sun — last week is complete, keep all
+        return df
+    last_idx = df.index[-1]
+    last_date = last_idx.date() if hasattr(last_idx, 'date') else last_idx
+    if hasattr(last_date, 'isocalendar'):
+        last_iso = last_date.isocalendar()
+        today_iso = today.isocalendar()
+        if last_iso[0] == today_iso[0] and last_iso[1] == today_iso[1]:
+            return df.iloc[:-1]
+    return df
+
+
+def _run_inner(market: str, timeframe: str = "1d", custom_csv=None):
+    cfg  = MARKET_CFG[market]
+    tfcfg = TIMEFRAMES.get(timeframe, TIMEFRAMES["1d"])
+    lookback_days = tfcfg["lookback_days"]
+    min_bars      = tfcfg["min_bars"]
+    rs_bars       = tfcfg["rs_bars"]
+
     _set(active=True, market=market, processed=0, total=0,
          stage="loading", error=None)
 
-    tickers  = _load_symbols(market)
+    tickers  = _load_symbols(market, custom_csv)
     yf_syms  = [t['yf_sym'] for t in tickers]
     sym_meta = {t['yf_sym']: t for t in tickers}
     _set(total=len(yf_syms))
@@ -386,11 +442,12 @@ def _run_inner(market: str):
     bench_close = None
     for bsym in filter(None, [cfg["benchmark"], cfg.get("bench_fb")]):
         data, _ = cfg["cache"].get_price_history_bulk(
-            [bsym], interval='1d', lookback_days=500,
+            [bsym], interval=timeframe, lookback_days=lookback_days,
             progress_callback=lambda *a: None,
         )
         bdf = _normalise_df(data.get(bsym), bsym)
-        if bdf is not None and 'Close' in bdf.columns and len(bdf) >= 63:
+        if bdf is not None and 'Close' in bdf.columns and len(bdf) >= rs_bars:
+            bdf = _drop_incomplete_bar(bdf, timeframe)
             bench_close = bdf['Close'].dropna()
             if getattr(bench_close.index, 'tz', None):
                 bench_close.index = bench_close.index.tz_localize(None)
@@ -400,12 +457,12 @@ def _run_inner(market: str):
     # ── Bulk fetch ────────────────────────────────────────────────────────────
     _set(stage="fetching")
     price_data, fetch_report = cfg["cache"].get_price_history_bulk(
-        yf_syms, interval='1d', lookback_days=500,
+        yf_syms, interval=timeframe, lookback_days=lookback_days,
         progress_callback=lambda i, t, s: _set(processed=i, total=t),
     )
     price_data_asof = latest_bar_date(price_data)
     _ch, _yf = fetch_report["from_cache"], fetch_report["fetched"]
-    print(f"[Staircase/{market}] {len(yf_syms)} syms | Cache:{_ch} | YF:{_yf}")
+    print(f"[Staircase/{market}/{timeframe}] {len(yf_syms)} syms | Cache:{_ch} | YF:{_yf}")
 
     # ── Screen ────────────────────────────────────────────────────────────────
     _set(stage="screening", processed=0)
@@ -417,8 +474,11 @@ def _run_inner(market: str):
         df     = _normalise_df(df_raw, yf_sym)
         if df is None or df.empty:
             continue
+        df = _drop_incomplete_bar(df, timeframe)
+        if df is None or df.empty:
+            continue
 
-        result = _detect_staircase(yf_sym, df, bench_close)
+        result = _detect_staircase(yf_sym, df, bench_close, min_bars=min_bars, rs_bars=rs_bars)
         if result is None:
             continue
 
@@ -444,21 +504,26 @@ def _run_inner(market: str):
         results = []
 
     last_time     = datetime.now().strftime("%d-%b-%Y %H:%M:%S")
+    snap_dir      = cfg["snap_dir"]
     snap_filename = f"staircase_{market.lower()}_{uuid.uuid4().hex}.json"
+    source_name   = os.path.basename(custom_csv) if custom_csv else cfg["default_label"]
 
     payload = {
         "stocks":         results,
         "time":           last_time,
         "market":         market,
+        "timeframe":      timeframe,
+        "tf_label":       tfcfg["label"],
         "scanned_count":  len(yf_syms),
         "passed_count":   len(results),
         "price_data_asof":price_data_asof,
         "cache_hits":     _ch,
         "yf_fetches":     _yf,
         "params":         PARAMS,
+        "source":         source_name,
     }
 
-    with open(os.path.join(_SNAP_DIR, snap_filename), 'w') as f:
+    with open(os.path.join(snap_dir, snap_filename), 'w') as f:
         json.dump(payload, f, default=str)
     with open(cfg["results_json"], 'w') as f:
         json.dump(payload, f, default=str)
@@ -468,6 +533,8 @@ def _run_inner(market: str):
     history.insert(0, {
         "time":           last_time,
         "market":         market,
+        "timeframe":      timeframe,
+        "tf_label":       tfcfg["label"],
         "count":          len(results),
         "scanned_count":  len(yf_syms),
         "price_data_asof":price_data_asof,
@@ -477,11 +544,11 @@ def _run_inner(market: str):
     })
     history = history[:HISTORY_LIMIT]
 
-    # Prune old snapshots
+    # Prune old snapshots in this market's dedicated directory
     keep = {h["snapshot_file"] for h in history if h.get("snapshot_file")}
-    for fn in os.listdir(_SNAP_DIR):
+    for fn in os.listdir(snap_dir):
         if fn not in keep:
-            try: os.remove(os.path.join(_SNAP_DIR, fn))
+            try: os.remove(os.path.join(snap_dir, fn))
             except OSError: pass
 
     with open(cfg["history_json"], 'w') as f:
@@ -510,41 +577,105 @@ def _load_results(market: str) -> dict:
     return {}
 
 
-# ── Routes ────────────────────────────────────────────────────────────────────
+# ── Shared render helper ──────────────────────────────────────────────────────
 
-@staircase_bp.route("/staircase-screener", methods=["GET", "POST"])
-def staircase_view():
-    market = request.args.get("market", request.form.get("market", "IND")).upper()
-    if market not in MARKET_CFG: market = "IND"
-
-    if request.method == "POST":
-        if not _get()["active"]:
-            t = threading.Thread(target=run_scan, args=(market,), daemon=True)
-            t.start()
-        return redirect(url_for("staircase.staircase_view", market=market, scanning=1))
-
+def _render_staircase(market: str, template: str):
     data     = _load_results(market)
     history  = _load_history(market)
     prog     = _get()
-    currency = MARKET_CFG[market]["currency"]
-
+    cfg      = MARKET_CFG[market]
+    _, active_name, is_default = _get_active_source(market)
     return render_template(
-        "staircase_screener.html",
-        stocks            = data.get("stocks", []),
-        last_time         = data.get("time"),
-        scanned_count     = data.get("scanned_count", 0),
-        passed_count      = data.get("passed_count", 0),
-        price_data_asof   = data.get("price_data_asof"),
-        cache_hits        = data.get("cache_hits", 0),
-        yf_fetches        = data.get("yf_fetches", 0),
-        params            = data.get("params", PARAMS),
-        market            = market,
-        currency          = currency,
-        history           = history,
-        is_scanning       = prog["active"] and prog["market"] == market,
-        scan_error        = prog.get("error") if not prog["active"] else None,
-        restored          = request.args.get("restored") == "1",
+        template,
+        stocks          = data.get("stocks", []),
+        last_time       = data.get("time"),
+        last_tf         = data.get("timeframe", "1d"),
+        tf_label        = data.get("tf_label", "Daily"),
+        timeframes      = TIMEFRAMES,
+        scanned_count   = data.get("scanned_count", 0),
+        passed_count    = data.get("passed_count", 0),
+        price_data_asof = data.get("price_data_asof"),
+        cache_hits      = data.get("cache_hits", 0),
+        yf_fetches      = data.get("yf_fetches", 0),
+        params          = data.get("params", PARAMS),
+        market          = market,
+        currency        = cfg["currency"],
+        history         = history,
+        is_scanning     = prog["active"] and prog["market"] == market,
+        scan_error      = prog.get("error") if not prog["active"] else None,
+        restored        = request.args.get("restored") == "1",
+        has_last_csv    = not is_default,
+        active_file     = active_name,
+        source          = data.get("source", cfg["default_label"]),
     )
+
+
+def _handle_post(market: str, view_fn: str):
+    timeframe = request.form.get("timeframe", "1d")
+    if timeframe not in TIMEFRAMES: timeframe = "1d"
+
+    custom_csv = None
+    cfg = MARKET_CFG[market]
+    uploaded = request.files.get("custom_csv")
+    if uploaded and uploaded.filename:
+        fname     = secure_filename(uploaded.filename)
+        save_path = os.path.join(_BASE, f"uploaded_{market.lower()}_{fname}")
+        uploaded.save(save_path)
+        with open(cfg["last_csv_config"], 'w') as f:
+            json.dump({"path": save_path, "name": fname}, f)
+        custom_csv = save_path
+    elif request.form.get("use_last_csv") == "1":
+        fp, _, is_def = _get_active_source(market)
+        if fp and os.path.exists(fp) and not is_def:
+            custom_csv = fp
+
+    if not _get()["active"]:
+        threading.Thread(target=run_scan, args=(market, timeframe, custom_csv), daemon=True).start()
+    return redirect(url_for(f"staircase.{view_fn}", scanning=1))
+
+
+# ── Routes ────────────────────────────────────────────────────────────────────
+
+@staircase_bp.route("/staircase-screener-india", methods=["GET", "POST"])
+def staircase_india_view():
+    if request.method == "POST":
+        return _handle_post("IND", "staircase_india_view")
+    return _render_staircase("IND", "staircase_screener_india.html")
+
+
+@staircase_bp.route("/staircase-screener-us", methods=["GET", "POST"])
+def staircase_us_view():
+    if request.method == "POST":
+        return _handle_post("US", "staircase_us_view")
+    return _render_staircase("US", "staircase_screener_us.html")
+
+
+@staircase_bp.route("/staircase-screener-india/restore/<snap>", methods=["POST"])
+def staircase_restore_india(snap):
+    safe = os.path.basename(snap)
+    path = os.path.join(MARKET_CFG["IND"]["snap_dir"], safe)
+    if not os.path.exists(path):
+        return redirect(url_for("staircase.staircase_india_view"))
+    try:
+        with open(path) as f: payload = json.load(f)
+        with open(MARKET_CFG["IND"]["results_json"], 'w') as f:
+            json.dump(payload, f, default=str)
+    except Exception: pass
+    return redirect(url_for("staircase.staircase_india_view", restored=1))
+
+
+@staircase_bp.route("/staircase-screener-us/restore/<snap>", methods=["POST"])
+def staircase_restore_us(snap):
+    safe = os.path.basename(snap)
+    path = os.path.join(MARKET_CFG["US"]["snap_dir"], safe)
+    if not os.path.exists(path):
+        return redirect(url_for("staircase.staircase_us_view"))
+    try:
+        with open(path) as f: payload = json.load(f)
+        with open(MARKET_CFG["US"]["results_json"], 'w') as f:
+            json.dump(payload, f, default=str)
+    except Exception: pass
+    return redirect(url_for("staircase.staircase_us_view", restored=1))
 
 
 @staircase_bp.route("/staircase-screener/progress")
@@ -552,19 +683,15 @@ def staircase_progress():
     return jsonify(_get())
 
 
-@staircase_bp.route("/staircase-screener/restore/<snap>", methods=["POST"])
-def staircase_restore(snap):
+@staircase_bp.route("/staircase-screener/clear-source", methods=["POST"])
+def staircase_clear_source():
     market = request.form.get("market", "IND").upper()
-    safe   = os.path.basename(snap)
-    path   = os.path.join(_SNAP_DIR, safe)
-    if not os.path.exists(path):
-        return redirect(url_for("staircase.staircase_view", market=market))
-    try:
-        with open(path) as f: payload = json.load(f)
-        with open(MARKET_CFG[market]["results_json"], 'w') as f:
-            json.dump(payload, f, default=str)
-    except Exception: pass
-    return redirect(url_for("staircase.staircase_view", market=market, restored=1))
+    cfg = MARKET_CFG.get(market, MARKET_CFG["IND"])
+    lcc = cfg.get("last_csv_config")
+    if lcc and os.path.exists(lcc):
+        try: os.remove(lcc)
+        except OSError: pass
+    return jsonify({"status": "ok"})
 
 
 @staircase_bp.route("/staircase-screener/export")
@@ -579,3 +706,21 @@ def staircase_export():
     pd.DataFrame(stocks).to_csv(tmp, index=False)
     return send_file(tmp, as_attachment=True,
                      download_name=f"Staircase_{market}_{ts}.csv")
+
+
+@staircase_bp.route("/staircase-screener", methods=["GET", "POST"])
+def staircase_view():
+    """Legacy route — redirect to dedicated market pages."""
+    market = request.args.get("market", request.form.get("market", "IND")).upper()
+    if market == "US":
+        return redirect(url_for("staircase.staircase_us_view"))
+    return redirect(url_for("staircase.staircase_india_view"))
+
+
+@staircase_bp.route("/staircase-screener/restore/<snap>", methods=["POST"])
+def staircase_restore(snap):
+    """Legacy restore — redirect to market-specific restore."""
+    market = request.form.get("market", "IND").upper()
+    if market == "US":
+        return redirect(url_for("staircase.staircase_restore_us", snap=snap), code=307)
+    return redirect(url_for("staircase.staircase_restore_india", snap=snap), code=307)

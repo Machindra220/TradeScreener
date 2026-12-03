@@ -1,4 +1,5 @@
-{% extends 'base_authenticated.html' %}
+﻿{% extends 'base_authenticated.html' %}
+{% block title %}Volar Stage2 — India{% endblock %}
 {% block content %}
 <style>
     .filter-chip {
@@ -26,7 +27,7 @@
     .dark .filter-chip:hover {
         color: rgb(165 180 252);
     }
-    .filter-chip.active {
+    .filter-chip[data-active="true"] {
         background: rgb(79 70 229);
         border-color: rgb(79 70 229);
         color: white;
@@ -51,9 +52,15 @@
     #runScanLabel { position: relative; z-index: 1; }
 </style>
 <div class="max-w-7xl mx-auto px-4 py-8">
-    <div class="flex flex-wrap justify-between items-start gap-4 mb-8">
+    <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🚀 IND VOLAR Stage 2</h2>
+            <div class="flex items-center gap-3 flex-wrap">
+              <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🚀 IND VOLAR Stage 2</h2>
+              <a href="/stage-analysis-guide"
+                 class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border border-emerald-300 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition-colors">
+                📊 Stage Guide
+              </a>
+            </div>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase tracking-widest flex flex-wrap gap-x-2 gap-y-1">
                 <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_processed_time|default('N/A') }}</span></span>
                 <span class="text-gray-300 dark:text-slate-700">|</span>
@@ -175,14 +182,26 @@
 
     <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
         <div class="flex flex-wrap items-center gap-2">
-            <button type="button" class="filter-chip active" data-filter="all" onclick="applyRsFilter(this)">All</button>
-            <button type="button" class="filter-chip" data-filter="high-rs" onclick="applyRsFilter(this)">🏆 RS ≥ 90</button>
-            <button type="button" class="filter-chip" data-filter="rising" onclick="applyRsFilter(this)">🔥 Rising RS (5-scan)</button>
-            <button type="button" class="filter-chip" data-filter="new" onclick="applyRsFilter(this)" title="Entered the shortlist for the first time this scan — the earliest possible signal, before any 5-scan trend can exist">🆕 New Entrants</button>
-            <button type="button" class="filter-chip" data-filter="big-mover" onclick="applyRsFilter(this)" title="Jumped 15+ places in rank since the previous scan">⚡ Big Movers</button>
+            <button type="button" class="filter-chip" data-active="true" data-filter="all" onclick="applyRsFilter(this)">All</button>
+            <button type="button" class="filter-chip" data-active="false" data-filter="high-rs" onclick="applyRsFilter(this)">🏆 RS ≥ 90</button>
+            <button type="button" class="filter-chip" data-active="false" data-filter="rising" onclick="applyRsFilter(this)">🔥 Rising RS (5-scan)</button>
+            <button type="button" class="filter-chip" data-active="false" data-filter="new" onclick="applyRsFilter(this)" title="Entered the shortlist for the first time this scan — the earliest possible signal, before any 5-scan trend can exist">🆕 New Entrants</button>
+            <button type="button" class="filter-chip" data-active="false" data-filter="big-mover" onclick="applyRsFilter(this)" title="Jumped 15+ places in rank since the previous scan">⚡ Big Movers</button>
+            <button type="button" class="filter-chip" data-active="false" data-filter="rs-accel" onclick="applyRsFilter(this)" title="RS(21d) > RS(63d): outperformance is building short-term — stock not yet extended">📈 RS Accelerating</button>
+            <button type="button" class="filter-chip" data-active="false" data-filter="early-stage" onclick="applyRsFilter(this)" title="RS accelerating + price ≤15% above EMA200 — early move, still near base">🌱 Early Stage</button>
+            <button type="button" class="filter-chip" data-active="false" data-filter="rank-climbing" onclick="applyRsFilter(this)" title="Rank improved in every recorded scan — consistently moving up the list">🚀 Rank Climbing</button>
             {% if compare_mode %}
-            <button type="button" class="filter-chip" data-filter="consistent" onclick="applyRsFilter(this)">⭐ Consistent Leaders</button>
+            <button type="button" class="filter-chip" data-active="false" data-filter="consistent" onclick="applyRsFilter(this)">⭐ Consistent Leaders</button>
             {% endif %}
+        </div>
+        <!-- EMA Dist% range filter -->
+        <div class="flex items-center gap-2 mt-2">
+            <label class="text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-wider whitespace-nowrap">EMA Dist% ≤</label>
+            <input type="range" id="emaDistSliderInd" min="1" max="60" value="60" step="1"
+                   oninput="setEmaDistMax(this.value)"
+                   class="w-28 accent-indigo-600 cursor-pointer">
+            <span id="emaDistValInd" class="text-[10px] font-black text-indigo-600 dark:text-indigo-400 tabular-nums w-10">Any</span>
+            <button onclick="resetEmaDistInd()" class="text-[9px] text-gray-400 hover:text-indigo-600 transition">✕</button>
         </div>
         <div class="flex flex-wrap items-center gap-3">
             <input id="symbolSearch" type="text" placeholder="🔎 Filter symbol…"
@@ -198,7 +217,7 @@
 
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
         <table class="min-w-full text-left text-xs" id="volarTable">
-            <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10">
+            <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
                     <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Rank <span class="sort-arrow"></span></th>
                     <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" title="Change in scan rank vs. the previous run">Rank Δ <span class="sort-arrow"></span></th>
@@ -207,18 +226,39 @@
                     <th data-sortable data-type="number" data-default-sort="desc" onclick="sortTable(this)" class="sortable-th px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center" title="Relative Strength percentile within today's Stage-2 shortlist (not the full Nifty 500)">RS %tile <span class="sort-arrow"></span></th>
                     <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums">VOLAR <span class="sort-arrow"></span></th>
                     <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums">Perf % <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" title="RS(21d) − RS(63d): positive means short-term outperformance is accelerating">RS Accel <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" title="How far price is above EMA200 — lower = closer to base, less extended">EMA Dist% <span class="sort-arrow"></span></th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
+            <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
                 {% for stock in stocks %}
-                <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 {% if stock.is_consistent %}bg-yellow-50/50 dark:bg-yellow-500/10{% endif %}"
+                <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 {% if stock.is_consistent %}bg-yellow-50/50 dark:bg-yellow-500/10{% endif %}"
                     data-rs="{{ stock.rs_percentile|default(0) }}"
                     data-rising="{{ 'true' if stock.rs_up else 'false' }}"
                     data-consistent="{{ 'true' if stock.is_consistent else 'false' }}"
                     data-new="{{ 'true' if stock.rank_status == 'new' else 'false' }}"
                     data-bigmover="{{ 'true' if (stock.rank_status == 'up' and stock.rank_diff >= 15) else 'false' }}"
+                    data-rs-accel="{{ stock.rs_accel if stock.rs_accel is not none else '' }}"
+                    data-ema-dist="{{ stock.ema_dist_pct if stock.ema_dist_pct is not none else '' }}"
+                    data-rank-h="{{ stock.rank_h|join(',') if stock.rank_h else '' }}"
                     data-symbol="{{ (stock.symbol_clean if stock.symbol_clean else stock.symbol)|lower }}">
-                    <td data-sort="{{ stock.rank }}" class="px-6 py-4 font-bold text-gray-400 dark:text-slate-500 tabular-nums">{{ stock.rank }}</td>
+                    <td data-sort="{{ stock.rank }}" class="px-6 py-4 font-bold text-gray-400 dark:text-slate-500 tabular-nums">
+                        {{ stock.rank }}
+                        {% if stock.rs_up %}<span class="ml-1" title="RS %tile rising every scan — double momentum signal">🔥</span>{% endif %}
+                        {% if stock.rank_h and stock.rank_h|length > 1 %}
+                        <div class="flex items-center gap-[3px] mt-1" title="Rank across last {{ stock.rank_h|length }} scans: {{ stock.rank_h|join(' → ') }}">
+                            {% for r in stock.rank_h %}
+                            <span class="text-[8px] font-black tabular-nums
+                                {% if not loop.first %}
+                                    {% if r < stock.rank_h[loop.index0 - 1] %}text-emerald-500 dark:text-emerald-400
+                                    {% elif r > stock.rank_h[loop.index0 - 1] %}text-red-400
+                                    {% else %}text-gray-300 dark:text-slate-600{% endif %}
+                                {% else %}text-gray-300 dark:text-slate-600{% endif %}">{{ r }}</span>
+                            {% if not loop.last %}<span class="text-[7px] text-gray-300 dark:text-slate-700">›</span>{% endif %}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </td>
                     <td data-sort="{{ stock.rank_diff if stock.rank_status != 'new' else 99999 }}" class="px-6 py-4">
                         {% if stock.rank_status == 'new' %}
                             <span class="text-[9px] px-2 py-1 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-300 rounded font-bold uppercase">New</span>
@@ -229,31 +269,18 @@
                         {% endif %}
                     </td>
                     <td data-sort="{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}" class="px-6 py-4 font-black text-indigo-700 dark:text-indigo-300">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-1.5">
-                               <span><a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}" class="hover:underline">{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}</a></span>
-                                <!-- <span>{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}</span> -->
-                                <button type="button" onclick="copyTicker(this, '{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}')" class="copy-ticker-btn p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors" title="Copy Ticker">
-                                    <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
-                                </button>
-                                {% if stock.is_consistent %}
-                                    <span class="text-[9px] px-1.5 py-0.5 bg-yellow-100 dark:bg-yellow-500/15 text-yellow-700 dark:text-yellow-300 rounded-md uppercase font-bold border border-yellow-200 dark:border-yellow-700/40">Leader ⭐</span>
-                                {% endif %}
-                            </div>
-
-                            <div class="flex items-center gap-1">
-                                <button onclick="addToFavorites('{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}')" 
-                                        class="text-gray-300 dark:text-slate-600 hover:text-yellow-400 dark:hover:text-yellow-300 transition focus:outline-none"
-                                        title="Add to Watchlist">
-                                    ⭐
-                                </button>
-                                
-                                <button onclick="openStrategyModal('{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}')" 
-                                        class="text-gray-300 dark:text-slate-600 hover:text-blue-500 dark:hover:text-blue-400 transition focus:outline-none" 
-                                        title="Add to Strategy">
-                                    ⭐
-                                </button>
-                            </div>
+                        <div class="flex items-center gap-1.5">
+                            <a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}" class="hover:underline">{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}</a>
+                            <button type="button" onclick="copyTicker(this, '{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}')" class="copy-ticker-btn p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors" title="Copy Ticker">
+                                <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+                            </button>
+                            <button type="button" onclick="addToFavorites(this, '{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}', {{ stock.price }})"
+                                    class="p-1 text-slate-400 hover:text-amber-500 rounded transition-colors" title="Add to India Watchlist">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"></path></svg>
+                            </button>
+                            {% if stock.is_consistent %}
+                                <span class="text-[9px] px-1.5 py-0.5 bg-yellow-100 dark:bg-yellow-500/15 text-yellow-700 dark:text-yellow-300 rounded-md uppercase font-bold border border-yellow-200 dark:border-yellow-700/40">Leader ⭐</span>
+                            {% endif %}
                         </div>
                     </td>
 
@@ -293,12 +320,32 @@
                             {% for p in stock.perf_h %}{{ p }}{% if not loop.last %}, {% endif %}{% endfor %}
                         </div>
                     </td>
+
+                    <td data-sort="{{ stock.rs_accel if stock.rs_accel is not none else -9999 }}" class="px-6 py-4 text-right tabular-nums">
+                        {% if stock.rs_accel is not none %}
+                            <span class="font-black text-xs {% if stock.rs_accel > 0 %}text-emerald-600 dark:text-emerald-400{% elif stock.rs_accel < 0 %}text-red-500 dark:text-red-400{% else %}text-gray-400{% endif %}">
+                                {% if stock.rs_accel > 0 %}+{% endif %}{{ stock.rs_accel }}
+                            </span>
+                        {% else %}
+                            <span class="text-gray-300 dark:text-slate-600">—</span>
+                        {% endif %}
+                    </td>
+
+                    <td data-sort="{{ stock.ema_dist_pct if stock.ema_dist_pct is not none else 9999 }}" class="px-6 py-4 text-right tabular-nums">
+                        {% if stock.ema_dist_pct is not none %}
+                            <span class="font-bold text-xs {% if stock.ema_dist_pct <= 10 %}text-emerald-600 dark:text-emerald-400{% elif stock.ema_dist_pct <= 20 %}text-amber-600 dark:text-amber-400{% else %}text-red-500 dark:text-red-400{% endif %}">
+                                {{ stock.ema_dist_pct }}%
+                            </span>
+                        {% else %}
+                            <span class="text-gray-300 dark:text-slate-600">—</span>
+                        {% endif %}
+                    </td>
                 </tr>
                 {% endfor %}
 
                 {% if not stocks %}
                 <tr>
-                    <td colspan="7" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
+                    <td colspan="9" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
                         No stocks found. Upload a CSV and run the scan.
                     </td>
                 </tr>
@@ -310,7 +357,7 @@
     <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
         <h3 class="text-[10px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-2">🕒 Last 5 Scans History</h3>
         {% if history %}
-        <div class="divide-y divide-gray-50 dark:divide-slate-800">
+        <div class="divide-y divide-gray-200 dark:divide-slate-800">
             {% for entry in history %}
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 px-1 hover:bg-gray-50/70 dark:hover:bg-slate-800/40 rounded-lg transition">
                 <span class="text-[9px] font-black text-blue-500 dark:text-blue-400 uppercase whitespace-nowrap w-[130px] shrink-0">{{ entry.time }}</span>
@@ -338,31 +385,6 @@
         {% else %}
         <p class="text-xs text-gray-400 dark:text-slate-500 italic">No historical data available in this session.</p>
         {% endif %}
-    </div>
-</div>
-
-<div id="strategyModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 w-80 shadow-2xl border border-gray-100 dark:border-slate-800">
-        <h3 class="text-xs font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-4">Select Strategy</h3>
-        <input type="hidden" id="modalSymbol">
-        
-        <select id="strategySelect" class="w-full text-xs font-bold p-3 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-100 dark:border-slate-700 rounded-xl mb-4 focus:ring-2 focus:ring-blue-500 outline-none">
-            <option value="volar_stage_2">Volar Stage 2</option>
-            <option value="swing_high">Swing High</option>
-            <option value="breakout">Breakout</option>
-        </select>
-
-        <div class="flex flex-col gap-2">
-            <button onclick="submitToStrategy()" class="bg-blue-600 text-white py-3 rounded-xl text-[10px] font-black uppercase hover:bg-blue-700 transition">
-                Add to Selected
-            </button>
-            <button onclick="createNewStrategy()" class="text-blue-600 dark:text-blue-400 py-2 text-[10px] font-bold uppercase hover:underline">
-                + Create New Strategy
-            </button>
-            <button onclick="closeStrategyModal()" class="text-gray-400 dark:text-slate-500 py-2 text-[10px] font-bold uppercase hover:text-gray-600 dark:hover:text-slate-300">
-                Cancel
-            </button>
-        </div>
     </div>
 </div>
 
@@ -404,7 +426,7 @@ function sortTable(th) {
         return nextDir === 'asc' ? cmp : -cmp;
     });
     rows.forEach(row => tbody.appendChild(row));
-    applyRsFilter(document.querySelector('.filter-chip.active') || document.querySelector('.filter-chip'));
+    applyRsFilter(document.querySelector('.filter-chip[data-active="true"]') || document.querySelector('.filter-chip'));
 }
 
 // Quick RS-momentum filters — client-side only, so switching views is instant
@@ -412,11 +434,12 @@ function sortTable(th) {
 let currentFilter = 'all';
 let currentSearch = '';
 let currentLimit = 50;
+let currentEmaDistMax = null;
 
 function applyRsFilter(btn) {
     if (btn) {
-        document.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        document.querySelectorAll('.filter-chip').forEach(b => { b.dataset.active = 'false'; });
+        btn.dataset.active = 'true';
         currentFilter = btn.dataset.filter;
     }
     renderVisibility();
@@ -435,16 +458,41 @@ function setShowLimit(val, btnEl) {
     renderVisibility();
 }
 
+function setEmaDistMax(val) {
+    val = parseInt(val);
+    currentEmaDistMax = val >= 60 ? null : val;
+    document.getElementById('emaDistValInd').textContent = currentEmaDistMax === null ? 'Any' : val + '%';
+    renderVisibility();
+}
+
+function resetEmaDistInd() {
+    currentEmaDistMax = null;
+    document.getElementById('emaDistSliderInd').value = 60;
+    document.getElementById('emaDistValInd').textContent = 'Any';
+    renderVisibility();
+}
+
 function renderVisibility() {
     const rows = document.querySelectorAll('#volarTable tbody tr[data-symbol]');
     let shown = 0;
     rows.forEach(row => {
         let matchesFilter = true;
-        if (currentFilter === 'high-rs') matchesFilter = parseFloat(row.dataset.rs) >= 90;
-        else if (currentFilter === 'rising') matchesFilter = row.dataset.rising === 'true';
-        else if (currentFilter === 'consistent') matchesFilter = row.dataset.consistent === 'true';
-        else if (currentFilter === 'new') matchesFilter = row.dataset.new === 'true';
-        else if (currentFilter === 'big-mover') matchesFilter = row.dataset.bigmover === 'true';
+        if      (currentFilter === 'high-rs')    matchesFilter = parseFloat(row.dataset.rs) >= 90;
+        else if (currentFilter === 'rising')      matchesFilter = row.dataset.rising === 'true';
+        else if (currentFilter === 'consistent')  matchesFilter = row.dataset.consistent === 'true';
+        else if (currentFilter === 'new')         matchesFilter = row.dataset.new === 'true';
+        else if (currentFilter === 'big-mover')   matchesFilter = row.dataset.bigmover === 'true';
+        else if (currentFilter === 'rs-accel')      matchesFilter = parseFloat(row.dataset.rsAccel) > 0;
+        else if (currentFilter === 'early-stage')   matchesFilter = parseFloat(row.dataset.rsAccel) > 0 && parseFloat(row.dataset.emaDist) <= 15;
+        else if (currentFilter === 'rank-climbing') {
+            const rh = row.dataset.rankH ? row.dataset.rankH.split(',').map(Number) : [];
+            matchesFilter = rh.length > 1 && rh.every((v, i) => i === 0 || v < rh[i - 1]);
+        }
+
+        if (matchesFilter && currentEmaDistMax !== null) {
+            const d = parseFloat(row.dataset.emaDist);
+            matchesFilter = !isNaN(d) && d <= currentEmaDistMax;
+        }
 
         const matchesSearch = !currentSearch || row.dataset.symbol.includes(currentSearch);
         const withinLimit = currentLimit === 'all' || shown < currentLimit;
@@ -571,60 +619,21 @@ setButtonScanning(true);
 pollButtonProgress();
 {% endif %}
 
-function addToFavorites(symbol) {
-    const formData = new FormData();
-    formData.append('symbol', symbol);
-    formData.append('csrf_token', '{{ csrf_token }}');
-
-    // Change URL to /add-favorite-us for the US template
-    fetch('/add-favorite-india', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        alert(data.message);
-    });
+function addToFavorites(btn, symbol, price) {
+    const fd = new FormData();
+    fd.append('symbol', symbol);
+    fd.append('added_price', price);
+    fd.append('csrf_token', '{{ csrf_token }}');
+    fetch('/add-favorite-india', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => {
+            if (d.status === 'success') {
+                btn.classList.add('text-amber-500');
+                btn.querySelector('svg').setAttribute('fill', 'currentColor');
+                btn.title = 'Added to India Watchlist';
+            }
+        }).catch(() => {});
 }
 
-function openStrategyModal(symbol) {
-    document.getElementById('modalSymbol').value = symbol;
-    document.getElementById('strategyModal').classList.remove('hidden');
-}
-
-function closeStrategyModal() {
-    document.getElementById('strategyModal').classList.add('hidden');
-}
-
-function createNewStrategy() {
-    const newName = prompt("Enter New Strategy Name:");
-    if (newName) {
-        const select = document.getElementById('strategySelect');
-        const option = document.createElement('option');
-        option.value = newName.toLowerCase().replace(/\s+/g, '_');
-        option.text = newName;
-        select.add(option);
-        select.value = option.value;
-    }
-}
-
-function submitToStrategy() {
-    const symbol = document.getElementById('modalSymbol').value;
-    const strategy = document.getElementById('strategySelect').value;
-    const strategyName = document.getElementById('strategySelect').options[document.getElementById('strategySelect').selectedIndex].text;
-    
-    const formData = new FormData();
-    formData.append('symbol', symbol);
-    formData.append('strategy', strategyName);
-    formData.append('market', window.location.pathname.includes('-us') ? 'us' : 'india');
-    formData.append('csrf_token', '{{ csrf_token }}');
-
-    fetch('/add-to-strategy', { method: 'POST', body: formData })
-    .then(res => res.json())
-    .then(data => {
-        alert(data.message);
-        closeStrategyModal();
-    });
-}
 </script>
 {% endblock %}

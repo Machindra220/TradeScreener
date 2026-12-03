@@ -50,7 +50,10 @@ def _update_progress(index, total, symbol):
 @minervini_bp.route("/minervini-ind/progress")
 def minervini_progress():
     with _progress_lock:
-        return jsonify(dict(_progress))
+        d = dict(_progress)
+        d["pct"] = d.get("percent", 0)
+        d["processed"] = d.get("current", 0)
+        return jsonify(d)
 
 
 # --- Source resolution (three-mode: default / uploaded / pinned) -------
@@ -68,7 +71,14 @@ def _get_active_source():
 
 
 def _load_symbols(filepath):
-    df_input = pd.read_csv(filepath) if filepath.lower().endswith('.csv') else pd.read_excel(filepath)
+    if filepath.lower().endswith('.csv'):
+        try:
+            df_input = pd.read_csv(filepath, encoding='utf-8-sig')
+        except Exception:
+            df_input = pd.read_csv(filepath, encoding='latin-1')
+    else:
+        df_input = pd.read_excel(filepath)
+    df_input.columns = [str(c).lstrip('﻿').strip() for c in df_input.columns]
     col_name = 'Symbol' if 'Symbol' in df_input.columns else 'symbol'
     return [str(s).strip().upper() + ".NS" for s in df_input[col_name].dropna().unique()]
 
@@ -157,7 +167,11 @@ def _run_scan_and_save(filepath, source_name):
 
     with open(RESULTS_JSON, 'w') as f:
         json.dump({
-            'stocks': enriched,
+            # 'stocks' contains only passes_all=True — used by Signal Convergence
+            # so that non-qualifying stocks don't inflate convergence counts.
+            'stocks': [s for s in enriched if s.get('passes_all')],
+            # 'all_stocks' keeps the full ranked list for the Minervini page display.
+            'all_stocks': enriched,
             'time': last_processed_time,
             'source': source_name,
             'scanned_count': scanned_count,
@@ -237,7 +251,9 @@ def minervini_process():
     if os.path.exists(RESULTS_JSON):
         with open(RESULTS_JSON, 'r') as f:
             cache = json.load(f)
-            stocks = cache.get('stocks', [])
+            # Prefer all_stocks (full ranked list) for page display; fall back to
+            # stocks for old cached JSON files written before this split was added.
+            stocks = cache.get('all_stocks') or cache.get('stocks', [])
             last_processed_time = cache.get('time')
             source_name = cache.get('source', 'Cached Scan')
             scanned_count = cache.get('scanned_count', 0)
@@ -284,6 +300,7 @@ def minervini_process():
         price_data_asof=price_data_asof,
         stale_count=stale_count,
         stale_sample=stale_sample,
+        is_scanning=_progress.get("running", False),
     )
 
 
@@ -312,10 +329,13 @@ def restore_minervini_snapshot(snapshot_id):
                     break
 
         rs80_count = sum(1 for s in restored_records if s.get('rs_pass'))
+        # restored_records may be a full list (old snapshots) or passes_all-only
+        qualifying = [s for s in restored_records if s.get('passes_all')]
 
         with open(RESULTS_JSON, 'w') as f:
             json.dump({
-                'stocks': restored_records,
+                'stocks':     qualifying if qualifying else restored_records,
+                'all_stocks': restored_records,
                 'time': restored_time,
                 'source': restored_source,
                 'scanned_count': scanned_count,

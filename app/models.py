@@ -4,7 +4,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, date, timezone
 from itsdangerous import URLSafeTimedSerializer
 from flask import current_app
-# from sqlalchemy import DateTime
+from sqlalchemy import event
 
 
 class User(UserMixin, db.Model):
@@ -15,6 +15,7 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(128), nullable=False)
 
     trades = db.relationship('Trade', backref='user', lazy=True)
+    strategies = db.relationship('Strategy', backref='user', lazy=True)
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password, method='pbkdf2:sha256')
@@ -50,7 +51,14 @@ class Trade(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     status = db.Column(db.String(10), nullable=False, default="Open")
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    strategy_tag = db.Column(db.String(50), nullable=True)   # ✅ New column for strategy tag
+    strategy_tag = db.Column(db.String(50), nullable=True)
+    # Risk management fields (synced from Trade Playbook)
+    stop_loss      = db.Column(db.Float, nullable=True)
+    target_1       = db.Column(db.Float, nullable=True)
+    target_2       = db.Column(db.Float, nullable=True)
+    signal_sources = db.Column(db.Text,  nullable=True)   # JSON list of screener names
+    playbook_id    = db.Column(db.Integer, nullable=True) # ref to playbook trades.id
+    market         = db.Column(db.String(10), nullable=True, default="India")  # 'India' or 'US'
     entries = db.relationship('TradeEntry', backref='trade', lazy=True)
     exits = db.relationship('TradeExit', backref='trade', lazy=True)
     @property
@@ -86,8 +94,8 @@ class TradeEntry(db.Model):
     price = db.Column(db.Float, nullable=False)
     date = db.Column(db.Date, nullable=False)
     trade_id = db.Column(db.Integer, db.ForeignKey('trades.id'), nullable=False)
-    invested_amount = db.Column(db.Numeric, nullable=False, server_default=db.FetchedValue())
-    note = db.Column(db.Text)  # ✅ Trade entry Note
+    invested_amount = db.Column(db.Numeric, nullable=True)
+    note = db.Column(db.Text)
 
 class TradeExit(db.Model):
     __tablename__ = 'trade_exits'
@@ -96,8 +104,22 @@ class TradeExit(db.Model):
     price = db.Column(db.Float, nullable=False)
     date = db.Column(db.Date, nullable=False)
     trade_id = db.Column(db.Integer, db.ForeignKey('trades.id'), nullable=False)
-    exit_amount = db.Column(db.Numeric, nullable=False, server_default=db.FetchedValue())
-    note = db.Column(db.Text)  # ✅ Trade Exit Note
+    exit_amount = db.Column(db.Numeric, nullable=True)
+    note = db.Column(db.Text)
+
+
+@event.listens_for(TradeEntry, 'before_insert')
+@event.listens_for(TradeEntry, 'before_update')
+def _compute_invested(mapper, connection, target):
+    if target.price is not None and target.quantity is not None:
+        target.invested_amount = round(float(target.price) * float(target.quantity), 2)
+
+
+@event.listens_for(TradeExit, 'before_insert')
+@event.listens_for(TradeExit, 'before_update')
+def _compute_exit(mapper, connection, target):
+    if target.price is not None and target.quantity is not None:
+        target.exit_amount = round(float(target.price) * float(target.quantity), 2)
 
 class Resource(db.Model):
     __tablename__ = 'resources'  # ✅ Match your actual table name
@@ -119,12 +141,16 @@ class DayNote(db.Model):
     summary = db.Column(db.String(255), nullable=False)
     content = db.Column(db.Text, nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    note_type = db.Column(db.String(50), nullable=True, default='General')
+    tag = db.Column(db.String(200), nullable=True)
+    updated_at = db.Column(db.DateTime, nullable=True)
     images = db.relationship('NoteImage', backref='note', cascade='all, delete-orphan')
 
 class NoteImage(db.Model):
     __tablename__ = 'note_images'
     id = db.Column(db.Integer, primary_key=True)
     filename = db.Column(db.String(255), nullable=False)
+    original_filename = db.Column(db.String(255), nullable=True)
     note_id = db.Column(db.Integer, db.ForeignKey('day_notes.id'))
 
 
@@ -134,10 +160,13 @@ class Watchlist(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
     stock_name = db.Column(db.String(50), nullable=False)
-    target_price = db.Column(db.Numeric(10, 2), nullable=False)
-    stop_loss = db.Column(db.Numeric(10, 2), nullable=False)
-    expected_move = db.Column(db.Numeric(10, 2), nullable=False)
-    setup_type = db.Column(db.String(30), nullable=False)
+    market = db.Column(db.String(10), nullable=False, default='India')   # 'India' or 'US'
+    added_price = db.Column(db.Numeric(10, 2), nullable=True)
+    # kept nullable for backward-compat with old rows
+    target_price = db.Column(db.Numeric(10, 2), nullable=True)
+    stop_loss = db.Column(db.Numeric(10, 2), nullable=True)
+    expected_move = db.Column(db.Numeric(10, 2), nullable=True)
+    setup_type = db.Column(db.String(30), nullable=True)
     confidence = db.Column(db.String(10))
     date_added = db.Column(db.Date, nullable=False, default=date.today)
     notes = db.Column(db.Text)
@@ -231,3 +260,17 @@ class EPSScreenerResult(db.Model):
 
     def __repr__(self):
         return f"<EPSScreenerResult {self.symbol_clean} @ {self.screener_date}>"
+
+
+class Strategy(db.Model):
+    __tablename__ = 'strategies'
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(50), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (db.UniqueConstraint('name', 'user_id', name='uq_strategy_name_user'),)
+
+    def __repr__(self):
+        return f"<Strategy {self.name}>"

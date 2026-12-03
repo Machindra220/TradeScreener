@@ -1,7 +1,13 @@
 # stats_helpers.py
 
 def calculate_realized_pnl(trade):
-    return sum(x.quantity * x.price for x in trade.exits) - sum(e.quantity * e.price for e in trade.entries)
+    total_entry_qty = sum(e.quantity for e in trade.entries)
+    if total_entry_qty == 0:
+        return 0
+    avg_entry = sum(e.quantity * e.price for e in trade.entries) / total_entry_qty
+    total_exit_qty = sum(x.quantity for x in trade.exits)
+    exit_proceeds  = sum(x.quantity * x.price for x in trade.exits)
+    return round(exit_proceeds - avg_entry * total_exit_qty, 2)
 
 def is_win(trade):
     return calculate_realized_pnl(trade) > 0
@@ -14,16 +20,17 @@ def holding_days(trade):
 def get_equity_curve(trades):
     equity = 0
     peak = 0
-    max_drawdown = 0
+    max_drawdown_pct = 0
     curve = []
     for t in sorted(trades, key=lambda x: x.exit_date):
         pnl = calculate_realized_pnl(t)
         equity += pnl
         peak = max(peak, equity)
-        drawdown = peak - equity
-        max_drawdown = max(max_drawdown, drawdown)
-        curve.append({'date': t.exit_date.strftime('%d-%m-%Y'), 'value': equity})
-    return curve, max_drawdown
+        if peak > 0:
+            drawdown_pct = round(((peak - equity) / peak) * 100, 2)
+            max_drawdown_pct = max(max_drawdown_pct, drawdown_pct)
+        curve.append({'date': t.exit_date.strftime('%d-%m-%Y'), 'value': round(equity, 2)})
+    return curve, max_drawdown_pct
 
 def get_stock_stats(trades, limit=20):
     stats = {}
@@ -44,28 +51,31 @@ def get_stock_stats(trades, limit=20):
     return most_traded, most_profitable
 
 def max_drawdown_trade(trade):
-    """Approximate max drawdown % for a trade using exits."""
+    """Worst exit price vs weighted avg entry, expressed as %."""
     if not trade.entries or not trade.exits:
         return 0
-    entry_price = trade.entries[0].price
-    min_exit_price = min(x.price for x in trade.exits)
-    drawdown = (min_exit_price - entry_price) / entry_price * 100
-    return round(drawdown, 2)
+    total_qty = sum(e.quantity for e in trade.entries)
+    avg_entry = sum(e.quantity * e.price for e in trade.entries) / total_qty if total_qty else 0
+    min_exit  = min(x.price for x in trade.exits)
+    return round((min_exit - avg_entry) / avg_entry * 100, 2) if avg_entry else 0
 
 
 
 def r_multiple(trade, risk_per_share=None):
-    """
-    Calculate R multiple for a trade.
-    risk_per_share: difference between entry and stop-loss.
-    If not provided, assume 4% of entry price as risk.
-    """
+    """R-multiple using weighted avg entry and weighted avg exit prices."""
     if not trade.entries or not trade.exits:
         return 0
-    entry_price = trade.entries[0].price
-    exit_price = trade.exits[-1].price   # last exit
-    risk = risk_per_share or (0.04 * entry_price)
-    reward = exit_price - entry_price
+    total_entry_qty = sum(e.quantity for e in trade.entries)
+    avg_entry = sum(e.quantity * e.price for e in trade.entries) / total_entry_qty if total_entry_qty else 0
+    total_exit_qty = sum(x.quantity for x in trade.exits)
+    avg_exit  = sum(x.quantity * x.price for x in trade.exits) / total_exit_qty if total_exit_qty else 0
+    if risk_per_share:
+        risk = risk_per_share
+    elif getattr(trade, 'stop_loss', None):
+        risk = avg_entry - float(trade.stop_loss)
+    else:
+        risk = 0.04 * avg_entry
+    reward = avg_exit - avg_entry
     return round(reward / risk, 2) if risk else 0
 
 

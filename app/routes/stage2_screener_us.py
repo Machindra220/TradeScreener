@@ -78,9 +78,16 @@ def _get_active_source():
 def _read_ticker_file(filepath):
     ext = os.path.splitext(filepath)[1].lower()
     try:
-        df = pd.read_excel(filepath) if ext in ('.xlsx', '.xls') else pd.read_csv(filepath)
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except UnicodeDecodeError:
+                df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Cannot read file: {e}")
+    df.columns = [str(c).lstrip('﻿ï»¿').strip() for c in df.columns]
     cols = {c.lower().strip(): c for c in df.columns}
     col  = next((cols[k] for k in ('symbol','ticker','symbols','tickers') if k in cols), None)
     if col is None:
@@ -128,16 +135,52 @@ def _normalize_stock(s):
     s.setdefault('rs_h',        [])
     s.setdefault('rs_up',       False)
     s.setdefault('ma200_ext',   1.0)
-    s.setdefault('rs_at_52wh',   False)
+    s.setdefault('rs_at_52wh',  False)
     s.setdefault('ma50',        0.0)
     s.setdefault('ma200',       0.0)
+    s.setdefault('up_weeks_pct',  None)
+    s.setdefault('vol_expanding', None)
+    s.setdefault('wkly_score',    '—')
     return s
 
 
 # ── Core screening function ───────────────────────────────────────────────────
 
+def _weekly_strength(wdf: pd.DataFrame | None) -> dict:
+    """
+    Compute weekly conviction signals from weekly OHLCV data.
+    Returns up_weeks_pct, vol_expanding, wkly_score (Strong/Moderate/Weak).
+    Uses last 13 weeks; volume expansion = avg(last 4w) > avg(prior 4w).
+    """
+    empty = {"up_weeks_pct": None, "vol_expanding": None, "wkly_score": "—"}
+    if wdf is None or wdf.empty or len(wdf) < 8:
+        return empty
+    if not {'Open', 'Close', 'Volume'}.issubset(wdf.columns):
+        return empty
+    wdf = wdf.tail(13).copy()
+    up_weeks = int((wdf['Close'] > wdf['Open']).sum())
+    up_pct   = round(up_weeks / len(wdf) * 100, 1)
+
+    vol = wdf['Volume'].fillna(0)
+    vol_expanding = None
+    if len(vol) >= 8:
+        vol_expanding = float(vol.iloc[-4:].mean()) > float(vol.iloc[-8:-4].mean())
+
+    score_pts = 0
+    if up_pct >= 60:  score_pts += 1
+    if up_pct >= 70:  score_pts += 1
+    if vol_expanding: score_pts += 1
+
+    if   score_pts >= 3: wkly_score = "💪 Strong"
+    elif score_pts >= 1: wkly_score = "📈 Moderate"
+    else:                wkly_score = "⚠️ Weak"
+
+    return {"up_weeks_pct": up_pct, "vol_expanding": vol_expanding, "wkly_score": wkly_score}
+
+
 def _screen_symbol(symbol: str, df: pd.DataFrame,
-                   bench_close: pd.Series, sector: str) -> dict | None:
+                   bench_close: pd.Series, sector: str,
+                   wdf: pd.DataFrame | None = None) -> dict | None:
     """
     Apply all Minervini Stage 2 conditions plus real RS vs ^GSPC.
 
@@ -265,24 +308,29 @@ def _screen_symbol(symbol: str, df: pd.DataFrame,
         vol_avg = int(vol.rolling(50).mean().iloc[-1]) if len(vol) >= 50 else 0
         curr_vol = int(vol.iloc[-1])
 
+        wkly = _weekly_strength(wdf)
+
         return {
-            "symbol":      symbol,
-            "sector":      sector,
-            "price":       round(curr_price, 2),
-            "retracement": round(((high_52w - curr_price) / high_52w) * 100, 2),
-            "volume":      curr_vol,
-            "vol_avg":     vol_avg,
-            "vol_status":  "🔥" if curr_vol > vol_avg else "Normal",
-            "rs_raw":      rs_raw,       # used for percentile ranking
-            "rs":          0.0,          # percentile rank (1–99), filled after
-            "rs_trend":    rs_trend,
-            "rs_change":   rs_change,
-            "rs_h":        [],           # last 5 RS percentiles across scans (filled after)
-            "rs_up":       False,
-            "rs_at_52wh":  rs_at_52wh,  # True when RS ratio line at a 52-week high
-            "ma200_ext":   round(curr_price / curr_ma200, 3),
-            "ma50":        round(curr_ma50, 2),
-            "ma200":       round(curr_ma200, 2),
+            "symbol":        symbol,
+            "sector":        sector,
+            "price":         round(curr_price, 2),
+            "retracement":   round(((high_52w - curr_price) / high_52w) * 100, 2),
+            "volume":        curr_vol,
+            "vol_avg":       vol_avg,
+            "vol_status":    "🔥" if curr_vol > vol_avg else "Normal",
+            "rs_raw":        rs_raw,
+            "rs":            0.0,
+            "rs_trend":      rs_trend,
+            "rs_change":     rs_change,
+            "rs_h":          [],
+            "rs_up":         False,
+            "rs_at_52wh":    rs_at_52wh,
+            "ma200_ext":     round(curr_price / curr_ma200, 3),
+            "ma50":          round(curr_ma50, 2),
+            "ma200":         round(curr_ma200, 2),
+            "up_weeks_pct":  wkly["up_weeks_pct"],
+            "vol_expanding": wkly["vol_expanding"],
+            "wkly_score":    wkly["wkly_score"],
         }
     except Exception as e:
         print(f"  [Stage2US] Error {symbol}: {e}")
@@ -292,6 +340,14 @@ def _screen_symbol(symbol: str, df: pd.DataFrame,
 # ── Background scan ───────────────────────────────────────────────────────────
 
 def run_scan(source_path, source_name):
+    try:
+        _run_scan_body(source_path, source_name)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        _set_progress(active=False, stage="error", error=f"Scan failed: {e}")
+
+def _run_scan_body(source_path, source_name):
     _set_progress(active=True, processed=0, total=0,
                   current_symbol="", stage="loading_symbols", error=None)
     try:
@@ -318,7 +374,7 @@ def run_scan(source_path, source_name):
     if getattr(bench_close.index, 'tz', None) is not None:
         bench_close.index = bench_close.index.tz_localize(None)
 
-    # Bulk fetch
+    # Bulk fetch daily prices
     price_data, fetch_report = us_cache.get_price_history_bulk(
         symbols, interval='1d', lookback_days=500,
         progress_callback=lambda i, t, s: _set_progress(
@@ -327,6 +383,12 @@ def run_scan(source_path, source_name):
     price_data_asof = latest_bar_date(price_data)
     _ch, _yf, _fl = (fetch_report['from_cache'], fetch_report['fetched'],
                      fetch_report['failed'])
+
+    # Bulk fetch weekly prices for conviction signals (13 weeks = ~100 days)
+    _set_progress(stage="fetching_weekly")
+    weekly_data, _ = us_cache.get_price_history_bulk(
+        symbols, interval='1wk', lookback_days=120
+    )
 
     print(f"\n[Stage2 US] {source_name}: {len(symbols)} symbols | "
           f"Cache: {_ch} | Fetched: {_yf} | Failed: {len(_fl)}")
@@ -348,8 +410,9 @@ def run_scan(source_path, source_name):
     for i, sym in enumerate(symbols):
         _set_progress(processed=i, current_symbol=sym)
         df   = price_data.get(sym)
+        wdf  = weekly_data.get(sym)
         meta = sym_meta[sym]
-        res  = _screen_symbol(sym, df, bench_close, meta['sector'])
+        res  = _screen_symbol(sym, df, bench_close, meta['sector'], wdf)
         if res:
             raw_results.append(res)
     _set_progress(processed=len(symbols), current_symbol="")

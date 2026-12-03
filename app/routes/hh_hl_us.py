@@ -7,11 +7,17 @@ import requests
 import pandas as pd
 import numpy as np
 import yfinance as yf
-from flask import Blueprint, render_template, request, send_file, jsonify
+from flask import Blueprint, render_template, request, send_file, jsonify, redirect, url_for
 from werkzeug.utils import secure_filename
 from datetime import datetime, date
 
 hh_hl_us_bp = Blueprint("hh_hl_us", __name__)
+
+TF_PARAMS = {
+    "daily":   {"interval":"1d",  "lookback_days":504,  "min_bars":200, "ma_period":200, "ema_span":50, "window":20, "annual_bars":252, "rs_period":63, "rs_lag":20, "label":"Daily"},
+    "weekly":  {"interval":"1wk", "lookback_days":1820, "min_bars":60,  "ma_period":40,  "ema_span":10, "window":8,  "annual_bars":52,  "rs_period":13, "rs_lag":4,  "label":"Weekly"},
+    "monthly": {"interval":"1mo", "lookback_days":1825, "min_bars":36,  "ma_period":12,  "ema_span":5,  "window":4,  "annual_bars":12,  "rs_period":3,  "rs_lag":1,  "label":"Monthly"},
+}
 
 # ── Path anchoring (never os.getcwd()) ──────────────────────────────────────
 _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -130,8 +136,12 @@ def _get_default_symbols(sector_cache):
     """
     if os.path.exists(DEFAULT_CSV):
         try:
-            df = pd.read_csv(DEFAULT_CSV)
-            df.columns = df.columns.str.strip().str.lower()
+            try:
+                df = pd.read_csv(DEFAULT_CSV, encoding='utf-8-sig')
+            except Exception:
+                df = pd.read_csv(DEFAULT_CSV, encoding='latin-1')
+            df.columns = [c.lstrip('﻿').strip() for c in df.columns]
+            df.columns = df.columns.str.lower()
             if 'symbol' in df.columns:
                 sym_col = 'symbol'
                 sec_col = 'sector' if 'sector' in df.columns else None
@@ -191,20 +201,20 @@ def _normalise_df(df, sym=None):
                   ('open','high','low','close','volume') else c for c in df.columns]
     return df
 
-def _analyse_us(symbol, df, sector, bench_close):
+def _analyse_us(symbol, df, sector, bench_close, tf=None):
     """
     Filters:
-      1. Price above 200-SMA
-      2. Higher Low  — min(last 20 bars) > min(prior 20 bars)
-      3. Price above the recent 20-bar low
-      4. Higher High — max(last 20 bars) > max(prior 20 bars) [informational]
+      1. Price above MA (period from tf)
+      2. Higher Low  — min(last W bars) > min(prior W bars)
+      3. Price above the recent W-bar low
+      4. Higher High — max(last W bars) > max(prior W bars) [informational]
 
     Uses window-based min/max comparison instead of single-bar strict pivot.
-    Daily bars rarely satisfy "low < ALL prior 4 bars" strictly, causing
-    zero results. The 20-bar window approach reliably detects swing sequences.
     """
+    if tf is None:
+        tf = TF_PARAMS["daily"]
     try:
-        if df is None or df.empty or len(df) < 200:
+        if df is None or df.empty or len(df) < tf['min_bars']:
             return None
 
         df = _normalise_df(df, symbol)
@@ -218,11 +228,11 @@ def _analyse_us(symbol, df, sector, bench_close):
         high_s = df['High'].dropna()
         low_s  = df['Low'].dropna()
 
-        if len(close) < 200:
+        if len(close) < tf['min_bars']:
             return None
 
         curr_price   = float(close.iloc[-1])
-        ma200_series = close.rolling(window=200).mean()
+        ma200_series = close.rolling(window=tf['ma_period']).mean()
         ma200        = float(ma200_series.iloc[-1])
 
         if pd.isna(ma200) or ma200 == 0:
@@ -232,9 +242,13 @@ def _analyse_us(symbol, df, sector, bench_close):
         if curr_price <= ma200:
             return None
 
+        # ── Filter 1b: Price above EMA (midterm uptrend gate) ────────────
+        ema50 = close.ewm(span=tf['ema_span'], adjust=False).mean().iloc[-1]
+        if curr_price <= ema50:
+            return None
+
         # ── Window-based HH-HL detection ─────────────────────────────────
-        # Compare most recent 20-bar window to prior 20-bar window.
-        W = 20
+        W = tf['window']
         if len(low_s) < W * 2:
             return None
 
@@ -258,9 +272,15 @@ def _analyse_us(symbol, df, sector, bench_close):
         low_window       = low_s.iloc[-W:]
         min_idx          = int(low_window.values.argmin())
         bars_since_pivot = W - 1 - min_idx
+        try:
+            _pd = low_window.index[min_idx]
+            _fmt = "%b '%y" if tf['interval'] == '1mo' else "%b %d"
+            pivot_date_str = _pd.strftime(_fmt)
+        except Exception:
+            pivot_date_str = ""
 
         # ── Metrics ───────────────────────────────────────────────────────
-        high_52w       = float(high_s.tail(252).max()) if len(high_s) >= 60 else float(high_s.max())
+        high_52w       = float(high_s.tail(tf['annual_bars']).max()) if len(high_s) >= tf['min_bars'] // 3 else float(high_s.max())
         retracement    = round((high_52w - curr_price) / high_52w * 100, 2) if high_52w > 0 else 0.0
         sl_percent     = round((curr_price - recent_low) / curr_price * 100, 2)
         ema_dist       = round((curr_price - ma200) / ma200 * 100, 2)
@@ -281,14 +301,16 @@ def _analyse_us(symbol, df, sector, bench_close):
                 common  = cl.reindex(aligned.index).dropna()
                 aligned = aligned.reindex(common.index)
 
-                if len(common) >= 63:
-                    s_ret  = float(common.iloc[-1])  / float(common.iloc[-63])  - 1
-                    b_ret  = float(aligned.iloc[-1]) / float(aligned.iloc[-63]) - 1
+                rsp = tf['rs_period']
+                rsl = tf['rs_lag']
+                if len(common) >= rsp:
+                    s_ret  = float(common.iloc[-1])  / float(common.iloc[-rsp])  - 1
+                    b_ret  = float(aligned.iloc[-1]) / float(aligned.iloc[-rsp]) - 1
                     rs_now = ((1 + s_ret) / (1 + b_ret) - 1) if (1 + b_ret) != 0 else 0.0
 
-                    if len(common) >= 83:
-                        s20   = float(common.iloc[-21])  / float(common.iloc[-84])  - 1
-                        b20   = float(aligned.iloc[-21]) / float(aligned.iloc[-84]) - 1
+                    if len(common) >= rsp + rsl + 1:
+                        s20   = float(common.iloc[-(rsl+1)])  / float(common.iloc[-(rsp+rsl+1)])  - 1
+                        b20   = float(aligned.iloc[-(rsl+1)]) / float(aligned.iloc[-(rsp+rsl+1)]) - 1
                         rs_20 = ((1 + s20) / (1 + b20) - 1) if (1 + b20) != 0 else 0.0
                     else:
                         rs_20 = rs_now
@@ -298,10 +320,12 @@ def _analyse_us(symbol, df, sector, bench_close):
             except Exception as e:
                 print(f"[HHHL-US] RS error {symbol}: {e}")
         else:
-            if len(close) >= 63:
-                rs_score = round((float(close.iloc[-1]) / float(close.iloc[-63]) - 1) * 100, 2)
-                if len(close) >= 83:
-                    rs_20d    = round((float(close.iloc[-21]) / float(close.iloc[-84]) - 1) * 100, 2)
+            rsp = tf['rs_period']
+            rsl = tf['rs_lag']
+            if len(close) >= rsp:
+                rs_score = round((float(close.iloc[-1]) / float(close.iloc[-rsp]) - 1) * 100, 2)
+                if len(close) >= rsp + rsl + 1:
+                    rs_20d    = round((float(close.iloc[-(rsl+1)]) / float(close.iloc[-(rsp+rsl+1)]) - 1) * 100, 2)
                     rs_change = round(rs_score - rs_20d, 2)
 
         rs_trend = ("Accelerating" if rs_change > 3.0
@@ -323,6 +347,7 @@ def _analyse_us(symbol, df, sector, bench_close):
             "rs_trend":         rs_trend,
             "rs_change":        rs_change,
             "bars_since_pivot": bars_since_pivot,
+            "pivot_date":       pivot_date_str,
             "hh_confirmed":     hh_confirmed,
             "is_fresh":         is_fresh,
         }
@@ -332,8 +357,9 @@ def _analyse_us(symbol, df, sector, bench_close):
 
 
 # ── Scan worker ───────────────────────────────────────────────────────────────
-def _run_scan(stock_items, source_name):
+def _run_scan(stock_items, source_name, timeframe='daily'):
     global _progress
+    tf      = TF_PARAMS.get(timeframe, TF_PARAMS['daily'])
     stocks  = []
     total   = len(stock_items)
     symbols = [s['symbol'] for s in stock_items]
@@ -357,8 +383,8 @@ def _run_scan(stock_items, source_name):
         if _US_CACHE_AVAILABLE:
             bench_data, _ = _us_cache.get_price_history_bulk(
                 ["^GSPC"],
-                interval="1d",
-                lookback_days=504,
+                interval=tf["interval"],
+                lookback_days=tf["lookback_days"],
                 progress_callback=lambda i, t, s: None,
             )
             bdf = bench_data.get("^GSPC")
@@ -391,8 +417,8 @@ def _run_scan(stock_items, source_name):
         try:
             price_data, fetch_report = _us_cache.get_price_history_bulk(
                 symbols,
-                interval="1d",
-                lookback_days=504,        # ≈ 2 trading years; enough for 200-bar MA
+                interval=tf["interval"],
+                lookback_days=tf["lookback_days"],
                 progress_callback=_cb,
             )
         except Exception as e:
@@ -422,7 +448,7 @@ def _run_scan(stock_items, source_name):
         # Pass raw df directly — _analyse_us() calls _normalise_df internally.
         # Pre-normalising here caused double _normalise_df (here + inside _analyse_us).
         sector = sec_map.get(sym, "N/A")
-        res    = _analyse_us(sym, raw, sector, bench_close)
+        res    = _analyse_us(sym, raw, sector, bench_close, tf)
         if res:
             passing.append(res)
 
@@ -490,6 +516,7 @@ def _run_scan(stock_items, source_name):
         "yf_fetches":      fetch_report.get("fetched", 0),
         "failed":          len(fetch_report.get("failed", [])),
         "price_data_asof": price_data_asof,
+        "timeframe":       timeframe,
         "stocks":     stocks,
     }
 
@@ -515,6 +542,29 @@ def _run_scan(stock_items, source_name):
             "yf_fetches": fetch_report.get("fetched", 0),
             "failed":     len(fetch_report.get("failed", [])),
         })
+
+def _run_scheduled():
+    """Entry point for the auto-run scheduler (no HTTP context needed)."""
+    filepath, source_name, is_default = _get_active_source()
+    sector_cache = _load_sector_cache()
+    if is_default:
+        items = _get_default_symbols(sector_cache)
+    else:
+        try:
+            df = pd.read_csv(filepath, encoding='latin-1')
+            df.columns = df.columns.str.strip().str.lower()
+            sym_col = next((c for c in df.columns if 'symbol' in c), df.columns[0])
+            sec_col = next((c for c in df.columns if 'sector' in c or 'industry' in c), None)
+            items = [{"symbol": str(r[sym_col]).strip().upper(),
+                      "sector": str(r[sec_col]).strip() if sec_col else "Unknown"}
+                     for _, r in df.iterrows() if str(r[sym_col]).strip()]
+        except Exception:
+            items = _get_default_symbols(sector_cache)
+    with _lock:
+        if _progress.get("running"):
+            return
+        _progress.update({"running": True, "pct": 0, "msg": "Starting…"})
+    threading.Thread(target=_run_scan, args=(items, source_name), daemon=True).start()
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 @hh_hl_us_bp.route("/hh-hl-us/progress")
@@ -564,8 +614,15 @@ def hh_hl_us_view():
                 if os.path.exists(filepath):
                     try:
                         ext   = os.path.splitext(filepath)[1].lower()
-                        df_in = pd.read_excel(filepath) if ext in ('.xlsx','.xls') else pd.read_csv(filepath)
-                        df_in.columns = df_in.columns.str.strip().str.lower()
+                        if ext in ('.xlsx', '.xls'):
+                            df_in = pd.read_excel(filepath)
+                        else:
+                            try:
+                                df_in = pd.read_csv(filepath, encoding='utf-8-sig')
+                            except Exception:
+                                df_in = pd.read_csv(filepath, encoding='latin-1')
+                        df_in.columns = [c.lstrip('﻿').strip() for c in df_in.columns]
+                        df_in.columns = df_in.columns.str.lower()
                         sym_col = 'symbol' if 'symbol' in df_in.columns else df_in.columns[0]
                         sec_col = 'sector' if 'sector' in df_in.columns else None
                         today   = date.today().isoformat()
@@ -580,11 +637,12 @@ def hh_hl_us_view():
                         summary_message = f"❌ File read error: {e}"
 
             if stock_items:
+                timeframe = request.form.get('timeframe', 'daily')
                 with _lock:
                     _progress.update({"pct": 0, "msg": "Starting…", "running": True,
                                       "cache_hits": 0, "yf_fetches": 0, "failed": 0})
                 t = threading.Thread(
-                    target=_run_scan, args=(stock_items, source_name), daemon=True)
+                    target=_run_scan, args=(stock_items, source_name, timeframe), daemon=True)
                 t.start()
                 summary_message = summary_message or \
                     f"🔄 Scan started — {len(stock_items)} tickers queued."
@@ -606,10 +664,15 @@ def hh_hl_us_view():
                 yf_fetches    = cached.get("yf_fetches", 0)
                 failed_count      = cached.get("failed", 0)
                 price_data_asof   = cached.get("price_data_asof")
+                _cached_tf        = cached.get("timeframe", "daily")
             else:
                 stocks = cached
+                _cached_tf = "daily"
         except Exception:
-            pass
+            _cached_tf = "daily"
+    else:
+        _cached_tf = "daily"
+    tf_label = TF_PARAMS.get(_cached_tf, TF_PARAMS['daily'])['label']
 
     # Schema normalisation
     for s in stocks:
@@ -620,6 +683,7 @@ def hh_hl_us_view():
         s.setdefault("rs_trend",        "Steady")
         s.setdefault("sector",          "N/A")
         s.setdefault("bars_since_pivot", 0)
+        s.setdefault("pivot_date",       "")
         s.setdefault("is_fresh",        False)
         s.setdefault("rs_percentile",   0)
 
@@ -685,17 +749,22 @@ def hh_hl_us_view():
         yf_fetches=yf_fetches,
         failed_count=failed_count,
         price_data_asof=price_data_asof,
+        tf_label=tf_label,
+        restored=request.args.get('restored') == '1',
     )
 
-@hh_hl_us_bp.route("/hh-hl-us/restore/<filename>")
+@hh_hl_us_bp.route("/hh-hl-us/restore/<filename>", methods=["POST"])
 def hhhl_us_restore(filename):
-    fpath = os.path.join(HISTORY_DIR, filename)
+    safe  = os.path.basename(filename)
+    fpath = os.path.join(HISTORY_DIR, safe)
     if not os.path.exists(fpath):
-        return "Not found", 404
-    data = json.load(open(fpath))
-    with open(RESULTS_JSON, 'w') as f:
-        json.dump(data, f)
-    return "", 204
+        return redirect(url_for('hh_hl_us.hh_hl_us_view'))
+    try:
+        with open(fpath) as f: data = json.load(f)
+        with open(RESULTS_JSON, 'w') as f: json.dump(data, f)
+    except Exception:
+        pass
+    return redirect(url_for('hh_hl_us.hh_hl_us_view', restored=1))
 
 @hh_hl_us_bp.route("/export-hhhl-us")
 def export_hhhl_us():

@@ -1,4 +1,4 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
 {% block title %}Delivery Surge Screener{% endblock %}
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
@@ -29,22 +29,22 @@
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
         <div class="overflow-x-auto">
             <table class="min-w-full text-left text-xs">
-                <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase">
+                <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase">
                     <tr>
-                        <th class="px-6 py-4">#</th>
-                        <th class="px-6 py-4">Symbol</th>
-                        <th class="px-6 py-4">Price</th>
-                        <th class="px-6 py-4">Change %</th>
-                        <th class="px-6 py-4">Volume</th>
-                        <th class="px-6 py-4">Delivery Spike</th>
-                        <th class="px-6 py-4">ROC (21D)</th>
-                        <th class="px-6 py-4">RS vs Index</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">#</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Symbol</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Price</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Change %</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Volume</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Delivery Spike</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">ROC (21D)</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">RS vs Index</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-50 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
+                <tbody class="divide-y divide-gray-200 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
                     {% for stock in stocks %}
                     {% set clean_symbol = stock.ticker.replace('.NS', '').replace('.BO', '') %}
-                    <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors group">
+                    <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-slate-50/60 dark:even:bg-slate-800/20 group">
                         <td class="px-6 py-4 font-bold text-gray-400 dark:text-slate-500">{{ loop.index }}</td>
                         <td class="px-6 py-4 font-black text-indigo-700 dark:text-indigo-300">
                             <div class="flex items-center gap-2">

@@ -53,6 +53,7 @@ MARKET_CFG = {
     },
 }
 HISTORY_LIMIT = 5
+TL_SOURCE_JSON = {m: os.path.join(UPLOAD_FOLDER, f'trendline_{m.lower()}_source.json') for m in ('US', 'INDIA')}
 
 # ── Progress (shared; market field disambiguates) ─────────────────────────────
 _lock = threading.Lock()
@@ -278,6 +279,13 @@ def _analyse(yf_sym: str, df: pd.DataFrame, suffix: str, market: str = "US") -> 
 
     curr_price = float(df['Close'].iloc[-1])
 
+    # Volume liquidity filter — skip illiquid stocks (20-day avg vol < 100k)
+    if 'Volume' in df.columns:
+        _avg_vol20 = float(df['Volume'].tail(20).mean())
+        _min_vol   = 100_000 if market == "INDIA" else 100_000
+        if _avg_vol20 < _min_vol:
+            return None
+
     # Descending trendline breakout — works for both US and INDIA.
     # detect_trendline_breakout already gates slope > +0.0005×mean_high,
     # so only flat-to-declining resistance lines pass. No extra US gate needed.
@@ -485,26 +493,52 @@ def _analyse_weekly(yf_sym: str, raw_df: pd.DataFrame,
 
 # ── Background scan ────────────────────────────────────────────────────────────
 
+def _active_source(market: str):
+    src_json = TL_SOURCE_JSON[market]
+    if os.path.exists(src_json):
+        try:
+            with open(src_json, 'r') as f:
+                cfg = json.load(f)
+            fp = cfg.get('path', '')
+            if fp and os.path.exists(fp):
+                return fp, cfg.get('name', os.path.basename(fp)), False
+        except (json.JSONDecodeError, OSError):
+            pass
+    return MARKET_CFG[market]["default_csv"], MARKET_CFG[market]["default_label"], True
+
+
+def _symbols_from_path(path: str, market: str) -> list[str]:
+    cfg = MARKET_CFG[market]
+    if path.lower().endswith(('.xlsx', '.xls')):
+        df = pd.read_excel(path)
+    else:
+        try:
+            df = pd.read_csv(path, encoding='utf-8-sig')
+        except UnicodeDecodeError:
+            df = pd.read_csv(path, encoding='latin-1')
+    df.columns = [str(c).lstrip('﻿ï»¿').strip() for c in df.columns]
+    cols = {c.lower(): c for c in df.columns}
+    col  = next((cols[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in cols), None)
+    if col is None:
+        raise ValueError(f"File must have a Symbol or Ticker column. Found: {', '.join(df.columns.tolist())}")
+    out, seen = [], set()
+    for s in df[col].dropna().unique():
+        # Strip $ prefix (some CSVs store symbols as $AAPL); yfinance uses - for sub-classes (BRK.B -> BRK-B)
+        raw = str(s).strip().upper().lstrip('$').replace('.', '-')
+        if raw and raw not in ('SYMBOL', 'TICKER', 'N/A') and raw not in seen:
+            seen.add(raw)
+            out.append(f"{raw}{cfg['suffix']}")
+    if not out:
+        raise ValueError("No symbols found in file.")
+    return out
+
+
 def _load_symbols(market: str) -> list[str]:
-    cfg  = MARKET_CFG[market]
-    path = cfg["default_csv"]
+    path = _active_source(market)[0]
     if not os.path.exists(path):
         return []
     try:
-        df   = pd.read_csv(path)
-        cols = {c.lower().strip(): c for c in df.columns}
-        col  = next((cols[k] for k in ('symbol','ticker','symbols') if k in cols), None)
-        if not col: return []
-        out = []
-        for s in df[col].dropna().unique():
-            raw = str(s).strip().upper()
-            # Strip $ prefix (some CSVs store symbols as $AAPL)
-            raw = raw.lstrip('$')
-            # yfinance uses - not . for sub-classes (BRK.B -> BRK-B)
-            raw = raw.replace('.', '-')
-            if raw and raw not in ('SYMBOL', 'TICKER', 'N/A', ''):
-                out.append(f"{raw}{cfg['suffix']}")
-        return out
+        return _symbols_from_path(path, market)
     except Exception as e:
         print(f"[Trendline] load_symbols error: {e}")
         return []
@@ -529,7 +563,7 @@ def _format_section(rows: list) -> list:
     return df.to_dict(orient="records")
 
 
-def run_scan(market: str, source_name: str, app=None):
+def run_scan(market: str, source_name: str, app=None, symbols=None):
     """
     Entry point for the background scan thread.
     `app` must be passed from the route (captured before the thread starts)
@@ -542,7 +576,7 @@ def run_scan(market: str, source_name: str, app=None):
             from flask import current_app
             app = current_app._get_current_object()
         with app.app_context():
-            _run_scan_inner(market, source_name)
+            _run_scan_inner(market, source_name, symbols)
     except Exception as e:
         import traceback
         print(f"[Trendline/{market}] FATAL THREAD ERROR: {e}")
@@ -550,7 +584,7 @@ def run_scan(market: str, source_name: str, app=None):
         _set(active=False, stage="error", error=str(e)[:120])
 
 
-def _run_scan_inner(market: str, source_name: str):
+def _run_scan_inner(market: str, source_name: str, symbols=None):
     cfg   = MARKET_CFG[market]
     cache = us_cache if market == "US" else ind_cache
     suffix = cfg["suffix"]
@@ -558,7 +592,7 @@ def _run_scan_inner(market: str, source_name: str):
     _set(active=True, market=market, processed=0, total=0, stage="loading", error=None)
     print(f"[Trendline/{market}] Starting scan — market={market} suffix='{suffix}'")
 
-    yf_symbols = _load_symbols(market)
+    yf_symbols = symbols if symbols is not None else _load_symbols(market)
     print(f"[Trendline/{market}] Symbols loaded: {len(yf_symbols)}, first 3: {yf_symbols[:3]}")
     if not yf_symbols:
         _set(active=False, stage="error", error=f"Could not load symbols for {market}")
@@ -789,6 +823,141 @@ def trendline_restore(snapshot_file):
         pass
     return redirect(url_for("trendline_screener.trendline_scan_process",
                             market=market, restored=1))
+
+
+def _render_dedicated(market, template):
+    data     = _load_results(market)
+    sections = data.get("sections", {
+        "both": [], "tl_only": [], "high_52w_only": [],
+        "weekly_dtbreak": [], "weekly_reversal": [],
+    })
+    history = _load_history(market)
+    prog    = _get()
+    _, active_name, is_default = _active_source(market)
+    return render_template(template,
+        is_default_source   = is_default,
+        active_file         = None if is_default else active_name,
+        default_label       = MARKET_CFG[market]["default_label"],
+        both_stocks         = sections.get("both", []),
+        tl_stocks           = sections.get("tl_only", []),
+        high_52w_stocks     = sections.get("high_52w_only", []),
+        weekly_dtbreak      = sections.get("weekly_dtbreak", []),
+        weekly_reversal     = sections.get("weekly_reversal", []),
+        last_processed_time = data.get("time"),
+        source_name         = data.get("source", ""),
+        scanned_count       = data.get("scanned_count", 0),
+        passed_count        = data.get("passed_count", 0),
+        price_data_asof     = data.get("price_data_asof"),
+        cache_hits          = data.get("cache_hits", 0),
+        yf_fetches          = data.get("yf_fetches", 0),
+        market              = market,
+        history             = history,
+        is_scanning         = prog["active"] and prog["market"] == market,
+        scan_error          = prog.get("error") if not prog["active"] else None,
+        restored            = request.args.get("restored") == "1",
+        currency            = MARKET_CFG[market]["currency"],
+    )
+
+
+@trendline_bp.route("/trendline-scan-india", methods=["GET"])
+def trendline_india_view():
+    return _render_dedicated("INDIA", "trendline_screener_india.html")
+
+
+@trendline_bp.route("/trendline-scan-us", methods=["GET"])
+def trendline_us_view():
+    return _render_dedicated("US", "trendline_screener_us.html")
+
+
+def _start_scan_from_request(market: str, view_endpoint: str):
+    if _get()["active"]:
+        return redirect(url_for(view_endpoint, scanning=1))
+
+    file = request.files.get("file")
+    if file and file.filename:
+        from werkzeug.utils import secure_filename
+        filename = secure_filename(file.filename)
+        ext      = os.path.splitext(filename)[1].lower()
+        saved    = os.path.join(UPLOAD_FOLDER, f"uploaded_trendline_{market.lower()}_tickers{ext}")
+        file.save(saved)
+        with open(TL_SOURCE_JSON[market], 'w') as f:
+            json.dump({'path': saved, 'name': filename}, f)
+        path, name = saved, filename
+    elif request.form.get("use_default") == "1":
+        path, name = MARKET_CFG[market]["default_csv"], MARKET_CFG[market]["default_label"]
+    else:
+        path, name, _ = _active_source(market)
+
+    try:
+        if not os.path.exists(path):
+            raise FileNotFoundError(path)
+        symbols = _symbols_from_path(path, market)
+    except Exception as e:
+        _set(active=False, market=market, stage="error", error=f"Could not read {name}: {e}")
+        return redirect(url_for(view_endpoint))
+
+    from flask import current_app
+    _app = current_app._get_current_object()
+    threading.Thread(target=run_scan, args=(market, name, _app, symbols), daemon=True).start()
+    return redirect(url_for(view_endpoint, scanning=1))
+
+
+def _clear_source(market: str):
+    try:
+        if os.path.exists(TL_SOURCE_JSON[market]):
+            os.remove(TL_SOURCE_JSON[market])
+    except OSError:
+        pass
+
+
+@trendline_bp.route("/trendline-scan-india/process", methods=["POST"])
+def trendline_india_process():
+    return _start_scan_from_request("INDIA", "trendline_screener.trendline_india_view")
+
+
+@trendline_bp.route("/trendline-scan-india/clear-source", methods=["POST"])
+def trendline_india_clear_source():
+    _clear_source("INDIA")
+    return redirect(url_for("trendline_screener.trendline_india_view"))
+
+
+@trendline_bp.route("/trendline-scan-us/process", methods=["POST"])
+def trendline_us_process():
+    return _start_scan_from_request("US", "trendline_screener.trendline_us_view")
+
+
+@trendline_bp.route("/trendline-scan-us/clear-source", methods=["POST"])
+def trendline_us_clear_source():
+    _clear_source("US")
+    return redirect(url_for("trendline_screener.trendline_us_view"))
+
+
+@trendline_bp.route("/trendline-scan-india/restore/<snapshot_file>", methods=["POST"])
+def trendline_restore_india(snapshot_file):
+    safe      = os.path.basename(snapshot_file)
+    snap_path = os.path.join(SNAP_DIR, safe)
+    if not os.path.exists(snap_path):
+        return redirect(url_for("trendline_screener.trendline_india_view"))
+    try:
+        with open(snap_path) as f: payload = json.load(f)
+        with open(MARKET_CFG["INDIA"]["results_json"], 'w') as f: json.dump(payload, f)
+    except Exception:
+        pass
+    return redirect(url_for("trendline_screener.trendline_india_view", restored=1))
+
+
+@trendline_bp.route("/trendline-scan-us/restore/<snapshot_file>", methods=["POST"])
+def trendline_restore_us(snapshot_file):
+    safe      = os.path.basename(snapshot_file)
+    snap_path = os.path.join(SNAP_DIR, safe)
+    if not os.path.exists(snap_path):
+        return redirect(url_for("trendline_screener.trendline_us_view"))
+    try:
+        with open(snap_path) as f: payload = json.load(f)
+        with open(MARKET_CFG["US"]["results_json"], 'w') as f: json.dump(payload, f)
+    except Exception:
+        pass
+    return redirect(url_for("trendline_screener.trendline_us_view", restored=1))
 
 
 @trendline_bp.route("/export-trendline-csv")

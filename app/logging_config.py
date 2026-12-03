@@ -4,6 +4,38 @@ import os
 import time
 from flask import request
 
+
+class _WinRotatingFileHandler(RotatingFileHandler):
+    """RotatingFileHandler that works on Windows multi-threaded servers.
+
+    On Windows, os.rename() fails with WinError 32 when another thread still
+    holds the log file open.  We close our own stream first, then retry the
+    rename with a short back-off, and finally fall back to a copy+truncate so
+    rotation never raises an unhandled exception.
+    """
+
+    def rotate(self, source, dest):
+        # Close our handle so Windows allows the rename.
+        if self.stream:
+            self.stream.close()
+            self.stream = None
+        for _ in range(5):
+            try:
+                if os.path.exists(dest):
+                    os.remove(dest)
+                os.rename(source, dest)
+                return
+            except PermissionError:
+                time.sleep(0.05)
+        # Last resort: copy content then truncate in-place.
+        try:
+            import shutil
+            shutil.copy2(source, dest)
+            open(source, 'w').close()
+        except Exception:
+            pass
+
+
 def setup_logging(app):
     # Ensure logs directory exists
     log_dir = os.path.join(os.path.dirname(__file__), '..', 'logs')
@@ -12,7 +44,7 @@ def setup_logging(app):
     # -----------------------
     # General Application Logs
     # -----------------------
-    app_handler = RotatingFileHandler(
+    app_handler = _WinRotatingFileHandler(
         os.path.join(log_dir, "flask_app.log"),
         maxBytes=10*1024*1024, backupCount=5
     )
@@ -24,7 +56,7 @@ def setup_logging(app):
     # -----------------------
     # Error Logs
     # -----------------------
-    error_handler = RotatingFileHandler(
+    error_handler = _WinRotatingFileHandler(
         os.path.join(log_dir, "error.log"),
         maxBytes=5*1024*1024, backupCount=3
     )
@@ -36,7 +68,7 @@ def setup_logging(app):
     # -----------------------
     # Access Logs (HTTP Requests + Status Codes + Latency)
     # -----------------------
-    access_handler = RotatingFileHandler(
+    access_handler = _WinRotatingFileHandler(
         os.path.join(log_dir, "access.log"),
         maxBytes=10*1024*1024, backupCount=5
     )

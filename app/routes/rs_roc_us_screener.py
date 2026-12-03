@@ -45,13 +45,15 @@ def _normalise_df(df, sym=None):
 # Anchor all paths to __file__ so they resolve correctly regardless of where
 # Flask was started — os.getcwd() at module-import time is fragile because the
 # Werkzeug reloader can run in a different working directory (Memory #12).
-_PROJECT_ROOT     = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-UPLOAD_FOLDER     = os.path.join(_PROJECT_ROOT, 'uploads', 'rs_roc_us')
-HISTORY_CACHE_DIR = os.path.join(UPLOAD_FOLDER, 'history_cache')
-SNAPSHOT_DIR      = os.path.join(UPLOAD_FOLDER, 'snapshots')
-RESULTS_JSON      = os.path.join(UPLOAD_FOLDER, 'last_rs_roc_us_results.json')
-HISTORY_JSON      = os.path.join(UPLOAD_FOLDER, 'scan_history_rs_roc_us.json')
-DEFAULT_SP500_CSV = os.path.join(_PROJECT_ROOT, 'data', 'sp500.csv')
+_PROJECT_ROOT       = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+UPLOAD_FOLDER       = os.path.join(_PROJECT_ROOT, 'uploads', 'rs_roc_us')
+HISTORY_CACHE_DIR   = os.path.join(UPLOAD_FOLDER, 'history_cache')
+SNAPSHOT_DIR        = os.path.join(UPLOAD_FOLDER, 'snapshots')
+RESULTS_JSON        = os.path.join(UPLOAD_FOLDER, 'last_rs_roc_us_results.json')
+HISTORY_JSON        = os.path.join(UPLOAD_FOLDER, 'scan_history_rs_roc_us.json')
+LAST_CSV_CONFIG     = os.path.join(UPLOAD_FOLDER, 'last_csv_us_config.json')
+DEFAULT_SP500_CSV   = os.path.join(_PROJECT_ROOT, 'data', 'sp500.csv')
+DEFAULT_SP500_LABEL = "S&P 500 Default (sp500.csv)"
 os.makedirs(UPLOAD_FOLDER,     exist_ok=True)
 os.makedirs(HISTORY_CACHE_DIR, exist_ok=True)
 os.makedirs(SNAPSHOT_DIR,      exist_ok=True)
@@ -78,37 +80,72 @@ def _get_progress():
 
 
 # ---------------------------------------------------------------------------
+# Source-selection
+# ---------------------------------------------------------------------------
+
+def _get_active_source():
+    """Returns (filepath, display_name, is_default)."""
+    if os.path.exists(LAST_CSV_CONFIG):
+        try:
+            with open(LAST_CSV_CONFIG) as f:
+                cfg = json.load(f)
+            fp   = cfg.get('path', '')
+            name = cfg.get('name', os.path.basename(fp))
+            if fp and os.path.exists(fp):
+                return fp, name, False
+        except (json.JSONDecodeError, OSError):
+            pass
+    return DEFAULT_SP500_CSV, DEFAULT_SP500_LABEL, True
+
+
+def _read_ticker_file(filepath):
+    """Read CSV or XLSX; accept Symbol/Ticker column (case-insensitive). BOM-safe."""
+    ext = os.path.splitext(filepath)[1].lower()
+    try:
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except Exception:
+                df = pd.read_csv(filepath, encoding='latin-1')
+    except Exception as e:
+        raise ValueError(f"Could not read file: {e}")
+    df.columns = [c.lstrip('﻿').strip() for c in df.columns]
+    col_map = {c.lower(): c for c in df.columns}
+    sym_col = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
+    if sym_col is None:
+        raise ValueError(f"File must have a Symbol or Ticker column. Found: {', '.join(df.columns.tolist())}")
+    sec_col = next((col_map[k] for k in ('industry', 'sector', 'gics sector') if k in col_map), None)
+    results = []
+    for _, row in df.iterrows():
+        sym = str(row[sym_col]).strip().upper().replace('.', '-')
+        sec = str(row[sec_col]).strip() if sec_col else 'Unknown'
+        if sym:
+            results.append({'Symbol': sym, 'Industry': sec})
+    return results
+
+
+# ---------------------------------------------------------------------------
 # S&P 500 symbol list (local CSV → Wikipedia fallback)
 # ---------------------------------------------------------------------------
 
 def load_sp500_symbols():
     """
-    Load S&P 500 symbols + sector from the static CSV in data/sp500.csv
-    (same file used by the Stage 2 US screener). Falls back to Wikipedia
-    scraping if the CSV is absent, but prints a warning so you know it happened.
-
-    Expected CSV columns: Symbol, Sector (or GICS Sector).
-    Wikipedia-scraped columns are normalised to match.
+    Load symbols from the active source (uploaded file or default sp500.csv).
+    Falls back to Wikipedia scraping if the default CSV is absent.
     """
-    if os.path.exists(DEFAULT_SP500_CSV):
+    source, source_name, is_default = _get_active_source()
+    if os.path.exists(source):
         try:
-            df = pd.read_csv(DEFAULT_SP500_CSV)
-            col_map = {c.lower(): c for c in df.columns}
-            sym_col = col_map.get('symbol', col_map.get('ticker'))
-            sec_col = col_map.get('sector', col_map.get('gics sector', col_map.get('industry')))
-            if sym_col:
-                result = []
-                for _, row in df.iterrows():
-                    sym = str(row[sym_col]).strip().upper().replace('.', '-')
-                    sec = str(row[sec_col]).strip() if sec_col else 'Unknown'
-                    if sym:
-                        result.append({'Symbol': sym, 'Industry': sec})
-                print(f"[RS+ROC] Loaded {len(result)} symbols from {DEFAULT_SP500_CSV}")
-                return result
+            items = _read_ticker_file(source)
+            label = DEFAULT_SP500_LABEL if is_default else os.path.basename(source)
+            print(f"[RS+ROC US] Loaded {len(items)} symbols from {label}")
+            return items
         except Exception as e:
-            print(f"[RS+ROC] Could not read sp500.csv: {e} — trying Wikipedia fallback")
+            print(f"[RS+ROC US] Could not read {source}: {e} — trying Wikipedia fallback")
 
-    print("[RS+ROC] WARNING: sp500.csv not found — fetching from Wikipedia (fragile, internet required)")
+    print("[RS+ROC US] WARNING: sp500.csv not found — fetching from Wikipedia (fragile, internet required)")
     try:
         headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
         response = requests.get(
@@ -215,6 +252,18 @@ def screen_rs_roc(stock_list, price_data, bench_close):
 
             # Stage-2 uptrend filter: price must be above 200-day EMA
             if current_price <= ema200:
+                continue
+
+            # Volume floor: 20-day avg volume >= 50,000 shares
+            if 'Volume' in df.columns:
+                avg_vol = df['Volume'].iloc[-20:].mean()
+                if avg_vol < 50_000:
+                    continue
+
+            # Pullback cap: must be within 40% of 52-week high
+            high_52w = close.iloc[-252:].max() if len(close) >= 252 else close.max()
+            pullback_pct = (high_52w - current_price) / high_52w * 100
+            if pullback_pct >= 40:
                 continue
 
             rs_val = _compute_rs(close, bench_aligned)
@@ -406,6 +455,26 @@ def rs_roc_us_momentum_process():
     if request.method == "POST":
         if _get_progress()["active"]:
             return redirect(url_for('rs_roc_us.rs_roc_us_momentum_process', scanning=1))
+
+        file        = request.files.get('file')
+        use_default = request.form.get('use_default') == '1'
+
+        if file and file.filename != '':
+            from werkzeug.utils import secure_filename
+            filename      = secure_filename(file.filename)
+            ext           = os.path.splitext(filename)[1].lower()
+            save_filename = f"uploaded_us_roc_tickers{ext}"
+            filepath      = os.path.join(UPLOAD_FOLDER, save_filename)
+            file.save(filepath)
+            with open(LAST_CSV_CONFIG, 'w') as f:
+                json.dump({'path': filepath, 'name': filename}, f)
+        elif use_default:
+            try:
+                if os.path.exists(LAST_CSV_CONFIG):
+                    os.remove(LAST_CSV_CONFIG)
+            except OSError:
+                pass
+
         thread = threading.Thread(target=run_scan, daemon=True)
         thread.start()
         return redirect(url_for('rs_roc_us.rs_roc_us_momentum_process', scanning=1))
@@ -437,6 +506,7 @@ def rs_roc_us_momentum_process():
     history  = _load_history()
     progress = _get_progress()
     is_scanning = progress["active"] or request.args.get('scanning') == '1'
+    _, active_file, is_default_source = _get_active_source()
 
     return render_template(
         "rs_roc_us_momentum.html",
@@ -451,6 +521,9 @@ def rs_roc_us_momentum_process():
         cache_hits=cache_hits,
         yf_fetches=yf_fetches,
         history=history,
+        active_file=active_file,
+        is_default_source=is_default_source,
+        default_label=DEFAULT_SP500_LABEL,
         is_scanning=is_scanning,
         scan_error=progress.get("error"),
         restored=request.args.get('restored') == '1',
@@ -461,6 +534,16 @@ def rs_roc_us_momentum_process():
 @rs_roc_us_bp.route("/rs-roc-us-momentum/progress")
 def rs_roc_us_progress():
     return jsonify(_get_progress())
+
+
+@rs_roc_us_bp.route("/rs-roc-us-momentum/clear-source", methods=["POST"])
+def rs_roc_us_clear_source():
+    try:
+        if os.path.exists(LAST_CSV_CONFIG):
+            os.remove(LAST_CSV_CONFIG)
+    except OSError:
+        pass
+    return redirect(url_for('rs_roc_us.rs_roc_us_momentum_process'))
 
 
 @rs_roc_us_bp.route("/restore-rs-roc-us/<snapshot_file>", methods=["POST"])

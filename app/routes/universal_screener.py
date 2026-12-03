@@ -379,15 +379,42 @@ def _load_symbols(market: str) -> list[dict]:
     if not os.path.exists(path):
         return []
     try:
-        df   = pd.read_csv(path)
-        cols = {c.lower().strip(): c for c in df.columns}
+        try:
+            df = pd.read_csv(path, encoding='utf-8-sig')
+        except Exception:
+            df = pd.read_csv(path, encoding='latin-1')
+        # Strip BOM that some editors add to the first column name
+        df.columns = [c.lstrip('﻿').strip() for c in df.columns]
+        cols = {c.lower(): c for c in df.columns}
         col  = next((cols[k] for k in ('symbol','ticker','symbols') if k in cols), None)
         sec_col = next((cols[k] for k in ('gics sector','sector','industry') if k in cols), None)
         if not col: return []
+
+        # For IND: build sector lookup from the reference file when main CSV has none
+        sector_lookup: dict[str, str] = {}
+        if not sec_col and market == "IND":
+            ref = os.path.join(_PROJECT_ROOT, 'data', 'ind_niftytotalmarket_list_750.csv')
+            try:
+                rdf = pd.read_csv(ref, encoding='utf-8-sig')
+                rdf.columns = [c.lstrip('﻿').strip() for c in rdf.columns]
+                rcols = {c.lower(): c for c in rdf.columns}
+                rsym = rcols.get('symbol')
+                rind = next((rcols[k] for k in ('industry','sector') if k in rcols), None)
+                if rsym and rind:
+                    for _, rr in rdf.iterrows():
+                        sector_lookup[str(rr[rsym]).strip().upper()] = str(rr[rind]).strip()
+            except Exception:
+                pass
+
         out = []
         for _, row in df.iterrows():
             raw = str(row[col]).strip().upper().lstrip('$').replace('.', '-')
-            sec = str(row[sec_col]).strip() if sec_col else 'Unknown'
+            if sec_col:
+                sec = str(row[sec_col]).strip()
+            elif sector_lookup:
+                sec = sector_lookup.get(raw, 'Unknown')
+            else:
+                sec = 'Unknown'
             if raw and raw not in ('SYMBOL', 'TICKER', 'N/A'):
                 out.append({'symbol': raw, 'yf_sym': f"{raw}{cfg['suffix']}", 'sector': sec})
         return out
@@ -601,6 +628,10 @@ def _apply_filters(m: dict, fixed_filters: dict, ma_rules: list) -> tuple[bool, 
     for key, cfg in fixed_filters.items():
         if not cfg.get("enabled", False):
             continue
+        # rs_percentile is a rank computed across the full universe after screening;
+        # it cannot be evaluated per-stock here — handled as a post-loop filter.
+        if key == 'rs_percentile':
+            continue
 
         spec    = FILTER_CATALOGUE.get(key, {})
         ftype   = spec.get("type", "boolean")
@@ -752,6 +783,17 @@ def _run_inner(market: str, config: dict):
             )
         else:
             df_r['rs_percentile'] = 0
+
+        # Apply rs_percentile threshold now that percentile ranks are known
+        rs_cfg = fixed_filters.get('rs_percentile', {})
+        if rs_cfg.get('enabled'):
+            op     = rs_cfg.get('op', '>=')
+            thresh = float(rs_cfg.get('val', 0))
+            ops    = {'>=': lambda a, b: a >= b, '<=': lambda a, b: a <= b,
+                      '>':  lambda a, b: a >  b, '<':  lambda a, b: a <  b}
+            fn = ops.get(op, ops['>='])
+            df_r = df_r[df_r['rs_percentile'].apply(lambda v: fn(v, thresh))]
+
         df_r.sort_values('rs_percentile', ascending=False, inplace=True)
         results = df_r.to_dict(orient='records')
     else:
@@ -896,7 +938,7 @@ def universal_view():
     history = _load_history()
     saved   = _load_saved()
 
-    # Reconstruct last config for pre-filling the form
+    # Reconstruct last config for pre-filling the form (filters, columns, MA rules).
     last_config = data.get("config", {})
 
     return render_template(
@@ -959,9 +1001,30 @@ def universal_save_config():
     return jsonify({"status": "ok", "name": safe})
 
 
+@universal_bp.route("/universal-screener/delete-config", methods=["POST"])
+def universal_delete_config():
+    key = request.form.get("key", "").strip()
+    if not key:
+        return jsonify({"status": "error", "message": "Key required"})
+    safe = os.path.basename(key)
+    path = os.path.join(_SAVED_DIR, f"{safe}.json")
+    if not os.path.exists(path):
+        return jsonify({"status": "error", "message": "Config not found"})
+    try:
+        os.remove(path)
+        return jsonify({"status": "ok"})
+    except OSError as e:
+        return jsonify({"status": "error", "message": str(e)})
+
+
 @universal_bp.route("/universal-screener/guide")
 def universal_guide():
     return render_template("universal_screener_guide.html")
+
+
+@universal_bp.route("/trading-basics")
+def trading_basics():
+    return render_template("trading_basics_view.html")
 
 
 @universal_bp.route("/universal-screener/export")

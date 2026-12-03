@@ -10,36 +10,36 @@
 <div id="weinstein-root-workspace" class="w-full max-w-[1900px] mx-auto px-3 py-4 space-y-3">
 
     <!-- Header Glass Block -->
-    <div class="backdrop-blur-md bg-white/10 dark:bg-slate-950/40 border border-white/20 dark:border-slate-800/50 px-4 py-3 rounded-xl flex items-center justify-between shadow-md flex-wrap gap-2">
+    <div class="backdrop-blur-md bg-white/80 dark:bg-slate-950/40 border border-gray-200 dark:border-slate-800/50 px-4 py-3 rounded-xl flex items-center justify-between shadow-md flex-wrap gap-2">
         <div class="flex items-center gap-3 flex-wrap">
             <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
             <h3 class="text-xs font-black text-slate-900 dark:text-gray-200 uppercase tracking-wider">📈 Weinstein Stage Analysis</h3>
-            <select id="screenerStrategyDropdown" onchange="onScreenerStrategyChanged(this.value)" class="bg-slate-900 text-slate-200 text-[11px] font-bold border border-slate-700/60 rounded-md px-2.5 py-1 focus:outline-none focus:border-indigo-500 cursor-pointer">
+            <select id="screenerStrategyDropdown" onchange="onScreenerStrategyChanged(this.value)" class="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[11px] font-bold border border-slate-300 dark:border-slate-700/60 rounded-md px-2.5 py-1 focus:outline-none focus:border-indigo-500 cursor-pointer">
                 <!-- populated client-side based on the active market -->
             </select>
             <label for="symbolFileUpload" title="Load a CSV/Excel file with a 'Symbol' column and browse it with ◀ ▶"
-                   class="bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-700/50 font-black text-[10px] uppercase px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                   class="bg-cyan-50 dark:bg-cyan-600/20 hover:bg-cyan-100 dark:hover:bg-cyan-600/30 text-cyan-700 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-700/50 font-black text-[10px] uppercase px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
                 📄 <span id="uploadSymbolsLabel">Upload Symbols</span>
             </label>
             <input type="file" id="symbolFileUpload" accept=".csv,.xlsx,.xls" class="hidden" onchange="handleSymbolFileUpload(this.files[0])">
-            <span id="customListBadge" class="hidden items-center gap-2 text-[10px] font-black bg-cyan-950 text-cyan-300 px-2.5 py-1.5 rounded-md border border-cyan-800/50">
+            <span id="customListBadge" class="hidden items-center gap-2 text-[10px] font-black bg-cyan-100 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300 px-2.5 py-1.5 rounded-md border border-cyan-300 dark:border-cyan-800/50">
                 📄 <span id="customListName"></span>
                 <button onclick="clearCustomSymbolList()" title="Clear custom list, go back to screener" class="text-cyan-400 hover:text-cyan-100 font-black">✕</button>
             </span>
             <button id="rsScannerBtn" onclick="toggleRsScanner()" title="Rank the current screener list by weekly relative-strength growth vs the benchmark"
-                    class="bg-violet-600/20 hover:bg-violet-600/30 text-violet-300 border border-violet-700/50 font-black text-[10px] uppercase px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                    class="bg-violet-50 dark:bg-violet-600/20 hover:bg-violet-100 dark:hover:bg-violet-600/30 text-violet-700 dark:text-violet-300 border border-violet-300 dark:border-violet-700/50 font-black text-[10px] uppercase px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
                 🏆 <span id="rsScannerLabel">RS Strength Scan</span>
             </button>
         </div>
-        <div id="carouselIndexDisplay" class="text-[10px] font-black bg-indigo-950 text-indigo-400 px-3 py-1 rounded-md tracking-widest border border-indigo-800/50">
+        <div id="carouselIndexDisplay" class="text-[10px] font-black bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-400 px-3 py-1 rounded-md tracking-widest border border-indigo-300 dark:border-indigo-800/50">
             [ 0 / 0 ]
         </div>
     </div>
 
     <!-- RS Strength Scanner results (hidden until a scan runs) -->
-    <div id="rsScannerPanel" class="hidden bg-violet-950/20 border border-violet-800/40 rounded-xl px-4 py-3">
+    <div id="rsScannerPanel" class="hidden bg-violet-50 dark:bg-violet-950/20 border border-violet-300 dark:border-violet-800/40 rounded-xl px-4 py-3">
         <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
-            <h4 class="text-[11px] font-black text-violet-300 uppercase tracking-wider">🏆 Strongest Stocks This Week (Weekly RS vs Benchmark)</h4>
+            <h4 class="text-[11px] font-black text-violet-700 dark:text-violet-300 uppercase tracking-wider">🏆 Strongest Stocks This Week (Weekly RS vs Benchmark)</h4>
             <span id="rsScannerSummary" class="text-[10px] font-bold text-gray-400 uppercase"></span>
         </div>
         <div id="rsScannerList" class="flex flex-wrap gap-2"></div>
@@ -125,32 +125,32 @@
             <div id="lPaneB" class="pane-legend"></div>
         </div>
 
-        <div id="carouselErrorBanner" class="hidden bg-red-950/80 border-t border-red-800/60 text-red-300 text-[12px] font-semibold px-4 py-2 flex items-center justify-between gap-3">
+        <div id="carouselErrorBanner" class="hidden bg-red-50 dark:bg-red-950/80 border-t border-red-400 dark:border-red-800/60 text-red-700 dark:text-red-300 text-[12px] font-semibold px-4 py-2 flex items-center justify-between gap-3">
             <span class="flex items-center gap-2"><span class="text-red-400">⚠</span><span id="carouselErrorText">Something went wrong.</span></span>
             <button onclick="document.getElementById('carouselErrorBanner').classList.add('hidden')" class="text-red-400 hover:text-red-200 font-black px-2">✕</button>
         </div>
     </div>
 
     <!-- Stage Checklist / Trade Candidate Panel -->
-    <div id="signalPanel" class="hidden bg-gradient-to-b from-emerald-950/40 to-slate-900 border border-emerald-800/40 rounded-xl px-4 py-3">
+    <div id="signalPanel" class="hidden bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 rounded-xl px-4 py-3">
         <div class="flex items-center justify-between mb-2 flex-wrap gap-1">
-            <h4 class="text-[11px] font-black text-emerald-300 uppercase tracking-wider">✅ Points Supporting A Trade</h4>
+            <h4 class="text-[11px] font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">✅ Points Supporting A Trade</h4>
             <span id="signalScore" class="text-[10px] font-bold text-gray-400 uppercase"></span>
         </div>
-        <ul id="signalList" class="space-y-1.5 text-[12px] text-gray-300 list-none"></ul>
+        <ul id="signalList" class="space-y-1.5 text-[12px] text-gray-700 dark:text-gray-300 list-none"></ul>
         <p id="signalEmpty" class="hidden text-[12px] text-gray-500 italic">No supporting points confirmed right now — see the risk flags below.</p>
 
-        <div id="riskBlock" class="hidden mt-3 pt-3 border-t border-gray-800/60">
-            <h4 class="text-[11px] font-black text-red-300 uppercase tracking-wider mb-2">⚠️ Points Against / Risk Flags</h4>
-            <ul id="riskList" class="space-y-1.5 text-[12px] text-gray-400 list-none"></ul>
+        <div id="riskBlock" class="hidden mt-3 pt-3 border-t border-gray-200 dark:border-gray-800/60">
+            <h4 class="text-[11px] font-black text-red-700 dark:text-red-300 uppercase tracking-wider mb-2">⚠️ Points Against / Risk Flags</h4>
+            <ul id="riskList" class="space-y-1.5 text-[12px] text-gray-600 dark:text-gray-400 list-none"></ul>
         </div>
 
-        <div class="mt-4 pt-4 border-t border-gray-800/60 flex items-center justify-between flex-wrap gap-3">
+        <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-800/60 flex items-center justify-between flex-wrap gap-3">
             <p class="text-[10px] text-gray-500 italic max-w-2xl">Mechanical read of price vs. 30-week MA, detected support/resistance zones, and any recent breakout/breakdown — following Stan Weinstein's Stage Analysis method. Not investment advice; always confirm with your own research before trading.</p>
             <form id="addTradeForm" method="POST" action="{{ url_for('trades.add_trade') }}" class="flex items-center gap-2 flex-shrink-0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="stock_name" id="addTradeStockName" value="">
-                <select name="strategy_tag" id="addTradeStrategyTag" class="bg-slate-900 text-slate-200 text-[10px] font-bold border border-slate-700/60 rounded-md px-2 py-1.5 focus:outline-none focus:border-emerald-500 cursor-pointer">
+                <select name="strategy_tag" id="addTradeStrategyTag" class="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-[10px] font-bold border border-slate-300 dark:border-slate-700/60 rounded-md px-2 py-1.5 focus:outline-none focus:border-emerald-500 cursor-pointer">
                     <option value="Breakout">Breakout</option>
                     <option value="VCP">VCP</option>
                     <option value="Top-Performers">Top-Performers</option>

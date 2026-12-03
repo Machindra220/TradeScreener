@@ -96,9 +96,16 @@ def _get_active_source():
 def _read_ticker_file(filepath):
     ext = os.path.splitext(filepath)[1].lower()
     try:
-        df = pd.read_excel(filepath) if ext in ('.xlsx', '.xls') else pd.read_csv(filepath)
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except Exception:
+                df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Could not read file: {e}")
+    df.columns = [str(c).lstrip('﻿').strip() for c in df.columns]
     col_map = {c.lower(): c for c in df.columns}
     found   = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
     if found is None:
@@ -292,13 +299,20 @@ def run_scan(source_path, source_name):
             if not required_cols.issubset(df.columns):
                 continue
 
-            close  = df['Close'].dropna()
-            high   = df['High'].dropna()
-            low    = df['Low'].dropna()
-            volume = df['Volume'].dropna()
-
-            if len(close) < max(ROC_WINDOW + 2, 22):
+            # Drop rows where ANY required OHLCV column is NaN so that
+            # .iloc[-1] always refers to the same date across all series.
+            # Independent per-column dropna() can misalign them (e.g. if
+            # Volume is NaN on the latest bar, volume.iloc[-1] would point
+            # to the previous day while close.iloc[-1] points to today —
+            # corrupting vol_ratio and closing_pct calculations).
+            df_clean = df[list(required_cols)].dropna()
+            if len(df_clean) < max(ROC_WINDOW + 2, 22):
                 continue
+
+            close  = df_clean['Close']
+            high   = df_clean['High']
+            low    = df_clean['Low']
+            volume = df_clean['Volume']
 
             current_price = float(close.iloc[-1])
             current_high  = float(high.iloc[-1])
@@ -327,9 +341,11 @@ def run_scan(source_path, source_name):
             if closing_pct < CLOSING_PCT_MIN:
                 continue
 
-            # EMA200 Stage-2 filter
-            ema200       = close.ewm(span=200, adjust=False).mean().iloc[-1]
-            above_ema200 = current_price > ema200
+            # EMA100 midterm uptrend hard gate
+            ema100       = close.ewm(span=100, adjust=False).mean().iloc[-1]
+            above_ema200 = current_price > close.ewm(span=200, adjust=False).mean().iloc[-1]
+            if current_price <= ema100:
+                continue
 
             # Price change vs previous close
             prev_price    = float(close.iloc[-2]) if len(close) > 1 else current_price

@@ -37,18 +37,26 @@
              class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold" />
     </div>
 
+    <!-- Market -->
+    <div>
+      <label for="market" class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Market</label>
+      <select name="market" id="market"
+              class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold">
+        <option value="India" {% if (trade.market or 'India') == 'India' %}selected{% endif %}>🇮🇳 India (₹)</option>
+        <option value="US" {% if trade.market == 'US' %}selected{% endif %}>🇺🇸 US ($)</option>
+      </select>
+    </div>
+
     <!-- 📅 Strategy Tag -->
     <div>
       <label for="strategy_tag" class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Strategy Tag</label>
       <select name="strategy_tag"
               id="strategy_tag"
               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold">
-        <option value="Top-Performers" {% if trade.strategy_tag == "Top-Performers" %}selected{% endif %}>Top-Performers</option>
-        <option value="VCP" {% if trade.strategy_tag == "VCP" %}selected{% endif %}>VCP</option>
-        <option value="Delivery Surge" {% if trade.strategy_tag == "Delivery Surge" %}selected{% endif %}>Delivery Surge</option>
-        <option value="Earnings" {% if trade.strategy_tag == "Earnings" %}selected{% endif %}>Earnings</option>
-        <option value="Breakout" {% if trade.strategy_tag == "Breakout" %}selected{% endif %}>Breakout</option>
-        <option value="No Strategy" {% if trade.strategy_tag == "No Strategy" %}selected{% endif %}>No Strategy</option>
+        <option value="">— Select Strategy —</option>
+        {% for s in strategies %}
+            <option value="{{ s.name }}" {% if trade.strategy_tag == s.name %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
       </select>
     </div>
 

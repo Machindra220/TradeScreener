@@ -28,9 +28,12 @@ def get_chart_telemetry(symbol):
         # ------------------------------------------------------------------
         # 1. Download price + volume data (2y so EMA200 has enough warmup)
         # ------------------------------------------------------------------
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        start = (datetime.now(timezone.utc) - pd.DateOffset(years=2)).strftime("%Y-%m-%d")
         data = yf.download(
             [formatted_stock, BENCHMARK_SYMBOL],
-            period="2y",
+            start=start,
+            end=today,
             interval="1d",
             auto_adjust=True,
             progress=False

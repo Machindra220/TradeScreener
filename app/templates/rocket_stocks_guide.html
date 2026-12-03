@@ -1,0 +1,592 @@
+{% extends 'base_authenticated.html' %}
+{% block title %}Eric Wish Rocket Stocks Guide{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-8">
+
+  <!-- Header Navigation -->
+  <div class="flex items-center justify-between gap-4 mb-8 pb-6 border-b border-gray-100 dark:border-slate-800">
+    <div>
+      <div class="flex items-center gap-2 mb-1">
+        <a href="{{ url_for('rocket_stocks.rocket_stocks') }}"
+           class="text-xs font-black text-indigo-600 dark:text-indigo-400 hover:underline uppercase flex items-center gap-1">
+          ← Back to Screener
+        </a>
+      </div>
+      <h1 class="text-2xl font-black text-indigo-950 dark:text-indigo-300 uppercase tracking-tight">
+        🚀 Eric Wish Rocket Stocks — Methodology Guide
+      </h1>
+      <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">
+        Darvas Box · O'Neil CAN SLIM · 10-Year ATH · EPS/Revenue Acceleration · Wish PEG Filter · GLB · Blue Dot (SFS)
+      </p>
+    </div>
+    <a href="{{ url_for('rocket_stocks.rocket_stocks') }}"
+       class="shrink-0 bg-indigo-600 text-white px-5 py-2 rounded-xl text-xs font-black uppercase hover:bg-indigo-700 transition shadow-lg">
+      Launch Screener 🚀
+    </a>
+  </div>
+
+  <!-- Quick Reference Summary -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-10">
+    <h2 class="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+      5-Step Rocket Stocks Funnel
+    </h2>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-xs">
+        <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800">
+          <tr>
+            <th class="px-4 py-3 font-bold uppercase text-gray-400">Step</th>
+            <th class="px-4 py-3 font-bold uppercase text-indigo-500">Filter</th>
+            <th class="px-4 py-3 font-bold uppercase text-gray-500">Threshold</th>
+            <th class="px-4 py-3 font-bold uppercase text-emerald-500">Why It Matters</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+          <tr>
+            <td class="px-4 py-3 font-black text-indigo-700 dark:text-indigo-300">1</td>
+            <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Price Gate</td>
+            <td class="px-4 py-3 text-gray-600 dark:text-slate-400">≥ $5 (US) / ≥ ₹50 (India)</td>
+            <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400">Excludes micro-cap and sub-penny stocks prone to manipulation</td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-black text-indigo-700 dark:text-indigo-300">2</td>
+            <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Volume Gate</td>
+            <td class="px-4 py-3 text-gray-600 dark:text-slate-400">Avg 30D volume ≥ 500K (US) / ≥ 100K (India)</td>
+            <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400">Ensures sufficient liquidity for institutional participation</td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-black text-indigo-700 dark:text-indigo-300">3</td>
+            <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">ATH Gate</td>
+            <td class="px-4 py-3 text-gray-600 dark:text-slate-400">Within 15% of 52-week high + 10-year high within 50%</td>
+            <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400">True rockets trade near new highs — not deep in bases</td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-black text-indigo-700 dark:text-indigo-300">4</td>
+            <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">EPS / Revenue Gate</td>
+            <td class="px-4 py-3 text-gray-600 dark:text-slate-400">Qtr EPS growth ≥ 20% and/or Qtr Rev growth ≥ 10%</td>
+            <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400">Fundamental acceleration justifies premium valuation</td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-black text-indigo-700 dark:text-indigo-300">5</td>
+            <td class="px-4 py-3 font-bold text-gray-800 dark:text-slate-200">Wish PEG Gate</td>
+            <td class="px-4 py-3 text-gray-600 dark:text-slate-400">PEG ≤ 2.0  (P/E ÷ EPS growth rate)</td>
+            <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400">Avoids paying absurd multiples; anchors price to growth</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Section 1: Who is Eric Wish? -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-3 h-3 rounded-full bg-indigo-500"></span>
+      <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">
+        1. Methodology Origin — Eric Wish &amp; Rocket Stocks
+      </h2>
+    </div>
+    <div class="space-y-3 text-sm text-gray-700 dark:text-slate-300 leading-relaxed">
+      <p>
+        Eric Wish is a former hedge fund manager and author of <em>The Lifecycle Trade</em>. His <strong>Rocket Stocks</strong> methodology
+        combines two proven frameworks — <strong>Nicolas Darvas' Box Theory</strong> and <strong>William O'Neil's CAN SLIM</strong> — into a
+        single, quantifiable screening system designed to find stocks with both strong price momentum <em>and</em> genuine fundamental acceleration.
+      </p>
+      <p>
+        Unlike pure technical screeners, Rocket Stocks explicitly requires earnings and revenue growth. Unlike pure fundamental screeners, it
+        demands the stock is trading near multi-year highs — confirming institutional accumulation and trend strength.
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+        <div class="bg-indigo-50 dark:bg-indigo-500/10 rounded-xl p-4 border border-indigo-100 dark:border-indigo-700/40">
+          <p class="text-xs font-black uppercase text-indigo-700 dark:text-indigo-300 mb-2">📦 Darvas Box Theory</p>
+          <p class="text-xs text-gray-600 dark:text-slate-400">
+            Nicolas Darvas discovered in the 1950s that the biggest stock winners were always trading in "boxes" near all-time highs,
+            with volume expanding on breakouts. His key insight: <em>never buy a stock that is declining or far from its highs</em>.
+          </p>
+        </div>
+        <div class="bg-orange-50 dark:bg-orange-500/10 rounded-xl p-4 border border-orange-100 dark:border-orange-700/40">
+          <p class="text-xs font-black uppercase text-orange-700 dark:text-orange-300 mb-2">📈 O'Neil CAN SLIM</p>
+          <p class="text-xs text-gray-600 dark:text-slate-400">
+            William O'Neil found that the best-performing stocks had accelerating quarterly earnings (<strong>C</strong>urrent earnings),
+            annual earnings growth (<strong>A</strong>nnual), and new products or services driving the acceleration (<strong>N</strong>ew).
+            Wish applies these earnings gates as hard filters.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 2: The 5-Step Funnel Explained -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+      <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">
+        2. The 5-Step Screening Funnel — Detailed
+      </h2>
+    </div>
+    <div class="space-y-5">
+
+      <div class="flex gap-4">
+        <div class="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">1</div>
+        <div>
+          <p class="text-sm font-black text-gray-800 dark:text-slate-200">Price Gate — Minimum Liquidity Floor</p>
+          <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">
+            Stocks below $5 (US) or ₹50 (India) are excluded. These thresholds remove penny stocks, shell companies, and
+            thinly-traded micro-caps where large institutions cannot build meaningful positions. Without institutional demand, rocket-style
+            breakouts rarely sustain.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex gap-4">
+        <div class="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">2</div>
+        <div>
+          <p class="text-sm font-black text-gray-800 dark:text-slate-200">Volume Gate — Institutional Participation</p>
+          <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">
+            Average 30-day volume must exceed 500K shares (US) or 100K shares (India). Volume is the footprint of institutional money.
+            A stock breaking out on thin volume is a retail-driven move that institutions cannot join — and therefore cannot sustain.
+            High average volume means the stock can accommodate institutional-sized orders.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex gap-4">
+        <div class="w-7 h-7 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">3</div>
+        <div>
+          <p class="text-sm font-black text-gray-800 dark:text-slate-200">ATH Gate — 52-Week &amp; 10-Year High Proximity</p>
+          <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">
+            The screener checks two proximity gates: (a) current price is within <strong>15% of its 52-week high</strong>, and (b) the
+            52-week high is within <strong>50% of the 10-year high</strong>. The 10-year gate is the Darvas insight applied at scale — the
+            very best stocks are those making decade-long breakouts, not just short-term bounces. Stocks flagged with
+            <span class="inline-block bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700/30 px-1.5 py-0.5 rounded-full text-[9px] font-black">10Y ATH</span>
+            are within 15% of their 10-year all-time high — a very powerful confirmation.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex gap-4">
+        <div class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">4</div>
+        <div>
+          <p class="text-sm font-black text-gray-800 dark:text-slate-200">EPS / Revenue Gate — Fundamental Acceleration</p>
+          <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">
+            The stock must show quarterly EPS growth ≥ 20% year-over-year <em>or</em> quarterly revenue growth ≥ 10%.
+            Stocks with no fundamental acceleration are not "Rocket" candidates — they are trading at highs for other reasons
+            (buybacks, sector rotation) that rarely produce sustained moves. When the "Include missing fundamentals" checkbox is
+            enabled, stocks missing EPS/Rev data are still included so you do not miss high-growth stocks not yet covered by data providers.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex gap-4">
+        <div class="w-7 h-7 rounded-full bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 font-black text-xs flex items-center justify-center shrink-0 mt-0.5">5</div>
+        <div>
+          <p class="text-sm font-black text-gray-800 dark:text-slate-200">Wish PEG Gate — Valuation Anchor</p>
+          <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">
+            Wish PEG = <strong>Trailing P/E ÷ Quarterly EPS Growth Rate</strong>. Only stocks with Wish PEG ≤ 2.0 pass.
+            A PEG below 1.0 (shown in <span class="text-emerald-600 dark:text-emerald-400 font-black">green</span>) signals the stock is cheap
+            relative to its growth rate — the classic "growth at a reasonable price" (GARP) sweet spot. Stocks with no P/E (pre-profit
+            growth companies) are not penalised but are excluded from True Rockets calculation.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 3: Market Tide (GMI) -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-3 h-3 rounded-full bg-sky-500"></span>
+      <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">
+        3. Market Tide — General Market Indicator (GMI)
+      </h2>
+    </div>
+    <div class="space-y-3 text-sm text-gray-700 dark:text-slate-300">
+      <p>
+        Before acting on any Rocket Stock, check the <strong>Market Regime</strong> card at the top of the results panel.
+        The screener checks whether the benchmark index (S&amp;P 500 for US, Nifty 50 for India) is trading above or below its
+        <strong>50-day simple moving average</strong>.
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
+        <div class="bg-emerald-50 dark:bg-emerald-500/10 rounded-xl p-4 border border-emerald-100 dark:border-emerald-700/40">
+          <p class="text-xs font-black text-emerald-700 dark:text-emerald-300 mb-1">🟢 Uptrend — Above 50D SMA</p>
+          <p class="text-xs text-gray-600 dark:text-slate-400">
+            Market tide is favourable. Rocket Stock breakouts are most likely to follow through. Full position sizing is appropriate.
+          </p>
+        </div>
+        <div class="bg-rose-50 dark:bg-rose-500/10 rounded-xl p-4 border border-rose-100 dark:border-rose-700/40">
+          <p class="text-xs font-black text-rose-700 dark:text-rose-300 mb-1">🔴 Downtrend — Below 50D SMA</p>
+          <p class="text-xs text-gray-600 dark:text-slate-400">
+            Avoid new long entries. Even the strongest individual rockets struggle when the broad market is weak.
+            Use scan results for watchlist building only — wait for the index to reclaim its 50D SMA.
+          </p>
+        </div>
+      </div>
+      <p class="text-xs text-gray-500 dark:text-slate-400 mt-2">
+        <strong>Note:</strong> Eric Wish advises holding existing winners through minor market dips if the individual stock's
+        price structure remains intact. The GMI is primarily an entry filter, not an exit trigger.
+      </p>
+    </div>
+  </div>
+
+  <!-- Section 4: Filter Types -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-3 h-3 rounded-full bg-orange-500"></span>
+      <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">
+        4. Result Filters — Doublers, High Value, True Rockets
+      </h2>
+    </div>
+    <p class="text-xs text-gray-500 dark:text-slate-400 mb-5">
+      After the 5-step funnel runs, the results panel offers three mutually-exclusive sub-filters to slice the candidates further.
+      These filters do not re-run the screener — they just highlight subsets of the already-qualified universe.
+    </p>
+    <div class="space-y-5">
+
+      <div class="border border-teal-100 dark:border-teal-700/40 bg-teal-50 dark:bg-teal-500/10 rounded-xl p-4">
+        <p class="text-sm font-black text-teal-700 dark:text-teal-300 mb-1">🚀 1Y Doublers</p>
+        <p class="text-xs text-gray-600 dark:text-slate-400">
+          Stocks that returned <strong>≥ 100%</strong> in the past 12 months. These are confirmed hyper-performers — the market has
+          already rewarded them massively. The
+          <span class="inline-block bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/30 px-1.5 py-0.5 rounded-full text-[9px] font-black">2X+</span>
+          badge appears on their 1Y Return column. Use this filter to find momentum leaders — but note that after a doubling,
+          position sizing discipline and tighter stops are critical.
+        </p>
+      </div>
+
+      <div class="border border-emerald-100 dark:border-emerald-700/40 bg-emerald-50 dark:bg-emerald-500/10 rounded-xl p-4">
+        <p class="text-sm font-black text-emerald-700 dark:text-emerald-300 mb-1">💎 High Value Growth</p>
+        <p class="text-xs text-gray-600 dark:text-slate-400">
+          Stocks where either <strong>Wish PEG &lt; 1.0</strong> or <strong>Price/Sales &lt; 2.0</strong>. These are rocket candidates
+          that pass an additional valuation sanity check — they are fast-growing but not yet priced to perfection. This is the
+          <strong>GARP sweet spot</strong>: Growth At a Reasonable Price. Best suited for medium-term holds (weeks to months) where
+          you want fundamental support under the price action.
+        </p>
+      </div>
+
+      <div class="border border-indigo-100 dark:border-indigo-700/40 bg-indigo-50 dark:bg-indigo-500/10 rounded-xl p-4">
+        <p class="text-sm font-black text-indigo-700 dark:text-indigo-300 mb-1">🎯 True Rockets</p>
+        <p class="text-xs text-gray-600 dark:text-slate-400">
+          The strictest sub-filter. A stock qualifies as a <strong>True Rocket</strong> only when it simultaneously passes:
+        </p>
+        <ul class="text-xs text-gray-600 dark:text-slate-400 mt-2 space-y-1 ml-3">
+          <li>✅ <strong>10Y ATH flag</strong> — trading within 15% of a 10-year all-time high</li>
+          <li>✅ <strong>EPS growth ≥ 35%</strong> — earnings acceleration at Rocket level</li>
+          <li>✅ <strong>High Value Growth</strong> — passes the PEG / P/S valuation gate</li>
+        </ul>
+        <p class="text-xs text-gray-500 dark:text-slate-400 mt-2">
+          True Rockets are the rarest, highest-conviction candidates. Expect 5–15 names from a 500-stock universe in a healthy market.
+          These align most closely with Eric Wish's "Lifecycle Trade" setup — a stock at a decade-level inflection point with
+          proven earnings acceleration and reasonable valuation.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 5: Green Line Breakout (GLB) -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+      <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">
+        5. Green Line Breakout (GLB) — Monthly Chart Setup
+      </h2>
+    </div>
+    <div class="space-y-4 text-sm text-gray-700 dark:text-slate-300 leading-relaxed">
+      <p>
+        Eric Wish uses the <strong>Green Line Breakout (GLB)</strong> as a high-conviction price structure filter on the <em>monthly</em> chart.
+        A green line is drawn at a monthly all-time high that was not exceeded for <strong>3 or more consecutive monthly bars</strong>.
+        When price eventually surpasses that level, it's called a Green Line Breakout — historically one of the most powerful long-term setups.
+      </p>
+      <p>
+        GLBs work because a prolonged rest at an all-time high means the stock has digested its prior gains. When it finally breaks free,
+        there is no overhead resistance — every prior holder is in profit, and institutions can accumulate without fighting sellers.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
+        <div class="bg-emerald-50 dark:bg-emerald-500/10 rounded-xl p-4 border border-emerald-100 dark:border-emerald-700/40">
+          <p class="text-xs font-black uppercase text-emerald-700 dark:text-emerald-300 mb-2">📐 How the Screener Detects GLB</p>
+          <ol class="text-xs text-gray-600 dark:text-slate-400 space-y-1 list-decimal list-inside">
+            <li>Daily closes are resampled to <strong>monthly</strong> bars (last close of each month).</li>
+            <li>Scan backwards for a monthly high that was <strong>not exceeded in the following 3 months</strong> — that level becomes the Green Line.</li>
+            <li>If current price is <strong>≥ 98%</strong> of that green line level, the GLB flag is set.</li>
+          </ol>
+        </div>
+        <div class="bg-indigo-50 dark:bg-indigo-500/10 rounded-xl p-4 border border-indigo-100 dark:border-indigo-700/40">
+          <p class="text-xs font-black uppercase text-indigo-700 dark:text-indigo-300 mb-2">🟢 GLB ✓ Badge in the Table</p>
+          <p class="text-xs text-gray-600 dark:text-slate-400">
+            When a stock has a confirmed GLB, the table shows a green <strong>GLB ✓</strong> badge in the GLB column.
+            Stocks with this badge are at or just above a multi-month consolidation ceiling — these are the highest-priority candidates
+            for the Blue Dot entry timing (see Section 6).
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-amber-50 dark:bg-amber-500/10 rounded-xl p-4 border border-amber-100 dark:border-amber-700/40 mt-2">
+        <p class="text-xs font-black uppercase text-amber-700 dark:text-amber-300 mb-1">⚡ Why GLB + 10Y ATH Is So Powerful</p>
+        <p class="text-xs text-gray-600 dark:text-slate-400">
+          The screener already filters for stocks near 10-year all-time highs (Darvas insight). A GLB within that universe means the stock
+          has <em>both</em> a decade-long price base <em>and</em> a recently-broken monthly consolidation ceiling. These two confluences together
+          represent what Eric Wish calls the ideal "Lifecycle Trade" structural setup — a stock positioned for a potentially multi-year advance.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 6: Blue Dot / Super Fast Stochastic -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+      <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">
+        6. Blue Dot Entry Signal — 10,1 Super Fast Stochastic (SFS)
+      </h2>
+    </div>
+    <div class="space-y-4 text-sm text-gray-700 dark:text-slate-300 leading-relaxed">
+      <p>
+        Eric Wish discovered the <strong>10,1 Super Fast Stochastic (SFS)</strong> accidentally while experimenting with indicator settings.
+        Unlike the standard 14,3 stochastic, the SFS uses a <strong>10-period %K with no smoothing (D = 1)</strong>, making it extremely
+        sensitive to short-term price moves. This sensitivity is precisely what makes it useful as an entry timing tool.
+      </p>
+
+      <div class="bg-blue-50 dark:bg-blue-500/10 rounded-xl p-4 border border-blue-100 dark:border-blue-700/40">
+        <p class="text-xs font-black uppercase text-blue-700 dark:text-blue-300 mb-2">🔵 Blue Dot Signal Definition</p>
+        <p class="text-xs text-gray-600 dark:text-slate-400 mb-2">
+          A <strong>Blue Dot</strong> fires when the 10,1 Stochastic %K:
+        </p>
+        <ol class="text-xs text-gray-600 dark:text-slate-400 space-y-1 list-decimal list-inside">
+          <li>Falls below <strong>20</strong> (enters oversold territory — a brief pullback within the uptrend)</li>
+          <li>Then crosses back <strong>above 20</strong> within the last 5 trading days</li>
+        </ol>
+        <p class="text-xs text-gray-600 dark:text-slate-400 mt-2">
+          This cross-above-20 on a fast stochastic signals that the short-term dip has ended and buying pressure has resumed.
+          The Blue Dot is most powerful when the stock is simultaneously at or near a GLB.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
+        <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
+          <p class="text-xs font-black uppercase text-slate-500 dark:text-slate-400 mb-2">Formula</p>
+          <p class="text-xs text-gray-600 dark:text-slate-400 font-mono">
+            %K = (Close − Low₁₀) ÷ (High₁₀ − Low₁₀) × 100
+          </p>
+          <p class="text-xs text-gray-500 dark:text-slate-500 mt-1">Period K=10, D=1 (no smoothing). Raw %K, clipped 0–100.</p>
+        </div>
+        <div class="bg-blue-50 dark:bg-blue-500/10 rounded-xl p-4 border border-blue-100 dark:border-blue-700/40">
+          <p class="text-xs font-black uppercase text-blue-700 dark:text-blue-300 mb-1">Stoch &lt; 20 — Blue</p>
+          <p class="text-xs text-gray-600 dark:text-slate-400">
+            Oversold zone. Stock has pulled back enough to reset the fast stochastic. Potential Blue Dot territory if it bounces.
+          </p>
+        </div>
+        <div class="bg-amber-50 dark:bg-amber-500/10 rounded-xl p-4 border border-amber-100 dark:border-amber-700/40">
+          <p class="text-xs font-black uppercase text-amber-700 dark:text-amber-300 mb-1">Stoch &gt; 80 — Amber</p>
+          <p class="text-xs text-gray-600 dark:text-slate-400">
+            Overbought zone. Stock is extended short-term. Not an entry point — wait for a pullback and new Blue Dot reset.
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-indigo-50 dark:bg-indigo-500/10 rounded-xl p-4 border border-indigo-100 dark:border-indigo-700/40 mt-2">
+        <p class="text-xs font-black uppercase text-indigo-700 dark:text-indigo-300 mb-1">🎯 How to Use Blue Dot + GLB Together</p>
+        <ol class="text-xs text-gray-600 dark:text-slate-400 space-y-1 list-decimal list-inside mt-1">
+          <li>Find stocks with <strong>GLB ✓</strong> — these are at a structurally important level on the monthly chart.</li>
+          <li>Wait for a Blue Dot — the daily stochastic dropped below 20 (stock pulled back briefly) then recrossed above 20.</li>
+          <li>That cross is the <strong>entry signal</strong>: the dip within the GLB structure has ended.</li>
+          <li>Use the low of the pullback as your stop. Risk is tight because you're entering on a confirmed bounce, not chasing.</li>
+          <li>Sort the table by <strong>🔵 Blue Dot</strong> (freshest signals first) to find the most time-sensitive entries.</li>
+        </ol>
+      </div>
+
+      <p class="text-xs text-gray-500 dark:text-slate-500 italic mt-1">
+        The Blue Dot days counter shows how many trading days ago the signal fired. A signal 0–1 days ago is freshest;
+        signals 3–5 days old are still valid but entry momentum may be fading. Beyond 5 days, wait for the next setup.
+      </p>
+    </div>
+  </div>
+
+  <!-- Section 7: How to Use -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-3 h-3 rounded-full bg-violet-500"></span>
+      <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">
+        7. How to Use This Screener
+      </h2>
+    </div>
+    <div class="space-y-4 text-sm text-gray-700 dark:text-slate-300">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div>
+          <p class="text-xs font-black uppercase text-gray-400 dark:text-slate-500 mb-2 tracking-widest">Step-by-Step</p>
+          <ol class="space-y-2 text-xs text-gray-600 dark:text-slate-400 list-decimal list-inside">
+            <li>Select <strong>US</strong> or <strong>India</strong> market. The default stock list (S&amp;P 500 / Nifty 500) loads automatically.</li>
+            <li>Optionally upload a custom CSV/XLSX with a <code class="font-mono bg-slate-100 dark:bg-slate-800 px-1 rounded">symbol</code> column to screen a custom universe.</li>
+            <li>Check <em>Include stocks missing fundamentals</em> if you want emerging-growth names without full data coverage.</li>
+            <li>Click <strong>🚀 Run Scan</strong>. Progress bar tracks symbol-by-symbol.</li>
+            <li>Switch the results tab (US / India) to see each market's output independently.</li>
+            <li>Check the <strong>Market Regime</strong> card first — only enter new longs when market is in uptrend.</li>
+            <li>Apply <strong>🎯 True Rockets</strong> filter for highest-conviction setups. Use <strong>💎 High Value</strong> for a broader GARP list. Use <strong>🚀 Doublers</strong> to find current momentum leaders.</li>
+            <li>Look for stocks with <strong>GLB ✓</strong> badge — these are at a monthly breakout level (see Section 5).</li>
+            <li>Sort by <strong>🔵 Blue Dot</strong> to surface the freshest 10,1 Stochastic cross-above-20 entry signals (see Section 6). A GLB ✓ + Blue Dot combination is the highest-conviction entry.</li>
+            <li>Click any ticker's copy icon to copy the symbol for further research.</li>
+            <li>Export to CSV for deeper spreadsheet analysis.</li>
+            <li>Use <strong>🔄 Restore</strong> in scan history to reload any of the last 5 scans per market.</li>
+          </ol>
+        </div>
+        <div>
+          <p class="text-xs font-black uppercase text-gray-400 dark:text-slate-500 mb-2 tracking-widest">Reading the Table</p>
+          <div class="space-y-2 text-xs text-gray-600 dark:text-slate-400">
+            <div class="flex gap-2">
+              <span class="font-black text-amber-700 dark:text-amber-300 shrink-0">10Y ATH</span>
+              <span>Badge — stock is within 15% of its 10-year all-time high. Highest-priority candidates.</span>
+            </div>
+            <div class="flex gap-2">
+              <span class="font-black text-emerald-600 dark:text-emerald-400 shrink-0">+15%</span>
+              <span>Green 10Y High Distance means stock is very close to or at decade high.</span>
+            </div>
+            <div class="flex gap-2">
+              <span class="font-black text-emerald-600 dark:text-emerald-400 shrink-0">EPS / Rev</span>
+              <span>Green when ≥ 30% EPS growth or ≥ 12% revenue growth — above-average acceleration.</span>
+            </div>
+            <div class="flex gap-2">
+              <span class="font-black text-emerald-600 dark:text-emerald-400 shrink-0">Wish PEG &lt; 1</span>
+              <span>Bold green — stock is cheap relative to its growth rate. Highest conviction valuation signal.</span>
+            </div>
+            <div class="flex gap-2">
+              <span class="font-black shrink-0">2X+</span>
+              <span>Badge — stock has doubled in price over the past 12 months. Already a proven momentum leader.</span>
+            </div>
+            <div class="flex gap-2">
+              <span class="inline-block bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-600/40 px-1.5 py-0.5 rounded-full text-[9px] font-black shrink-0">GLB ✓</span>
+              <span>Green Line Breakout confirmed — stock is at or above a monthly all-time high that rested for 3+ months. Highest-priority structural setup.</span>
+            </div>
+            <div class="flex gap-2">
+              <span class="font-black text-blue-600 dark:text-blue-400 shrink-0">Stoch &lt;20</span>
+              <span>10,1 Super Fast Stochastic is in oversold zone — potential Blue Dot entry upcoming. Amber when &gt;80 (overbought, wait).</span>
+            </div>
+            <div class="flex gap-2">
+              <span class="font-black shrink-0">🔵 Blue Dot</span>
+              <span>SFS crossed above 20 within last 5 days — entry signal fired. Shows days ago (0d = today). Best when GLB ✓ also present.</span>
+            </div>
+          </div>
+          <p class="text-xs font-black uppercase text-gray-400 dark:text-slate-500 mt-4 mb-2 tracking-widest">Column Sorting</p>
+          <p class="text-xs text-gray-600 dark:text-slate-400">
+            Click any column header to sort the results table. Sort by <strong>Wish PEG</strong> ascending to find the best-valued
+            growth stocks first. Sort by <strong>1Y Return%</strong> descending to surface the strongest recent performers.
+            Sort by <strong>🔵 Blue Dot</strong> to surface the freshest entry signals first.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 6: Entry, Stop, and Exit Framework -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+      <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">
+        8. Trade Execution Framework — Entry, Stop &amp; Exit
+      </h2>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-xs">
+        <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800">
+          <tr>
+            <th class="px-4 py-3 font-bold uppercase text-gray-400">Element</th>
+            <th class="px-4 py-3 font-bold uppercase text-indigo-500">Guideline</th>
+            <th class="px-4 py-3 font-bold uppercase text-gray-500">Notes</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100 dark:divide-slate-800 font-medium text-gray-700 dark:text-slate-300">
+          <tr>
+            <td class="px-4 py-3 font-black text-gray-800 dark:text-slate-200">Entry Trigger</td>
+            <td class="px-4 py-3">Breakout above a Darvas box / pivot base on volume ≥ 1.5× 20D avg</td>
+            <td class="px-4 py-3 text-gray-500 dark:text-slate-500">Use the screener to find candidates — enter on the chart setup, not on the screener result alone.</td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-black text-gray-800 dark:text-slate-200">Stop Loss</td>
+            <td class="px-4 py-3">Below the base low / pivot low, typically 7–8% below entry</td>
+            <td class="px-4 py-3 text-gray-500 dark:text-slate-500">O'Neil 8% rule: cut any position that falls 8% below your buy price, no exceptions.</td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-black text-gray-800 dark:text-slate-200">Partial Exit</td>
+            <td class="px-4 py-3">Book 25–50% at +15–20% from entry if stock overextends quickly</td>
+            <td class="px-4 py-3 text-gray-500 dark:text-slate-500">Avoids giving back gains on a sudden reversal after a climax run.</td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-black text-gray-800 dark:text-slate-200">Trailing Stop</td>
+            <td class="px-4 py-3">Trail EMA 10 or EMA 21 weekly once a +20% gain is secured</td>
+            <td class="px-4 py-3 text-gray-500 dark:text-slate-500">True Rockets can run 100–500%. Trail with the trend — do not lock in small gains on a lifecycle winner.</td>
+          </tr>
+          <tr>
+            <td class="px-4 py-3 font-black text-gray-800 dark:text-slate-200">Full Exit</td>
+            <td class="px-4 py-3">Climax top patterns, failed breakout, or earnings-driven gap-down through stop</td>
+            <td class="px-4 py-3 text-gray-500 dark:text-slate-500">Watch for extended weekly bars with heavy volume on the upside — a sign of distribution by institutions.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Section 7: Scan Frequency -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-3 h-3 rounded-full bg-teal-500"></span>
+      <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">
+        9. How Often to Run This Screener
+      </h2>
+    </div>
+
+    <p class="text-xs text-gray-500 dark:text-slate-400 mb-5">
+      Rocket Stocks are position trades that play out over weeks to months — not day trades.
+      Running too frequently creates noise; too infrequently and you miss fresh setups after earnings.
+    </p>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+      <div class="border-2 border-emerald-200 dark:border-emerald-700/50 bg-emerald-50 dark:bg-emerald-500/10 rounded-xl p-4">
+        <p class="text-xs font-black uppercase text-emerald-700 dark:text-emerald-300 mb-1">✅ Weekly — Recommended</p>
+        <p class="text-xs text-gray-600 dark:text-slate-400">
+          Sunday evening or Monday pre-market. Captures any EPS/Rev updates from the prior week while keeping your watchlist stable
+          enough to act on during the week.
+        </p>
+      </div>
+      <div class="border border-amber-200 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-500/10 rounded-xl p-4">
+        <p class="text-xs font-black uppercase text-amber-700 dark:text-amber-300 mb-1">⚡ 2–3× / Week — Earnings Season</p>
+        <p class="text-xs text-gray-600 dark:text-slate-400">
+          January, April, July, October. EPS and Revenue data updates rapidly as companies report —
+          fresh ATH breakouts can appear within days of a strong earnings release.
+        </p>
+      </div>
+      <div class="border border-rose-200 dark:border-rose-700/50 bg-rose-50 dark:bg-rose-500/10 rounded-xl p-4">
+        <p class="text-xs font-black uppercase text-rose-700 dark:text-rose-300 mb-1">🚫 Monthly — Too Infrequent</p>
+        <p class="text-xs text-gray-600 dark:text-slate-400">
+          You will miss stocks that crossed into 10Y ATH territory after a strong earnings report and
+          broke out during the month — by the time you scan, the entry window may be closed.
+        </p>
+      </div>
+    </div>
+
+    <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700">
+      <p class="text-xs font-black uppercase text-slate-500 dark:text-slate-400 mb-3 tracking-widest">📅 Recommended Weekly Workflow</p>
+      <ol class="space-y-2 text-xs text-gray-600 dark:text-slate-400 list-decimal list-inside">
+        <li><strong>Sunday evening</strong> — Run scan, apply <strong>🎯 True Rockets</strong> filter, add new qualifying names to your watchlist.</li>
+        <li><strong>Monday–Friday</strong> — Monitor watchlist daily for chart-level entries: a Darvas box breakout on volume ≥ 1.5× the 20D average.</li>
+        <li><strong>Check Market Regime first</strong> — Only enter new longs when the benchmark is above its 50D SMA. If the market flips to downtrend mid-week, pause new entries even if the stock looks perfect.</li>
+        <li><strong>Next Sunday</strong> — Rescan, verify watchlist names still qualify, drop any that have fallen off (broken below ATH gate or EPS growth has decelerated).</li>
+        <li><strong>After a correction</strong> — Once the index reclaims its 50D SMA, run a fresh scan immediately. Stocks that recover fastest and re-qualify are the strongest in the market.</li>
+      </ol>
+    </div>
+
+    <p class="text-[11px] text-gray-400 dark:text-slate-500 mt-4 italic">
+      The screener finds <strong>candidates</strong> — chart-level entry timing (pivot base, volume confirmation) is still a daily/weekly chart-watching job.
+      Do not enter a position just because a stock appears on the scan; wait for the price action to confirm.
+    </p>
+  </div>
+
+  <!-- Footer CTA -->
+  <div class="text-center py-6">
+    <a href="{{ url_for('rocket_stocks.rocket_stocks') }}"
+       class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black uppercase tracking-wide px-8 py-3 rounded-2xl shadow-lg transition">
+      🚀 Launch Rocket Stocks Screener
+    </a>
+    <p class="text-xs text-gray-400 dark:text-slate-500 mt-3">
+      Methodology based on Eric Wish's <em>The Lifecycle Trade</em> · Darvas Box Theory · O'Neil CAN SLIM
+    </p>
+  </div>
+
+</div>
+{% endblock %}

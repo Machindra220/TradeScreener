@@ -1,3 +1,53 @@
+{% macro card_header(subtitle) %}
+<div class="-mx-6 -mt-6 rounded-t px-6 pt-10 pb-8 flex flex-col items-center gap-3"
+     style="background:linear-gradient(145deg,#0B1E45 0%,#0a1628 60%,#061232 100%);position:relative;overflow:hidden;">
+  <svg style="position:absolute;inset:0;width:100%;height:100%;opacity:.12;pointer-events:none" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true">
+    <line x1="0" y1="45"  x2="400" y2="45"  stroke="#06B6D4" stroke-width="1"/>
+    <line x1="0" y1="90"  x2="400" y2="90"  stroke="#06B6D4" stroke-width="1"/>
+    <line x1="0" y1="135" x2="400" y2="135" stroke="#06B6D4" stroke-width="1"/>
+    <line x1="80"  y1="0" x2="80"  y2="180" stroke="#06B6D4" stroke-width="1"/>
+    <line x1="160" y1="0" x2="160" y2="180" stroke="#06B6D4" stroke-width="1"/>
+    <line x1="240" y1="0" x2="240" y2="180" stroke="#06B6D4" stroke-width="1"/>
+    <line x1="320" y1="0" x2="320" y2="180" stroke="#06B6D4" stroke-width="1"/>
+  </svg>
+  <svg width="72" height="72" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="position:relative;z-index:1;filter:drop-shadow(0 4px 16px rgba(6,182,212,.35))">
+    <defs>
+      <linearGradient id="phBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#0B1E45"/><stop offset="100%" stop-color="#061232"/>
+      </linearGradient>
+    </defs>
+    <rect width="64" height="64" rx="14" fill="url(#phBg)"/>
+    <g opacity="0.1" stroke="#06B6D4" stroke-width="0.5">
+      <line x1="0" y1="20" x2="64" y2="20"/><line x1="0" y1="32" x2="64" y2="32"/>
+      <line x1="0" y1="44" x2="64" y2="44"/><line x1="16" y1="8" x2="16" y2="56"/>
+      <line x1="32" y1="8" x2="32" y2="56"/><line x1="48" y1="8" x2="48" y2="56"/>
+    </g>
+    <line x1="13" y1="16" x2="13" y2="37" stroke="#EF4444" stroke-width="1.2"/>
+    <rect x="10" y="20" width="6" height="12" rx="1" fill="#EF4444" opacity="0.9"/>
+    <line x1="25" y1="22" x2="25" y2="43" stroke="#10B981" stroke-width="1.2"/>
+    <rect x="22" y="27" width="6" height="11" rx="1" fill="#10B981" opacity="0.9"/>
+    <line x1="37" y1="14" x2="37" y2="38" stroke="#10B981" stroke-width="1.2"/>
+    <rect x="34" y="18" width="6" height="16" rx="1" fill="#10B981" opacity="0.95"/>
+    <line x1="49" y1="11" x2="49" y2="30" stroke="#10B981" stroke-width="1.2"/>
+    <rect x="46" y="14" width="6" height="12" rx="1" fill="#10B981"/>
+    <polyline points="10,36 22,38 34,27 46,16" fill="none" stroke="#06B6D4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+    <circle cx="46" cy="16" r="2.5" fill="#06B6D4"/>
+    <circle cx="46" cy="16" r="4.5" fill="#06B6D4" opacity="0.25"/>
+    <circle cx="46" cy="16" r="9" stroke="#06B6D4" stroke-width="1.2" fill="none" opacity="0.4" stroke-dasharray="3 2"/>
+    <rect x="0" y="52" width="64" height="12" fill="#06B6D4" opacity="0.12"/>
+    <rect x="8" y="55" width="8" height="3" rx="1.5" fill="#06B6D4" opacity="0.7"/>
+    <rect x="20" y="54" width="12" height="3" rx="1.5" fill="#10B981" opacity="0.7"/>
+    <rect x="46" y="54" width="10" height="3" rx="1.5" fill="#06B6D4" opacity="0.6"/>
+    <rect width="64" height="64" rx="14" fill="none" stroke="#06B6D4" stroke-width="1.5" opacity="0.4"/>
+  </svg>
+  <div class="text-center" style="position:relative;z-index:1">
+    <div class="font-extrabold text-white text-2xl" style="letter-spacing:-.02em">Trade<span style="color:#06B6D4">Screener</span></div>
+    <div class="text-xs font-semibold tracking-widest uppercase mt-1" style="color:rgba(148,183,220,.6)">{{ subtitle }}</div>
+  </div>
+  <div class="w-12 h-0.5 rounded-full mt-1" style="background:linear-gradient(90deg,transparent,#06B6D4,transparent);position:relative;z-index:1"></div>
+</div>
+{% endmacro %}
+
 <!DOCTYPE html>
 <html lang="en"
       x-data="{ darkMode: localStorage.getItem('darkMode') === 'true' }"
@@ -8,16 +58,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}Login{% endblock %}</title>
-  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/x-icon">
-  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/png">
+  <script>tailwind.config = { darkMode: 'class' }</script>
+  <script src="{{ url_for('static', filename='js/vendor/tailwind-cdn.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/vendor/alpine.min.js') }}" defer></script>
   <style>[x-cloak] { display: none !important; }</style>
 </head>
 
 <body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
 
-<main class="min-h-screen flex items-center justify-center p-4">
-  <div class="max-w-md w-full bg-white dark:bg-gray-800 shadow-md rounded p-6">
+<main class="min-h-screen flex items-center justify-center p-4" style="position:relative;">
+  <!-- Full-page trading terminal grid -->
+  <svg style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" preserveAspectRatio="none">
+    <defs>
+      <pattern id="gridPat" x="0" y="0" width="72" height="72" patternUnits="userSpaceOnUse">
+        <path d="M 72 0 L 0 0 0 72" fill="none" stroke="#06B6D4" stroke-width="0.5"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#gridPat)" opacity="0.20"/>
+  </svg>
+  <div class="max-w-md w-full bg-white dark:bg-gray-800 shadow-md rounded p-6" style="position:relative;z-index:1;">
     {% block content %}{% endblock %}
   </div>
 </main>

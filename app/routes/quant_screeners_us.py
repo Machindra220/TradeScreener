@@ -90,9 +90,16 @@ def _get_active_source():
 def _read_ticker_file(filepath):
     ext = os.path.splitext(filepath)[1].lower()
     try:
-        df = pd.read_excel(filepath) if ext in ('.xlsx', '.xls') else pd.read_csv(filepath)
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except Exception:
+                df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Could not read file: {e}")
+    df.columns = [c.lstrip('﻿').strip() for c in df.columns]
     col_map = {c.lower(): c for c in df.columns}
     found = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
     if found is None:
@@ -137,6 +144,35 @@ def _prune_snapshots(keep_filenames):
 
 # ── Quantitative Algorithms (same formulas as IND, verified correct) ──────────
 
+def calculate_adx(df, period=14):
+    high, low, close = df['High'], df['Low'], df['Close']
+    up   = high.diff()
+    down = -low.diff()
+    plus_dm  = up.where((up > down) & (up > 0), 0.0)
+    minus_dm = down.where((down > up) & (down > 0), 0.0)
+    tr = pd.concat([high - low, (high - close.shift()).abs(), (low - close.shift()).abs()], axis=1).max(axis=1)
+    atr14    = tr.ewm(alpha=1/period, adjust=False).mean()
+    plus_di  = 100 * plus_dm.ewm(alpha=1/period, adjust=False).mean() / atr14
+    minus_di = 100 * minus_dm.ewm(alpha=1/period, adjust=False).mean() / atr14
+    dx = (100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)).fillna(0)
+    adx = dx.ewm(alpha=1/period, adjust=False).mean()
+    return round(float(adx.iloc[-1]), 1)
+
+def compute_rs(stock_close, bench_close, period=63):
+    try:
+        s = stock_close.iloc[-period:] if len(stock_close) >= period else stock_close
+        b = bench_close.reindex(s.index, method='ffill').dropna()
+        s = s.reindex(b.index)
+        if len(s) < 2 or len(b) < 2:
+            return None
+        s_ret = (s.iloc[-1] / s.iloc[0]) - 1
+        b_ret = (b.iloc[-1] / b.iloc[0]) - 1
+        if (1 + b_ret) == 0:
+            return None
+        return round(((1 + s_ret) / (1 + b_ret) - 1) * 100, 1)
+    except Exception:
+        return None
+
 def calculate_atr(df, period=14):
     """Wilder Average True Range — standard formula."""
     high_low   = df['High'] - df['Low']
@@ -176,7 +212,7 @@ def fit_ou_process(residuals: pd.Series):
     A   = np.vstack([x, np.ones(len(x))]).T
     a, b = np.linalg.lstsq(A, y, rcond=None)[0]
 
-    if a >= 1.0 or a <= 0.0:
+    if a >= 1.0:
         return 0.0, 0.0, 0.0         # non-stationary / not mean-reverting
 
     dt        = 1.0
@@ -205,7 +241,7 @@ def compute_pca_residuals(price_matrix: pd.DataFrame, n_components=3):
 
     n_components=3 captures ~market + 2 sector factors for S&P 500.
     """
-    returns       = price_matrix.pct_change().dropna()
+    returns       = price_matrix.ffill().pct_change().dropna()
     clean_returns = returns.dropna(axis=1)
     if clean_returns.shape[1] < n_components or len(clean_returns) < 60:
         return {}
@@ -340,7 +376,7 @@ def run_scan(source_path, source_name):
                 cl.index = cl.index.tz_localize(None)
             closes_dict[sym] = cl
 
-    price_matrix  = pd.DataFrame(closes_dict).dropna(axis=1)
+    price_matrix  = pd.DataFrame(closes_dict).ffill().dropna(axis=1, thresh=int(len(closes_dict) * 0.8))
     pca_residuals = compute_pca_residuals(price_matrix, n_components=3)
 
     # ── Per-symbol screening ──────────────────────────────────────────────────
@@ -382,6 +418,10 @@ def run_scan(source_path, source_name):
             chandelier_stop = round(high_52w - (2.5 * atr), 2)
             ema20_stop      = round(float(latest['EMA_20']), 2)
 
+            # Conviction indicators — computed once, used across all engines
+            adx_val = calculate_adx(df)
+            rs_val  = compute_rs(close, bench_close)
+
             # ── Screener 1: StatArb O-U Mean Reversion ────────────────────
             # Entry: s_score ≤ -1.75 (statistically underpriced vs factor basket)
             #        half_life 2–25 days (practical reversion window)
@@ -400,6 +440,8 @@ def run_scan(source_path, source_name):
                         "s_score":          s_score,
                         "half_life":        half_life,
                         "rsi":              round(float(latest['RSI_14']), 1),
+                        "adx":              adx_val,
+                        "rs":               rs_val,
                         "ema20_stop":       ema20_stop,
                         "chandelier_stop":  chandelier_stop,
                         "exit_reason":      f"Take profit at s-score ≥ 0.0 (Equilibrium). Stop: ${ema20_stop}",
@@ -407,64 +449,62 @@ def run_scan(source_path, source_name):
                     continue
 
             # ── Screener 2: HMM Regime Transition ────────────────────────
-            # Entry: currently in Expansion regime, posterior prob > 0.65,
-            #        price > EMA50 (above mid-term trend).
-            # "just_flipped" = entered expansion today — shown as 🆕 badge.
-            # Exit:  Chandelier Stop or regime reverts to Accumulation.
             if sym not in seen_symbols:
-                returns = close.pct_change().dropna()
-                in_exp, prob, regime, just_flipped = fit_hmm_regime(returns)
-                if in_exp and current_price > latest['EMA_50']:
-                    seen_symbols.add(sym)
-                    hmm_results.append({
-                        "symbol":           item['Symbol'],
-                        "sector":           item.get('Sector', 'Unknown'),
-                        "price":            round(current_price, 2),
-                        "regime":           regime,
-                        "regime_prob":      prob,
-                        "just_flipped":     just_flipped,
-                        "rsi":              round(float(latest['RSI_14']), 1),
-                        "ema20_stop":       ema20_stop,
-                        "chandelier_stop":  chandelier_stop,
-                        "exit_reason":      f"Exit on regime reversion or Chandelier ${chandelier_stop}",
-                    })
-                    continue
+                # ADX >= 15: regime transition must have directional strength
+                if adx_val >= 15:
+                    returns = close.pct_change().dropna()
+                    in_exp, prob, regime, just_flipped = fit_hmm_regime(returns)
+                    if in_exp and current_price > latest['EMA_50']:
+                        seen_symbols.add(sym)
+                        hmm_results.append({
+                            "symbol":           item['Symbol'],
+                            "sector":           item.get('Sector', 'Unknown'),
+                            "price":            round(current_price, 2),
+                            "regime":           regime,
+                            "regime_prob":      prob,
+                            "just_flipped":     just_flipped,
+                            "rsi":              round(float(latest['RSI_14']), 1),
+                            "adx":              adx_val,
+                            "rs":               rs_val,
+                            "ema20_stop":       ema20_stop,
+                            "chandelier_stop":  chandelier_stop,
+                            "exit_reason":      f"Exit on regime reversion or Chandelier ${chandelier_stop}",
+                        })
+                        continue
 
             # ── Screener 3: VOLAR Trend Breakout ─────────────────────────
-            # Entry: full EMA stack alignment (price > EMA20 > EMA50 > EMA200)
-            #        vol_surge ≥ 1.5× 20-day avg (institutional participation)
-            #        within 10% of 52W high (near-highs momentum)
-            #        RSI 55–72 (momentum without overbought exhaustion)
-            # VOLAR = 3M_return / std(daily_returns) — quality-of-move filter
-            # Exit:  Chandelier trail or EMA20 daily close breach
             if sym not in seen_symbols:
-                c63          = close.tail(63)
-                ret_std      = c63.pct_change().std()
-                volar_3m     = round(((c63.iloc[-1] / c63.iloc[0]) - 1) /
-                                      (ret_std + 1e-9), 2)
+                # ADX >= 20: breakout must show established trend strength
+                if adx_val >= 20:
+                    c63          = close.tail(63)
+                    ret_std      = c63.pct_change().std()
+                    volar_3m     = round(((c63.iloc[-1] / c63.iloc[0]) - 1) /
+                                          (ret_std + 1e-9), 2)
 
-                trend_aligned = (current_price > latest['EMA_20'] >
-                                 latest['EMA_50'] > latest['EMA_200'])
-                vol_surge     = (latest['Volume'] >=
-                                 1.5 * latest['Vol_SMA_20'])
-                near_high     = pullback <= 0.10
-                rsi_momentum  = (55.0 <= latest['RSI_14'] <= 72.0)
+                    trend_aligned = (current_price > latest['EMA_20'] >
+                                     latest['EMA_50'] > latest['EMA_200'])
+                    vol_surge     = (latest['Volume'] >=
+                                     1.5 * latest['Vol_SMA_20'])
+                    near_high     = pullback <= 0.10
+                    rsi_momentum  = (55.0 <= latest['RSI_14'] <= 72.0)
 
-                if trend_aligned and vol_surge and near_high and rsi_momentum:
-                    seen_symbols.add(sym)
-                    volar_results.append({
-                        "symbol":           item['Symbol'],
-                        "sector":           item.get('Sector', 'Unknown'),
-                        "price":            round(current_price, 2),
-                        "volar_3m":         volar_3m,
-                        "vol_ratio":        round(
-                            float(latest['Volume'] / latest['Vol_SMA_20']), 2),
-                        "pullback_pct":     round(pullback * 100, 2),
-                        "rsi":              round(float(latest['RSI_14']), 1),
-                        "ema20_stop":       ema20_stop,
-                        "chandelier_stop":  chandelier_stop,
-                        "exit_reason":      f"Trail Chandelier ${chandelier_stop}. Exit on EMA20 close breach.",
-                    })
+                    if trend_aligned and vol_surge and near_high and rsi_momentum:
+                        seen_symbols.add(sym)
+                        volar_results.append({
+                            "symbol":           item['Symbol'],
+                            "sector":           item.get('Sector', 'Unknown'),
+                            "price":            round(current_price, 2),
+                            "volar_3m":         volar_3m,
+                            "vol_ratio":        round(
+                                float(latest['Volume'] / latest['Vol_SMA_20']), 2),
+                            "pullback_pct":     round(pullback * 100, 2),
+                            "rsi":              round(float(latest['RSI_14']), 1),
+                            "adx":              adx_val,
+                            "rs":               rs_val,
+                            "ema20_stop":       ema20_stop,
+                            "chandelier_stop":  chandelier_stop,
+                            "exit_reason":      f"Trail Chandelier ${chandelier_stop}. Exit on EMA20 close breach.",
+                        })
 
         except Exception as e:
             print(f"  Error {sym}: {e}")
@@ -525,6 +565,14 @@ def run_scan(source_path, source_name):
 @quant_screeners_us_bp.route("/quant-screeners-us", methods=["GET", "POST"])
 def quant_screeners_us_view():
     if request.method == "POST":
+        if request.form.get('clear_source') == '1':
+            if os.path.exists(LAST_CSV_CONFIG):
+                try:
+                    os.remove(LAST_CSV_CONFIG)
+                except OSError:
+                    pass
+            return redirect(url_for('quant_screeners_us.quant_screeners_us_view'))
+
         if _get_progress()["active"]:
             return redirect(url_for('quant_screeners_us.quant_screeners_us_view', scanning=1))
 

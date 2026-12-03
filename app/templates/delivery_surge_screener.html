@@ -1,4 +1,4 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
 {% block title %}IND Delivery Surge Screener{% endblock %}
 {% block content %}
 <style>
@@ -16,7 +16,7 @@
 <div class="max-w-7xl mx-auto px-4 py-8">
 
     <!-- Header -->
-    <div class="flex flex-wrap justify-between items-start gap-4 mb-8">
+    <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div>
             <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">📦 NSE Delivery Surge Screener</h2>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2 gap-y-1">
@@ -51,6 +51,41 @@
         {% endif %}
     </div>
 
+    <!-- Delivery data-source banner -->
+    {% if delivery_meta and delivery_meta.status %}
+    <div class="mb-4 rounded-xl border text-[10px] font-bold uppercase overflow-hidden
+        {% if delivery_meta.status == 'ok' %}bg-cyan-50 dark:bg-cyan-500/10 border-cyan-200 dark:border-cyan-800
+        {% elif delivery_meta.status == 'stale' %}bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-800
+        {% else %}bg-gray-50 dark:bg-slate-800/60 border-gray-200 dark:border-slate-700{% endif %}">
+        <div class="px-4 py-2 flex flex-wrap gap-x-4 gap-y-1 items-center">
+            <span class="flex items-center gap-1">
+                {% if delivery_meta.status == 'ok' %}
+                    <span class="text-cyan-600 dark:text-cyan-400">📊 Delivery %:</span>
+                    <span class="text-cyan-700 dark:text-cyan-300 normal-case">NSE Bhavcopy — {{ delivery_meta.trade_date }} (official data)</span>
+                {% elif delivery_meta.status == 'stale' %}
+                    <span class="text-amber-600">📊 Delivery %:</span>
+                    <span class="text-amber-700 dark:text-amber-300 normal-case font-normal">{{ delivery_meta.reason }}</span>
+                {% elif delivery_meta.status == 'not_published' %}
+                    <span class="text-gray-500">📊 Delivery %:</span>
+                    <span class="text-gray-500 dark:text-slate-400 normal-case font-normal">Not yet published today (usually after 19:00 IST) — Vol Spike shown as proxy</span>
+                {% else %}
+                    <span class="text-red-500">📊 Delivery %:</span>
+                    <span class="text-red-600 dark:text-red-400 normal-case font-normal">{{ delivery_meta.reason }}</span>
+                {% endif %}
+            </span>
+            {% if stage2_has_results %}
+            <span class="text-gray-200 dark:text-slate-700">|</span>
+            <span class="text-indigo-500 dark:text-indigo-400">Source: Stage 2 India results</span>
+            {% endif %}
+        </div>
+    </div>
+    {% elif stage2_has_results and stocks %}
+    <div class="mb-4 rounded-xl border bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-800 text-[10px] font-bold uppercase px-4 py-2">
+        <span class="text-indigo-600 dark:text-indigo-400">ℹ Showing all stocks from Stage 2 India scan results.</span>
+        <span class="text-indigo-500 font-normal normal-case ml-2">Run the scan to fetch NSE delivery % data.</span>
+    </div>
+    {% endif %}
+
     <!-- Banners -->
     {% if scan_error %}<div class="mb-6 px-4 py-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-900 text-[10px] font-bold text-red-600 dark:text-red-300 uppercase">⚠️ {{ scan_error }}</div>{% endif %}
     {% if stale_count %}<div class="mb-6 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-900 text-[10px] font-bold text-amber-600 dark:text-amber-300 uppercase" title="{{ stale_sample|join(', ') }}">⚠️ {{ stale_count }} symbol{{ 's' if stale_count != 1 else '' }} weren't refreshed — used last cached data.</div>{% endif %}
@@ -70,22 +105,16 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" id="useDefaultInd" name="use_default" value="0">
 
-            <!-- 📁 Single-row dropzone (Memory #10) -->
             <div class="flex-1 min-w-0">
-                <div id="dropzone"
-                     class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2.5 cursor-pointer hover:border-blue-400 dark:hover:border-blue-500 transition bg-gray-50/60 dark:bg-slate-800/40"
-                     onclick="document.getElementById('csvFileInput').click()">
-                    <input type="file" id="csvFileInput" name="file" accept=".csv,.xlsx,.xls" class="hidden">
+                <label id="csvDropZone" for="csvFileInput"
+                       class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl px-3 py-2.5 cursor-pointer transition group bg-gray-50/60 dark:bg-slate-800/40">
                     <span class="text-base leading-none shrink-0">📁</span>
-                    <span id="dropzoneEmpty" class="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase">Drag &amp; Drop CSV / XLSX or click to browse</span>
-                    <span id="dropzoneFilled" class="hidden items-center gap-2 flex-1 min-w-0">
-                        <span id="dropzoneFilename" class="text-[10px] font-black text-blue-700 dark:text-blue-300 truncate"></span>
-                        <span id="dropzoneFilesize" class="text-[9px] text-gray-400 dark:text-slate-500 shrink-0"></span>
-                        <button type="button" onclick="clearDropzone(event)"
-                                class="ml-1 w-4 h-4 flex items-center justify-center rounded-full text-gray-400 hover:bg-red-50 hover:text-red-500 text-xs font-black transition shrink-0">✕</button>
-                    </span>
-                </div>
-                <!-- Active source row (Memory #9) -->
+                    <span class="text-[10px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">Choose CSV / XLSX</span>
+                    <span class="text-[10px] text-gray-400 dark:text-slate-500 hidden lg:inline shrink-0">or drag &amp; drop</span>
+                    <span id="fileNameDisplay" class="ml-auto text-[9px] font-bold text-gray-400 dark:text-slate-500 italic truncate">No file chosen — will use {{ 'Stage 2 India results' if stage2_has_results else 'default' }}</span>
+                    <input type="file" id="csvFileInput" name="file" accept=".csv,.xlsx,.xls" class="hidden">
+                </label>
+
                 <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[9px]">
                     {% if is_default_source %}
                     <span class="font-bold text-blue-500 dark:text-blue-400 uppercase">📊 Source: {{ default_label }}</span>
@@ -93,47 +122,48 @@
                     <span class="font-bold text-green-600 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
                     <button type="button"
                             onclick="document.getElementById('useDefaultInd').value='1'; document.getElementById('scanForm').requestSubmit();"
-                            class="px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 font-black uppercase hover:bg-blue-50 transition">
+                            class="px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 font-black uppercase hover:bg-blue-50 dark:hover:bg-blue-500/10 transition"
+                            title="Run this scan against the built-in default without clearing your pinned file">
                         📊 Use Default
                     </button>
                     <button type="button"
-                            onclick="if(confirm('Clear uploaded file? Next scan will use Nifty 500 default.')) document.getElementById('clearSourceForm').submit();"
-                            class="px-2 py-0.5 rounded-full border border-red-200 dark:border-red-500/30 text-red-500 dark:text-red-400 font-black uppercase hover:bg-red-50 transition">
+                            onclick="if(confirm('Clear uploaded file? Next scan will use the default.')) document.getElementById('clearSourceForm').submit();"
+                            class="px-2 py-0.5 rounded-full border border-red-200 dark:border-red-500/30 text-red-500 dark:text-red-400 font-black uppercase hover:bg-red-50 dark:hover:bg-red-500/10 transition">
                         ✕ Clear
                     </button>
                     {% endif %}
                 </div>
                 <p class="mt-1.5 text-[9px] text-gray-400 dark:text-slate-500">
-                    Threshold: Vol Ratio ≥ 2× 20-day avg · RS = ratio-of-relatives vs {{ benchmark_label|default('^CRSLDX') }} · Sorted by Delivery Spike ↓
+                    {% if stage2_has_results %}Source: Stage 2 India results · {% endif %}Delivery % from NSE bhavcopy · Vol Spike = today's vol ÷ 20d avg · RS vs {{ benchmark_label|default('^CRSLDX') }}
                 </p>
             </div>
 
             <button id="runScanBtn" type="submit"
                     class="shrink-0 bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40 disabled:opacity-90 disabled:cursor-not-allowed">
                 <span id="runScanBtnFill"></span>
-                <span id="runScanBtnLabel">🚀 Run Delivery Surge Scan</span>
+                <span id="runScanBtnLabel">🔭 Run Delivery Surge Scan</span>
             </button>
         </form>
     </div>
 
-    <!-- ═══════════ SCREENER ═══════════ -->
+    <!-- ----------- SCREENER ----------- -->
     <div id="tab-screener">
         <!-- Filter chips + search -->
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mr-1">Filter:</span>
                 <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="all"       data-active="true" onclick="setFilter('all',this)">All</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="extreme"   onclick="setFilter('extreme',this)"   title="Vol ratio ≥ 6×">🔥 Extreme ≥6×</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="strong"    onclick="setFilter('strong',this)"    title="Vol ratio ≥ 3×">⚡ Strong ≥3×</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rs90"      onclick="setFilter('rs90',this)"      title="RS percentile ≥ 90">🏆 RS ≥ 90</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rising-del" onclick="setFilter('rising-del',this)" title="Delivery spike rising every scan — persistent accumulation">📦 Rising Surge</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rising-rs" onclick="setFilter('rising-rs',this)"  title="RS percentile rising every scan">🔥 Rising RS</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="ema200"    onclick="setFilter('ema200',this)"    title="Price above EMA200 — Stage-2 uptrend">🟢 Above EMA200</button>
+                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="extreme"   onclick="setFilter('extreme',this)"   title="Vol ratio = 6×">🔥 Extreme =6×</button>
+                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="strong"    onclick="setFilter('strong',this)"    title="Vol ratio = 3×">⚡ Strong =3×</button>
+                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rs90"      onclick="setFilter('rs90',this)"      title="RS percentile = 90">⭐ RS = 90</button>
+                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rising-del" onclick="setFilter('rising-del',this)" title="Delivery spike rising every scan — persistent accumulation">📈 Rising Surge</button>
+                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rising-rs" onclick="setFilter('rising-rs',this)"  title="RS percentile rising every scan">📈 Rising RS</button>
+                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="ema200"    onclick="setFilter('ema200',this)"    title="Price above EMA200 — Stage-2 uptrend">📊 Above EMA200</button>
                 <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="new"       onclick="setFilter('new',this)"       title="New entrant this scan">🆕 New</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rocket"    onclick="setFilter('rocket',this)"    title="RS≥90 + Rising RS + Rising Surge + Above EMA200">🚀 Rockets</button>
+                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rocket"    onclick="setFilter('rocket',this)"    title="RS=90 + Rising RS + Rising Surge + Above EMA200">🚀 Rockets</button>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <input id="symbolSearch" type="text" placeholder="🔎 Filter symbol…"
+                <input id="symbolSearch" type="text" placeholder="🔍 Filter symbol…"
                        class="text-[10px] px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400 w-40"
                        oninput="setSearchTerm(this.value)">
                 <div class="flex items-center gap-1 text-[9px] font-black uppercase">
@@ -147,7 +177,7 @@
         <!-- Results Table -->
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-x-auto mb-8">
             <table id="deliveryTable" class="min-w-full text-left text-xs">
-                <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10">
+                <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                     <tr>
                         <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" data-sort="rank" data-type="num">Rank <span class="sort-arrow">▲</span></th>
                         <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" data-sort="rankdiff" data-type="num" title="Rank change vs previous scan">Δ <span class="sort-arrow"></span></th>
@@ -156,26 +186,30 @@
                         <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="pct" data-type="num">Chg % <span class="sort-arrow"></span></th>
                         <th class="px-6 py-4 font-bold uppercase text-amber-500 dark:text-amber-400 text-center" data-sort="surge" data-type="num" data-default-sort="desc"
                             title="Today's volume ÷ 20-day average — the delivery spike multiplier">
-                            Delivery Spike ⓘ <span class="sort-arrow"></span>
+                            Delivery Spike ⇅ <span class="sort-arrow"></span>
                         </th>
                         <th class="px-6 py-4 font-bold uppercase text-indigo-400 dark:text-indigo-300 text-center" data-sort="rspct" data-type="num" data-default-sort="desc"
                             title="RS percentile within today's qualifying shortlist vs Nifty 500">
                             RS %tile ⓘ <span class="sort-arrow"></span>
                         </th>
-                        <th class="px-6 py-4 font-bold uppercase text-green-500 dark:text-emerald-400 text-right tabular-nums" data-sort="roc" data-type="num" data-default-sort="desc"
-                            title="Rate of Change over 21 sessions (~1 month)">
-                            ROC % 21D <span class="sort-arrow"></span>
-                        </th>
                         <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="rs" data-type="num"
                             title="RS vs Nifty 500 over 21 sessions — positive = outperforming the index">
                             RS vs Index % <span class="sort-arrow"></span>
                         </th>
+                        <th class="px-6 py-4 font-bold uppercase text-cyan-600 dark:text-cyan-400 text-center" data-sort="deliv" data-type="num"
+                            title="Real delivery % from NSE official bhavcopy — shares delivered vs total traded. High % = genuine accumulation.">
+                            Delivery % <span class="text-[8px] font-normal normal-case text-gray-400">(NSE)</span> <span class="sort-arrow"></span>
+                        </th>
+                        <th class="px-6 py-4 font-bold uppercase text-green-500 dark:text-emerald-400 text-right tabular-nums" data-sort="roc" data-type="num" data-default-sort="desc"
+                            title="Rate of Change over 21 sessions (~1 month)">
+                            ROC % 21D <span class="sort-arrow"></span>
+                        </th>
                         <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Tag / EMA</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
+                <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
                     {% for stock in stocks %}
-                    <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors"
+                    <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20"
                         data-symbol="{{ stock.symbol_clean|lower }}"
                         data-rank="{{ stock.rank }}"
                         data-rankdiff="{{ stock.rank_diff if stock.rank_status != 'new' else 9999 }}"
@@ -189,13 +223,14 @@
                         data-delup="{{ '1' if stock.del_up else '0' }}"
                         data-ema200="{{ '1' if stock.above_ema200 else '0' }}"
                         data-rankstatus="{{ stock.rank_status|default('stable') }}"
-                        data-rankdiff2="{{ stock.rank_diff|default(0) }}">
+                        data-rankdiff2="{{ stock.rank_diff|default(0) }}"
+                        data-deliv="{{ stock.delivery_pct if stock.delivery_pct is not none else '' }}">
 
                         <td class="px-6 py-4 font-bold text-gray-400 dark:text-slate-500 tabular-nums">
                             {{ stock.rank }}
                             {% if stock.del_up and stock.rs_up and stock.rs_percentile|default(0) >= 90 and stock.above_ema200 %}
-                            <span class="ml-1" title="Rocket: Rising Surge + Rising RS + RS≥90 + Above EMA200">🚀</span>
-                            {% elif stock.del_up %}<span class="ml-1" title="Delivery spike rising every scan — persistent accumulation">📦</span>{% endif %}
+                            <span class="ml-1" title="Rocket: Rising Surge + Rising RS + RS=90 + Above EMA200">🚀</span>
+                            {% elif stock.del_up %}<span class="ml-1" title="Delivery spike rising every scan — persistent accumulation">📈</span>{% endif %}
                         </td>
 
                         <td class="px-6 py-4 tabular-nums text-[10px] font-bold">
@@ -207,14 +242,15 @@
                         </td>
 
                         <td class="px-6 py-4 font-black text-indigo-700 dark:text-indigo-300">
-                            <a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol }}" class="hover:underline">{{ stock.symbol }}</a>
+                            <a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol }}" class="hover:underline">{{ stock.symbol_clean }}</a>
+                            {% if stock.gap_vol_match %}<span class="ml-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-900/50 text-emerald-300 border border-emerald-600/50" title="Also in Gap+Volume India (Both section)">🔗 Gap+Vol</span>{% endif %}
                             <button type="button" onclick="copyTicker(this,'{{ stock.symbol_clean }}')"
                                     class="copy-ticker-btn p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors" title="Copy Ticker">
                                 <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                             </button>
                         </td>
 
-                        <!-- Price: ₹ in header (Memory #1) -->
+                        <!-- Price: > in header (Memory #1) -->
                         <td class="px-6 py-4 font-bold text-gray-900 dark:text-slate-100 text-right tabular-nums">{{ "{:,.2f}".format(stock.price) }}</td>
 
                         <!-- Price Change % -->
@@ -228,9 +264,9 @@
                                 {% if stock.delivery_spike >= 6 %}
                                 <span class="text-[8px] px-1.5 py-0.5 bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 rounded font-black uppercase border border-red-100 dark:border-red-900/30 animate-pulse whitespace-nowrap">🔥 Extreme</span>
                                 {% elif stock.delivery_spike >= 4 %}
-                                <span class="text-[8px] px-1.5 py-0.5 bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded font-black uppercase border border-amber-100 dark:border-amber-900/30 whitespace-nowrap">🔥 Strong</span>
+                                <span class="text-[8px] px-1.5 py-0.5 bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded font-black uppercase border border-amber-100 dark:border-amber-900/30 whitespace-nowrap">💪 Strong</span>
                                 {% elif stock.high_vol_alert %}
-                                <span class="text-[8px] px-1.5 py-0.5 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded font-black uppercase border border-indigo-100 dark:border-indigo-900/30 whitespace-nowrap">⚡ High</span>
+                                <span class="text-[8px] px-1.5 py-0.5 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded font-black uppercase border border-indigo-100 dark:border-indigo-900/30 whitespace-nowrap">> High</span>
                                 {% endif %}
                                 <span class="font-black text-[11px] {% if stock.delivery_spike >= 6 %}text-red-600 dark:text-red-400{% elif stock.delivery_spike >= 4 %}text-amber-600 dark:text-amber-300{% elif stock.delivery_spike >= 3 %}text-indigo-600 dark:text-indigo-300{% else %}text-gray-600 dark:text-slate-400{% endif %}">
                                     {{ stock.delivery_spike }}×
@@ -238,7 +274,7 @@
                             </div>
                             <!-- Per-segment delivery spike history bars -->
                             <div class="flex items-end justify-center gap-[2px] h-4 mt-1"
-                                 title="Surge history: {{ stock.del_h|join(' → ') }}">
+                                 title="Surge history: {{ stock.del_h|join('→') }}">
                                 {% for val in stock.del_h %}
                                 <div class="w-[3px] rounded-sm {% if not loop.first and val > stock.del_h[loop.index0-1] %}bg-amber-400{% elif not loop.first and val < stock.del_h[loop.index0-1] %}bg-slate-400{% else %}bg-slate-400 dark:bg-slate-600{% endif %}"
                                      style="height: {{ [[val*2, 2]|max, 14]|min }}px;"></div>
@@ -253,19 +289,12 @@
                                 {{ stock.rs_percentile|default('—') }}
                             </div>
                             <div class="flex items-end justify-center gap-[2px] h-4 mt-1"
-                                 title="RS history: {{ stock.rs_h|join(' → ') }}">
+                                 title="RS history: {{ stock.rs_h|join('→') }}">
                                 {% for val in stock.rs_h %}
                                 <div class="w-[3px] rounded-sm {% if not loop.first and val > stock.rs_h[loop.index0-1] %}bg-emerald-400{% elif not loop.first and val < stock.rs_h[loop.index0-1] %}bg-red-400{% else %}bg-slate-400 dark:bg-slate-600{% endif %}"
                                      style="height: {{ [(val*0.16)|round(1), 2]|max }}px;"></div>
                                 {% endfor %}
                             </div>
-                        </td>
-
-                        <!-- ROC 21D -->
-                        <td class="px-6 py-4 text-right tabular-nums">
-                            <span class="font-bold {% if stock.roc_21d >= 10 %}text-green-600 dark:text-emerald-400{% elif stock.roc_21d >= 0 %}text-gray-700 dark:text-slate-300{% else %}text-red-500 dark:text-red-400{% endif %}">
-                                {{ stock.roc_21d }}
-                            </span>
                         </td>
 
                         <!-- RS vs Index (ratio-of-relatives × 100) -->
@@ -275,12 +304,30 @@
                             </span>
                         </td>
 
+                        <!-- Delivery % from NSE bhavcopy -->
+                        <td class="px-6 py-4 text-center tabular-nums">
+                            {% if stock.delivery_pct is not none %}
+                            <span class="font-bold text-[11px] {% if stock.delivery_pct >= 60 %}text-cyan-600 dark:text-cyan-300{% elif stock.delivery_pct >= 40 %}text-indigo-600 dark:text-indigo-300{% else %}text-gray-500 dark:text-slate-400{% endif %}">
+                                {{ "%.1f"|format(stock.delivery_pct) }}%
+                            </span>
+                            {% else %}
+                            <span class="text-gray-300 dark:text-slate-600 text-[10px]">—</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- ROC 21D -->
+                        <td class="px-6 py-4 text-right tabular-nums">
+                            <span class="font-bold {% if stock.roc_21d >= 10 %}text-green-600 dark:text-emerald-400{% elif stock.roc_21d >= 0 %}text-gray-700 dark:text-slate-300{% else %}text-red-500 dark:text-red-400{% endif %}">
+                                {{ stock.roc_21d }}
+                            </span>
+                        </td>
+
                         <!-- Tag + EMA200 badge -->
                         <td class="px-6 py-4 text-right">
                             <div class="flex flex-col items-end gap-1">
                                 <span class="text-[8px] px-2 py-0.5 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-300 rounded font-bold uppercase">{{ stock.tag }}</span>
                                 {% if stock.above_ema200 %}
-                                <span class="text-[8px] px-2 py-0.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 rounded font-bold uppercase">🟢 EMA200</span>
+                                <span class="text-[8px] px-2 py-0.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 rounded font-bold uppercase">📊 EMA200</span>
                                 {% else %}
                                 <span class="text-[8px] px-2 py-0.5 bg-gray-50 dark:bg-slate-800 text-gray-400 dark:text-slate-500 rounded font-bold uppercase">Below EMA</span>
                                 {% endif %}
@@ -289,7 +336,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="10" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
+                        <td colspan="11" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
                             No delivery surge stocks found. Run the scan to screen the Nifty 500.
                         </td>
                     </tr>
@@ -300,32 +347,32 @@
 
         <!-- Legend -->
         <div class="flex flex-wrap gap-3 mb-6 text-[9px] font-bold uppercase">
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Vol ≥ 6× avg (Extreme)</span>
-            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Vol ≥ 4× avg (Strong)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Vol = 6× avg (Extreme)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Vol = 4× avg (Strong)</span>
             <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> RS rising every scan</span>
-            <span class="flex items-center gap-1.5">📦 Delivery spike rising every scan</span>
-            <span class="flex items-center gap-1.5">🚀 Rocket: RS≥90 + Both rising + EMA200</span>
+            <span class="flex items-center gap-1.5">📈 Delivery spike rising every scan</span>
+            <span class="flex items-center gap-1.5">🚀 Rocket: RS=90 + Both rising + EMA200</span>
             <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-amber-400 inline-block rounded-sm"></span> Surge bar rose vs prev scan</span>
             <span class="text-gray-400 dark:text-slate-500">· RS%tile = ratio-of-relatives vs Nifty 500 · Click any column to sort</span>
         </div>
     </div><!-- /tab-screener -->
 
-    <!-- ═══════════ LAST 5 SCANS — always visible at bottom ═══════════ -->
+    <!-- ----------- LAST 5 SCANS — always visible at bottom ----------- -->
     <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mt-8">
         <p class="px-4 py-2.5 text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest border-b border-gray-50 dark:border-slate-800">
-            🕒 Last 5 Scans
+            📊 Last 5 Scans
         </p>
-        <div class="divide-y divide-gray-50 dark:divide-slate-800">
+        <div class="divide-y divide-gray-200 dark:divide-slate-800">
             {% for entry in history %}
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[10px]">
                 <span class="font-black text-blue-500 dark:text-blue-400 uppercase whitespace-nowrap">{{ entry.time }}</span>
                 {% if entry.source %}<span class="font-bold text-gray-500 dark:text-slate-400 truncate max-w-[180px]">{{ entry.source }}</span>{% endif %}
                 <span class="font-black text-gray-800 dark:text-slate-200 whitespace-nowrap">{{ entry.count }} surges</span>
                 {% if entry.leaders_rs90 %}
-                <span class="text-[9px] font-bold text-yellow-600 dark:text-yellow-400 whitespace-nowrap" title="RS percentile ≥ 90">🏆 {{ entry.leaders_rs90|length }} RS90+</span>
+                <span class="text-[9px] font-bold text-yellow-600 dark:text-yellow-400 whitespace-nowrap" title="RS percentile = 90">🏆 {{ entry.leaders_rs90|length }} RS90+</span>
                 {% endif %}
                 {% if entry.surge_strong %}
-                <span class="text-[9px] font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap" title="Delivery spike ≥ 4×">⚡ {{ entry.surge_strong|length }} Strong</span>
+                <span class="text-[9px] font-bold text-amber-600 dark:text-amber-400 whitespace-nowrap" title="Delivery spike = 4×">> {{ entry.surge_strong|length }} Strong</span>
                 {% endif %}
                 {% if entry.price_data_asof %}
                 <span class="text-[9px] text-gray-400 dark:text-slate-500 whitespace-nowrap">Data: {{ entry.price_data_asof }}</span>
@@ -337,8 +384,8 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit"
                             onclick="return confirm('Restore this scan? This replaces what is currently displayed.');"
-                            class="text-[9px] font-black uppercase text-indigo-500 hover:text-white hover:bg-indigo-600 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-500/30 transition">
-                        ↺ Restore
+                            class="inline-flex items-center gap-1 text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 tracking-wider transition whitespace-nowrap">
+                        🔄 Restore
                     </button>
                 </form>
                 {% endif %}
@@ -367,6 +414,7 @@ function pollProgress(){
         else if (d.stage==='fetching_benchmark') updateProgress(6,'Fetching benchmark…');
         else if (d.stage==='fetching_prices')    updateProgress(Math.max(pct,8),`Fetching Prices… ${pct}% (${d.processed}/${d.total})`);
         else if (d.stage==='screening')          updateProgress(Math.max(pct,92),`Screening… ${pct}%`);
+        else if (d.stage==='fetching_delivery')  updateProgress(96,'Fetching delivery data…');
         else if (d.stage==='error'){updateProgress(0,'⚠️ Scan Failed');setTimeout(()=>window.location.href=window.location.pathname,1200);return;}
         else if(!d.active){updateProgress(100,'✅ Complete');setTimeout(()=>window.location.href=window.location.pathname,500);return;}
         setTimeout(pollProgress,700);
@@ -383,17 +431,38 @@ document.getElementById('scanForm').addEventListener('submit',function(e){
 
 {% if is_scanning %}setButtonScanning(true);pollProgress();{% endif %}
 
-// Dropzone
-const fi=document.getElementById('csvFileInput'),dz=document.getElementById('dropzone');
-const dze=document.getElementById('dropzoneEmpty'),dzf=document.getElementById('dropzoneFilled');
-const dzn=document.getElementById('dropzoneFilename'),dzs=document.getElementById('dropzoneFilesize');
-function fmt(b){return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB';}
-function showFile(f){dzn.textContent=f.name;dzs.textContent=fmt(f.size);dze.classList.add('hidden');dzf.classList.remove('hidden');dzf.classList.add('flex');}
-fi.addEventListener('change',()=>{if(fi.files.length)showFile(fi.files[0]);});
-function clearDropzone(e){e.stopPropagation();fi.value='';dzf.classList.add('hidden');dzf.classList.remove('flex');dze.classList.remove('hidden');}
-['dragenter','dragover'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.add('border-blue-400');}));
-['dragleave','drop'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.remove('border-blue-400');}));
-dz.addEventListener('drop',e=>{const f=e.dataTransfer.files;if(f.length){fi.files=f;showFile(f[0]);}});
+function updateFileName(input) {
+    const display = document.getElementById('fileNameDisplay');
+    if (input.files.length > 0) {
+        display.textContent = input.files[0].name;
+        display.classList.remove('italic', 'text-gray-400', 'dark:text-slate-500');
+        display.classList.add('text-blue-600', 'font-bold');
+    } else {
+        display.textContent = 'No file chosen — will use default';
+        display.classList.add('italic', 'text-gray-400', 'dark:text-slate-500');
+        display.classList.remove('text-blue-600', 'font-bold');
+    }
+}
+
+(function setupCsvDropZone() {
+    const zone  = document.getElementById('csvDropZone');
+    const input = document.getElementById('csvFileInput');
+    if (!zone || !input) return;
+    input.addEventListener('change', () => updateFileName(input));
+    ['dragover', 'dragleave', 'drop'].forEach(evt => {
+        zone.addEventListener(evt, e => e.preventDefault());
+    });
+    zone.addEventListener('dragover', () => zone.classList.add('border-blue-400'));
+    zone.addEventListener('dragleave', () => zone.classList.remove('border-blue-400'));
+    zone.addEventListener('drop', e => {
+        zone.classList.remove('border-blue-400');
+        const dt = e.dataTransfer;
+        if (dt && dt.files && dt.files.length) {
+            input.files = dt.files;
+            updateFileName(input);
+        }
+    });
+})();
 
 // Sort (Memory #1 — data-sort on <tr>)
 let ck='rank',cd=1;
@@ -412,7 +481,7 @@ document.querySelectorAll('#deliveryTable th[data-sort]').forEach(th=>{
         rows.forEach(r=>tbody.appendChild(r));
         document.querySelectorAll('#deliveryTable th[data-sort]').forEach(h=>{
             const a=h.querySelector('.sort-arrow');
-            if(a)a.textContent=h.dataset.sort===key?(dir===1?'▲':'▼'):'';
+            if(a)a.textContent=h.dataset.sort===key ? (dir===1?'▲':'▼'):'';
         });
         applyFilters();
     });

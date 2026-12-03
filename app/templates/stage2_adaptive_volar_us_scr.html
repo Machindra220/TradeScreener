@@ -1,4 +1,5 @@
-{% extends 'base_authenticated.html' %}
+﻿{% extends 'base_authenticated.html' %}
+{% block title %}Adaptive RS — US{% endblock %}
 {% block content %}
 <style>
     .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -6,6 +7,10 @@
     #ind-results-table th[data-sort]:hover { color: #2563eb; }
     .sort-arrow { display: inline-block; width: 10px; font-size: 9px; opacity: .8; }
     .momentum-chip[data-active="true"] { background: #2563eb !important; color: #fff !important; }
+    .rvol-chip[data-active="true"] { background: #059669 !important; color: #fff !important; }
+    .nd-chip[data-active="true"] { background: #7c3aed !important; color: #fff !important; }
+    .weinstein-chip[data-active="true"] { background: #b45309 !important; color: #fff !important; }
+    .col-vis-off { display: none; }
     #scan-submit-btn { position: relative; overflow: hidden; }
     #scan-btn-fill { position: absolute; inset: 0; width: 0%; background: rgba(0,0,0,0.22); transition: width .3s ease-out; }
     #scan-btn-label { position: relative; z-index: 1; }
@@ -14,9 +19,9 @@
 <div class="max-w-7xl mx-auto px-4 py-8">
 
     <!-- Header -->
-    <div class="flex flex-wrap justify-between items-start gap-4 mb-8">
+    <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-black text-blue-900 dark:text-blue-300 uppercase">🇺🇸 US Adaptive RS Screener</h2>
+            <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase">🇺🇸 US Adaptive RS Screener</h2>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2 gap-y-1">
                 <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_processed_time|default('N/A') }}</span></span>
                 <span class="text-gray-300 dark:text-slate-700">|</span>
@@ -43,10 +48,17 @@
                 {% endif %}
             </p>
         </div>
-        <button onclick="exportTableCSV('ind-results-table', 'US_Adaptive_RS_Screener')"
-                class="bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 px-4 py-2 rounded-xl text-[10px] font-bold uppercase hover:bg-gray-200 dark:hover:bg-slate-700 transition shrink-0">
-            📥 Export CSV
-        </button>
+        <div class="flex gap-2 shrink-0">
+            <a href="/adaptive-screener-guide"
+               class="bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 px-4 py-2 rounded-xl text-[10px] font-bold uppercase hover:bg-blue-100 dark:hover:bg-blue-500/20 transition"
+               title="Open the Adaptive Volar &amp; RS 4D screener reference guide">
+                📖 Guide
+            </a>
+            <button onclick="exportTableCSV('ind-results-table', 'US_Adaptive_RS_Screener')"
+                    class="bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 px-4 py-2 rounded-xl text-[10px] font-bold uppercase hover:bg-gray-200 dark:hover:bg-slate-700 transition">
+                📥 Export CSV
+            </button>
+        </div>
     </div>
 
     {% if scan_error %}
@@ -143,16 +155,46 @@
         </form>
     </div>
 
+    <!-- Predefined / Weinstein filters -->
+    <div class="flex flex-wrap items-center gap-2 mb-3">
+        <span class="text-[9px] font-black uppercase text-amber-600 dark:text-amber-400 mr-1">📋 Presets:</span>
+        <button class="weinstein-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition"
+                data-active="false"
+                onclick="applyWeinsteinPreset(this)"
+                title="Weinstein Stage 2: RS Slope positive (15-day regression) + volume expanding + RVOL ≥ 1×. Stocks showing both rising relative strength trend and increasing participation — the classic Stage 2 accumulation signature.">
+            📈 Weinstein: RS Slope ↑ + Expanding Vol
+        </button>
+        <button class="weinstein-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition"
+                data-active="false"
+                onclick="clearWeinsteinPreset(this)"
+                title="Clear all preset filters">
+            ✕ Clear Preset
+        </button>
+    </div>
+
     <!-- Momentum filter chips + search + show limit (Memory design-system) -->
     <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
         <div class="flex flex-wrap items-center gap-2">
             <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mr-1">Momentum:</span>
             <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="all" data-active="true" onclick="setMomentumFilter('all', this)">All</button>
-            <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="both" onclick="setMomentumFilter('both', this)">🔥 3M &amp; 6M Rising</button>
-            <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="3m" onclick="setMomentumFilter('3m', this)">3M Rising</button>
-            <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="6m" onclick="setMomentumFilter('6m', this)">6M Rising</button>
+            <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="both" onclick="setMomentumFilter('both', this)" title="RS Slope positive (15-day regression) AND RS rising vs 20 days ago — highest conviction">🔥 Slope ↑ &amp; 1M Rising</button>
+            <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="3m" onclick="setMomentumFilter('3m', this)" title="RS Slope positive: 15-day linear regression of RS line is trending up">RS Slope ↑</button>
+            <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="6m" onclick="setMomentumFilter('6m', this)" title="RS improved vs 20 trading days ago (1-month 2-point comparison)">RS Rising 1M</button>
             <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="new" onclick="setMomentumFilter('new', this)" title="Appeared for the first time this scan">🆕 New Entrants</button>
             <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="big-mover" onclick="setMomentumFilter('big-mover', this)" title="Jumped 15+ rank positions since last scan">⚡ Big Movers</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+            <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mr-1">RVOL:</span>
+            <button class="rvol-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-rvol="0" data-active="true" onclick="setRvolFilter(0, this)">Any</button>
+            <button class="rvol-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-rvol="1" onclick="setRvolFilter(1, this)">≥ 1×</button>
+            <button class="rvol-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-rvol="1.5" onclick="setRvolFilter(1.5, this)">≥ 1.5×</button>
+            <button class="rvol-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-rvol="2" onclick="setRvolFilter(2, this)">≥ 2×</button>
+            <span class="text-gray-200 dark:text-slate-700 mx-1">|</span>
+            <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mr-1">ND Score:</span>
+            <button class="nd-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-nd="0" data-active="true" onclick="setNdFilter(0, this)">Any</button>
+            <button class="nd-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-nd="30" onclick="setNdFilter(30, this)">≥ 30</button>
+            <button class="nd-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-nd="50" onclick="setNdFilter(50, this)">≥ 50</button>
+            <button class="nd-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-nd="70" onclick="setNdFilter(70, this)">≥ 70</button>
         </div>
         <div class="flex flex-wrap items-center gap-3">
             <input id="symbol-search" type="text" placeholder="🔎 Filter symbol…"
@@ -169,7 +211,7 @@
     <!-- Results Table (Memory #1 — units in headers, raw numbers in cells, tabular-nums) -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-x-auto mb-8">
         <table id="ind-results-table" class="min-w-full text-left text-xs">
-            <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10">
+            <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
                     <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" data-sort="rank" data-type="num">Rank <span class="sort-arrow">▲</span></th>
                     <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" data-sort="rankdelta" data-type="num" title="Change in rank vs the previous scan — fast mover signal, cross-check with RS bars">Δ Rank <span class="sort-arrow"></span></th>
@@ -184,14 +226,17 @@
                         <span class="ml-1 cursor-help" title="Percentile within today's Stage-2 shortlist (above EMA200), not the full S&P 500 universe.">ⓘ</span>
                     </th>
                     <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="volar3" data-type="num">VOLAR 3M <span class="sort-arrow"></span></th>
-                    <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="volar6" data-type="num">VOLAR 6M <span class="sort-arrow"></span></th>
+                    <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums col-vis-off" data-sort="volar6" data-type="num">VOLAR 6M <span class="sort-arrow"></span></th>
                     <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="perf3" data-type="num">Perf % 3M <span class="sort-arrow"></span></th>
-                    <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="perf6" data-type="num">Perf % 6M <span class="sort-arrow"></span></th>
+                    <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums col-vis-off" data-sort="perf6" data-type="num">Perf % 6M <span class="sort-arrow"></span></th>
+                    <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="rvol" data-type="num" title="Relative Volume: today vs 20-day avg. ≥2×=green (high conviction), <1×=red (thin)">RVOL <span class="sort-arrow"></span></th>
+                    <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums" data-sort="ndscore" data-type="num" title="Next-Day Score (0–100): RS %tile + RVOL + VOLAR quality. Higher = more conviction for next session.">ND Score <span class="sort-arrow"></span></th>
+                    <th class="px-4 py-4 font-bold uppercase text-teal-500 dark:text-teal-400 text-right tabular-nums" data-sort="rsslope" data-type="num" title="RS Slope: normalized linear regression slope of the RS line (stock/benchmark ratio) over 15 trading days. Positive = RS line trending up; negative = down.">RS Slope <span class="sort-arrow"></span></th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
+            <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
                 {% for stock in stocks %}
-                <tr class="hover:bg-blue-50/30 dark:hover:bg-blue-500/10 transition"
+                <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20"
                     data-symbol="{{ stock.symbol|lower }}"
                     data-rank="{{ stock.rank }}"
                     data-rankdelta="{{ stock.rank_diff if stock.rank_status != 'new' else 99999 }}"
@@ -205,7 +250,13 @@
                     data-rs3up="{{ '1' if stock.rs3_up else '0' }}"
                     data-rs6up="{{ '1' if stock.rs6_up else '0' }}"
                     data-rankstatus="{{ stock.rank_status|default('stable') }}"
-                    data-rankdiff="{{ stock.rank_diff|default(0) }}">
+                    data-rankdiff="{{ stock.rank_diff|default(0) }}"
+                    data-rvol="{{ stock.rvol|default(0) }}"
+                    data-rs2wup="{{ '1' if stock.rs_rising_2w else '0' }}"
+                    data-rs1mup="{{ '1' if stock.rs_rising_1m else '0' }}"
+                    data-volexp="{{ '1' if stock.vol_expanding else '0' }}"
+                    data-ndscore="{{ stock.nd_score|default(0) }}"
+                    data-rsslope="{{ stock.rs_slope|default(0) }}">
 
                     <td class="px-4 py-4 font-bold text-gray-400 dark:text-slate-500 tabular-nums">
                         {{ stock.rank }}
@@ -234,6 +285,10 @@
                         <button type="button" onclick="copyTicker(this, '{{ stock.symbol }}')"
                                 class="copy-ticker-btn p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors" title="Copy Ticker">
                             <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+                        </button>
+                        <button type="button" onclick="addToFavorites(this, '{{ stock.symbol }}', {{ stock.price }})"
+                                class="p-1 text-slate-400 hover:text-amber-500 rounded transition-colors" title="Add to US Watchlist">
+                            <svg class="w-3.5 h-3.5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"></path></svg>
                         </button>
                     </td>
 
@@ -272,15 +327,37 @@
                     </td>
 
                     <td class="px-4 py-4 text-right font-black text-indigo-600 dark:text-indigo-300 tabular-nums">{{ stock.volar_3m }}</td>
-                    <td class="px-4 py-4 text-right font-black text-purple-500 dark:text-purple-300 tabular-nums">{{ stock.volar_6m }}</td>
-                    <td class="px-4 py-4 text-right font-bold tabular-nums {% if stock.perf_3m > 0 %}text-green-600 dark:text-emerald-400{% else %}text-red-500 dark:text-red-400{% endif %}">{{ stock.perf_3m }}</td>
-                    <td class="px-4 py-4 text-right font-bold tabular-nums {% if stock.perf_6m > 0 %}text-green-700 dark:text-emerald-300{% else %}text-red-600 dark:text-red-300{% endif %}">{{ stock.perf_6m }}</td>
+                    <td class="px-4 py-4 text-right font-black text-purple-500 dark:text-purple-300 tabular-nums col-vis-off">{{ stock.volar_6m }}</td>
+                    <td class="px-4 py-4 text-right font-bold tabular-nums {% if stock.perf_3m > 0 %}text-green-600 dark:text-emerald-400{% else %}text-gray-400 dark:text-slate-500{% endif %}">{{ stock.perf_3m }}</td>
+                    <td class="px-4 py-4 text-right font-bold tabular-nums col-vis-off {% if stock.perf_6m > 0 %}text-green-700 dark:text-emerald-300{% else %}text-gray-400 dark:text-slate-500{% endif %}">{{ stock.perf_6m }}</td>
+
+                    {% set rv = stock.rvol|default(0)|float %}
+                    <td class="px-4 py-4 text-right font-black tabular-nums
+                        {% if rv >= 2.0 %}text-emerald-600 dark:text-emerald-400
+                        {% else %}text-gray-400 dark:text-slate-500{% endif %}">
+                        {{ "%.2f"|format(rv) }}×
+                    </td>
+
+                    {% set nd = stock.nd_score|default(0)|float %}
+                    <td class="px-4 py-4 text-right font-black tabular-nums
+                        {% if nd >= 70 %}text-emerald-600 dark:text-emerald-400
+                        {% elif nd >= 50 %}text-emerald-500 dark:text-emerald-500
+                        {% else %}text-gray-400 dark:text-slate-500{% endif %}">
+                        {{ nd|round(1) }}
+                    </td>
+
+                    {% set rss = stock.rs_slope|default(0)|float %}
+                    <td class="px-4 py-4 text-right font-black tabular-nums
+                        {% if rss > 0 %}text-emerald-600 dark:text-emerald-400
+                        {% else %}text-gray-400 dark:text-slate-500{% endif %}">
+                        {{ "%.4f"|format(rss) }}
+                    </td>
                 </tr>
                 {% endfor %}
 
                 {% if not stocks %}
                 <tr>
-                    <td colspan="10" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
+                    <td colspan="13" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
                         No stocks found. Upload a CSV or run the default S&amp;P 500 scan.
                     </td>
                 </tr>
@@ -306,7 +383,7 @@
         <p class="px-4 py-2.5 text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest border-b border-gray-50 dark:border-slate-800">
             🕒 Scan History ({{ history|length }})
         </p>
-        <div class="divide-y divide-gray-50 dark:divide-slate-800">
+        <div class="divide-y divide-gray-200 dark:divide-slate-800">
             {% for entry in history %}
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[10px]">
                 <span class="font-black text-blue-500 dark:text-blue-400 uppercase whitespace-nowrap w-[130px] shrink-0">{{ entry.time }}</span>
@@ -446,6 +523,22 @@ function copyTicker(btn, symbol) {
     }).catch(() => {});
 }
 
+function addToFavorites(btn, symbol, price) {
+    const fd = new FormData();
+    fd.append('symbol', symbol);
+    fd.append('added_price', price);
+    fd.append('csrf_token', '{{ csrf_token }}');
+    fetch('/add-favorite-us', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => {
+            if (d.status === 'success') {
+                btn.classList.add('text-amber-500');
+                btn.querySelector('svg').setAttribute('fill', 'currentColor');
+                btn.title = 'Added to US Watchlist';
+            }
+        }).catch(() => {});
+}
+
 // ---------- Column sort (Memory design-system) ----------
 let currentSort = { key: 'rank', dir: 1 };
 
@@ -476,12 +569,65 @@ function sortTable(key, type) {
 }
 
 // ---------- Momentum filter / search / show-limit ----------
-let momentumFilter = 'all', searchTerm = '', showLimit = 50;
+let momentumFilter = 'all', rvolFilter = 0, ndFilter = 0, volExpandFilter = false, searchTerm = '', showLimit = 50;
 
 function setMomentumFilter(val, btnEl) {
     momentumFilter = val;
     document.querySelectorAll('.momentum-chip').forEach(b => b.dataset.active = 'false');
     btnEl.dataset.active = 'true';
+    document.querySelectorAll('.weinstein-chip').forEach(b => b.dataset.active = 'false');
+    applyFilters();
+}
+
+function setRvolFilter(val, btnEl) {
+    rvolFilter = val;
+    document.querySelectorAll('.rvol-chip').forEach(b => b.dataset.active = 'false');
+    btnEl.dataset.active = 'true';
+    document.querySelectorAll('.weinstein-chip').forEach(b => b.dataset.active = 'false');
+    applyFilters();
+}
+
+function setNdFilter(val, btnEl) {
+    ndFilter = val;
+    document.querySelectorAll('.nd-chip').forEach(b => b.dataset.active = 'false');
+    btnEl.dataset.active = 'true';
+    applyFilters();
+}
+
+// ---------- Weinstein preset ----------
+let weinsteinRs2wFilter = false;
+
+function applyWeinsteinPreset(btnEl) {
+    momentumFilter = 'all';
+    document.querySelectorAll('.momentum-chip').forEach(b => b.dataset.active = 'false');
+    document.querySelector('.momentum-chip[data-filter="all"]').dataset.active = 'true';
+
+    rvolFilter = 1;
+    document.querySelectorAll('.rvol-chip').forEach(b => b.dataset.active = 'false');
+    document.querySelector('.rvol-chip[data-rvol="1"]').dataset.active = 'true';
+
+    volExpandFilter = true;
+    weinsteinRs2wFilter = true;
+
+    document.querySelectorAll('.weinstein-chip').forEach(b => b.dataset.active = 'false');
+    btnEl.dataset.active = 'true';
+
+    applyFilters();
+}
+
+function clearWeinsteinPreset(btnEl) {
+    momentumFilter = 'all';
+    document.querySelectorAll('.momentum-chip').forEach(b => b.dataset.active = 'false');
+    document.querySelector('.momentum-chip[data-filter="all"]').dataset.active = 'true';
+
+    rvolFilter = 0;
+    document.querySelectorAll('.rvol-chip').forEach(b => b.dataset.active = 'false');
+    document.querySelector('.rvol-chip[data-rvol="0"]').dataset.active = 'true';
+
+    volExpandFilter = false;
+    weinsteinRs2wFilter = false;
+    document.querySelectorAll('.weinstein-chip').forEach(b => b.dataset.active = 'false');
+
     applyFilters();
 }
 
@@ -499,23 +645,30 @@ function applyFilters() {
     const rows = document.querySelectorAll('#ind-results-table tbody tr[data-symbol]');
     let shown = 0;
     rows.forEach(row => {
-        const rs3up    = row.dataset.rs3up    === '1';
-        const rs6up    = row.dataset.rs6up    === '1';
-        const status   = row.dataset.rankstatus;
-        const diff     = parseInt(row.dataset.rankdiff || '0', 10);
-        const symbol   = row.dataset.symbol;
+        const rsSlope = parseFloat(row.dataset.rsslope || 0);  // linear-regression slope
+        const rs1mup  = row.dataset.rs1mup === '1';            // RS rising vs 20 days ago
+        const status  = row.dataset.rankstatus;
+        const diff    = parseInt(row.dataset.rankdiff || '0', 10);
+        const symbol  = row.dataset.symbol;
+        const rvol    = parseFloat(row.dataset.rvol    || 0);
+        const nd      = parseFloat(row.dataset.ndscore  || 0);
+
         let match = true;
-        if      (momentumFilter === 'both')      match = rs3up && rs6up;
-        else if (momentumFilter === '3m')         match = rs3up;
-        else if (momentumFilter === '6m')         match = rs6up;
+        if      (momentumFilter === 'both')      match = rsSlope > 0 && rs1mup;
+        else if (momentumFilter === '3m')         match = rsSlope > 0;
+        else if (momentumFilter === '6m')         match = rs1mup;
         else if (momentumFilter === 'new')        match = status === 'new';
         else if (momentumFilter === 'big-mover')  match = status === 'up' && diff >= 15;
 
-        const srchOk  = !searchTerm || symbol.includes(searchTerm);
-        const limitOk = showLimit === 'all' || shown < showLimit;
+        const rvolOk    = rvol >= rvolFilter;
+        const ndOk      = nd   >= ndFilter;
+        const volExpOk  = !volExpandFilter || row.dataset.volexp === '1';
+        const slopeOk   = !weinsteinRs2wFilter || rsSlope > 0;
+        const srchOk    = !searchTerm || symbol.includes(searchTerm);
+        const limitOk   = showLimit === 'all' || shown < showLimit;
 
-        if (match && srchOk && limitOk) { row.style.display = ''; shown++; }
-        else                             { row.style.display = 'none'; }
+        if (match && rvolOk && ndOk && volExpOk && slopeOk && srchOk && limitOk) { row.style.display = ''; shown++; }
+        else                                                { row.style.display = 'none'; }
     });
     const el = document.getElementById('visible-count');
     if (el) el.textContent = shown;
@@ -536,7 +689,12 @@ function exportTableCSV(tableId, scannerName) {
     const rows = Array.from(table.querySelectorAll('tr')).filter(r => r.style.display !== 'none');
     const csv = rows.map(row =>
         Array.from(row.querySelectorAll('th, td'))
-            .map(cell => '"' + cell.innerText.replace(/"/g, '""').replace(/\n/g, ' ').trim() + '"')
+            .map(cell => {
+                const text = cell.classList.contains('col-vis-off')
+                    ? cell.textContent
+                    : cell.innerText;
+                return '"' + text.replace(/"/g, '""').replace(/\n/g, ' ').trim() + '"';
+            })
             .join(',')
     ).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });

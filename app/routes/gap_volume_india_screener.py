@@ -99,9 +99,16 @@ def _read_ticker_file(filepath):
     """Read CSV or XLSX; accept Symbol/Ticker column (case-insensitive)."""
     ext = os.path.splitext(filepath)[1].lower()
     try:
-        df = pd.read_excel(filepath) if ext in ('.xlsx', '.xls') else pd.read_csv(filepath)
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except Exception:
+                df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Could not read file: {e}")
+    df.columns = [c.lstrip('﻿').strip() for c in df.columns]
     col_map = {c.lower(): c for c in df.columns}
     found   = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
     if found is None:
@@ -482,7 +489,10 @@ def run_scan(source_path, source_name):
 
     both_raw     = [r for r in raw_results if r['has_gap'] and r['has_vol']]
     vol_only_raw = [r for r in raw_results if r['has_vol'] and not r['has_gap']]
-    gap_only_raw = [r for r in raw_results if r['has_gap'] and not r['has_vol']]
+    # Require vol_ratio >= 1.5 even for gap-only: a gap without any volume
+    # expansion is a low-conviction move and dilutes Signal Convergence quality.
+    gap_only_raw = [r for r in raw_results if r['has_gap'] and not r['has_vol']
+                    and r.get('volume_ratio', 0) >= 1.5]
 
     both     = build_section(both_raw,     existing_rs)
     vol_only = build_section(vol_only_raw, existing_rs)
@@ -603,6 +613,20 @@ def gap_volume_india_process():
             yf_fetches           = cache.get('yf_fetches', 0)
         except (json.JSONDecodeError, OSError):
             pass
+
+    # Cross-reference: flag stocks that also appear in Delivery Surge
+    delivery_symbols = set()
+    _delivery_json = os.path.join(_PROJECT_ROOT, 'uploads', 'ind_delivery_surge', 'last_ind_delivery_surge_results.json')
+    if os.path.exists(_delivery_json):
+        try:
+            with open(_delivery_json) as _f:
+                _ds = json.load(_f)
+            for _s in _ds.get('stocks', []):
+                delivery_symbols.add(_s.get('symbol', ''))
+        except Exception:
+            pass
+    for s in sections['both'] + sections['vol_only'] + sections['gap_only']:
+        s['delivery_match'] = s.get('symbol', '') in delivery_symbols
 
     history    = _load_history()
     progress   = _get_progress()

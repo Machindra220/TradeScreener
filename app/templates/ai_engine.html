@@ -1,405 +1,541 @@
 {% extends "base_authenticated.html" %}
-{% block title %}AI Market Intelligence Engine{% endblock %}
+{% block title %}AI News Analyser{% endblock %}
 {% block content %}
 <style>
-    .terminal-out { font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace; }
-    .result-card { animation: fadeSlideIn 0.3s ease-out; }
-    @keyframes fadeSlideIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
-    .chip-IND { border-color: rgb(99 102 241 / 0.5); color: rgb(165 180 252); background: rgb(99 102 241 / 0.08); }
+    .terminal-out { font-family: 'Fira Code', 'Cascadia Code', ui-monospace, monospace; }
+    .result-card  { animation: fadeIn 0.3s ease-out; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+    .chip-IND { border-color: rgb(99 102 241/0.5); color: rgb(165 180 252); background: rgb(99 102 241/0.08); }
     .chip-IND.active { background: rgb(99 102 241); color: white; border-color: rgb(99 102 241); }
-    .chip-US  { border-color: rgb(52 211 153 / 0.5); color: rgb(110 231 183); background: rgb(52 211 153 / 0.08); }
+    .chip-US  { border-color: rgb(52 211 153/0.5); color: rgb(110 231 183); background: rgb(52 211 153/0.08); }
     .chip-US.active  { background: rgb(16 185 129); color: white; border-color: rgb(16 185 129); }
 </style>
 
-<!-- CSRF token for JSON body submission (X-CSRFToken header not enough for Flask-WTF) -->
 <input type="hidden" id="csrfToken" value="{{ csrf_token }}">
 
-<div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+<div class="max-w-5xl mx-auto px-4 py-8 space-y-6">
 
-    <!-- Hero Header -->
-    <div class="relative overflow-hidden bg-slate-900/80 border border-slate-800 p-8 rounded-3xl shadow-2xl">
-        <div class="absolute -top-24 -right-24 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -bottom-24 -left-24 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
-            <div class="space-y-2 max-w-3xl">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="px-2.5 py-1 text-[10px] font-black tracking-widest text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 rounded-lg uppercase">
-                        AI Engine · {{ "Gemini 2.5 Flash" }}
-                    </span>
-                    <span class="px-2.5 py-1 text-[10px] font-bold tracking-wider text-indigo-400 bg-indigo-950/60 border border-indigo-800/80 rounded-lg uppercase flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span> Circuit Breakers Armed
-                    </span>
-                </div>
-                <h1 class="text-3xl sm:text-4xl font-black text-white uppercase tracking-tight">
-                    Autonomous Market Intelligence Engine
-                </h1>
-                <p class="text-xs sm:text-sm text-slate-400 font-medium leading-relaxed">
-                    Paste raw financial news → Gemini extracts structured signals → live price data enriched from cache → portfolio action generated. Works for both NSE/BSE (IND) and NYSE/NASDAQ (US) markets.
-                </p>
-            </div>
-            <div class="shrink-0 bg-slate-950/80 border border-slate-800 p-4 rounded-2xl flex items-center gap-4">
-                <div class="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
-                </div>
-                <div>
-                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">System State</div>
-                    <div class="text-xs font-black text-emerald-400 uppercase">Operational</div>
-                    <div id="apiStatus" class="text-[9px] text-slate-500 mt-0.5">Checking key...</div>
-                </div>
-            </div>
+    <!-- ── Header ─────────────────────────────────────────────────────── -->
+    <div class="space-y-1">
+        <div class="flex items-center gap-2">
+            <h1 class="text-2xl font-black text-white uppercase tracking-tight">📰 AI News Analyser</h1>
+            <span class="px-2 py-0.5 text-[9px] font-black tracking-widest text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 rounded uppercase">GPT-4o Mini</span>
         </div>
+        <p class="text-sm text-slate-400 font-medium">
+            Paste any financial headline or news → AI extracts the signal, identifies the stock, and tells you the market impact.
+        </p>
     </div>
 
-    <!-- Capabilities Grid -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {% set caps = [
-            ('01', 'blue',   'Entity Extraction',   'Identifies tickers, sector groups, and macro indices from unstructured text.'),
-            ('02', 'purple', 'Event Taxonomy',       'Classifies into M&A, Earnings, Regulatory, Capex, Executive events etc.'),
-            ('03', 'amber',  'Directional Vector',   'Assigns −1.0→+1.0 directional score with confidence % and reasoning.'),
-            ('04', 'rose',   'Live Price Enrichment','Enriches result with current price from SQLite cache — no extra API calls.'),
+    <!-- ── How it works ───────────────────────────────────────────────── -->
+    <div class="grid grid-cols-3 gap-3">
+        {% for step, icon, title, desc in [
+            ('1', '📋', 'Paste the news',    'Copy any headline, earnings report, M&A news, or regulatory notice.'),
+            ('2', '🤖', 'AI analyses it',    'GPT extracts the company, event type, and market direction.'),
+            ('3', '📊', 'Get the signal',    'See if the news is Bullish/Bearish and what action to consider.'),
         ] %}
-        {% for num, col, title, desc in caps %}
-        <div class="bg-slate-900/60 rounded-2xl p-4 border border-slate-800 space-y-2">
-            <div class="w-8 h-8 rounded-lg bg-{{ col }}-500/10 border border-{{ col }}-500/30 flex items-center justify-center text-{{ col }}-400 text-sm font-bold">{{ num }}</div>
-            <h3 class="text-xs font-bold text-white uppercase tracking-wider">{{ title }}</h3>
-            <p class="text-[11px] text-slate-400 leading-relaxed">{{ desc }}</p>
+        <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex gap-3 items-start">
+            <div class="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 text-xs font-black shrink-0">{{ step }}</div>
+            <div>
+                <div class="text-xs font-black text-white mb-0.5">{{ icon }} {{ title }}</div>
+                <div class="text-[11px] text-slate-400 leading-relaxed">{{ desc }}</div>
+            </div>
         </div>
         {% endfor %}
     </div>
 
-    <!-- Main Analysis Panel -->
-    <div class="bg-slate-900/80 rounded-2xl border border-slate-800 p-6 space-y-5">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider">⚡ Live Pipeline Processing</h3>
-            <span class="text-[10px] font-mono text-slate-400">gemini-2.5-flash · SQLite cache enrichment</span>
+    <!-- ── Main Input + Output ────────────────────────────────────────── -->
+    <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 space-y-5">
+
+        <!-- Step A: Select Market -->
+        <div class="space-y-2">
+            <label class="block text-xs font-black text-white uppercase tracking-wider">Step 1 — Select Market</label>
+            <div class="flex gap-2">
+                <button id="btnIND" onclick="setMarket('IND')"
+                        class="chip-IND active px-4 py-2 rounded-xl text-xs font-black uppercase border transition">
+                    🇮🇳 India — NSE / BSE
+                </button>
+                <button id="btnUS" onclick="setMarket('US')"
+                        class="chip-US px-4 py-2 rounded-xl text-xs font-black uppercase border transition">
+                    🇺🇸 United States — NYSE / NASDAQ
+                </button>
+            </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="border-t border-slate-800"></div>
 
-            <!-- Left: Input Panel -->
-            <div class="space-y-3">
-                <!-- Market Toggle -->
-                <div class="flex items-center gap-3">
-                    <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider">Market:</span>
-                    <button id="btnIND" onclick="setMarket('IND')"
-                            class="chip-IND active px-3 py-1 rounded-full text-[10px] font-black uppercase border transition">
-                        🇮🇳 NSE / BSE
-                    </button>
-                    <button id="btnUS" onclick="setMarket('US')"
-                            class="chip-US px-3 py-1 rounded-full text-[10px] font-black uppercase border transition">
-                        🇺🇸 NYSE / NASDAQ
-                    </button>
-                </div>
+        <!-- Step B: Paste News -->
+        <div class="space-y-2">
+            <div class="flex items-center justify-between">
+                <label class="block text-xs font-black text-white uppercase tracking-wider">Step 2 — Paste the News</label>
+                <div class="flex flex-wrap gap-1.5" id="examplesContainer"></div>
+            </div>
+            <textarea id="newsInput" rows="5"
+                      class="w-full p-4 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-indigo-500 leading-relaxed resize-none placeholder-slate-600"
+                      placeholder="e.g. Reliance Industries Q2 profit jumps 23% to ₹18,540 crore, beating estimates..."></textarea>
+        </div>
 
-                <!-- Quick-fill examples -->
-                <div class="space-y-1.5">
-                    <span class="text-[9px] font-black uppercase text-slate-500 tracking-wider">Quick examples:</span>
-                    <div class="flex flex-wrap gap-2" id="examplesContainer">
-                        <!-- Filled by JS based on market toggle -->
-                    </div>
-                </div>
+        <!-- Error banner -->
+        <div id="errorBanner" class="hidden px-4 py-3 rounded-xl bg-rose-950/60 border border-rose-800 text-sm font-bold text-rose-300"></div>
 
-                <!-- News input -->
-                <div class="space-y-1">
-                    <label class="block text-[10px] font-bold uppercase text-slate-400 tracking-wider">Raw News Input</label>
-                    <textarea id="newsInput" rows="7"
-                              class="w-full p-3 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-slate-300 focus:outline-none focus:border-indigo-500 leading-relaxed resize-none placeholder-slate-600"
-                              placeholder="Paste any financial headline, earnings report, M&A announcement, regulatory notice..."></textarea>
-                </div>
+        <!-- Step C: Analyse -->
+        <button id="runBtn" onclick="runAnalysis()"
+                class="relative overflow-hidden w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-black uppercase rounded-xl transition shadow-lg shadow-indigo-600/20 disabled:opacity-60 disabled:cursor-not-allowed">
+            <span id="runBtnFill" class="absolute inset-y-0 left-0 bg-indigo-800/50 transition-all duration-500" style="width:0%"></span>
+            <span id="runBtnLabel" class="relative z-10">⚡ Analyse News</span>
+        </button>
 
-                <!-- Run button -->
-                <button id="runBtn" onclick="runAnalysis()"
-                        class="relative overflow-hidden w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase rounded-xl transition shadow-lg shadow-indigo-600/20 disabled:opacity-60 disabled:cursor-not-allowed">
-                    <span id="runBtnFill" class="absolute inset-y-0 left-0 bg-indigo-800/60 transition-all duration-300" style="width:0%"></span>
-                    <span id="runBtnLabel" class="relative z-10">⚡ Analyse News</span>
+        <div class="border-t border-slate-800"></div>
+
+        <!-- Step D: Output -->
+        <div>
+            <div class="flex items-center justify-between mb-3">
+                <label class="block text-xs font-black text-white uppercase tracking-wider">Step 3 — Analysis Result</label>
+                <button id="copyBtn" onclick="copyOutput()" class="hidden text-[10px] font-black uppercase text-slate-400 hover:text-emerald-400 transition px-2.5 py-1 rounded-lg border border-slate-700 hover:border-emerald-700">
+                    📋 Copy JSON
                 </button>
-
-                <!-- Error banner -->
-                <div id="errorBanner" class="hidden px-4 py-3 rounded-xl bg-rose-950/60 border border-rose-800 text-[11px] font-bold text-rose-300 terminal-out"></div>
             </div>
 
-            <!-- Right: Output Panel -->
-            <div class="space-y-3">
-                <div class="flex items-center justify-between">
-                    <label class="block text-[10px] font-bold uppercase text-slate-400 tracking-wider">Structured Output</label>
-                    <button id="copyBtn" onclick="copyOutput()" class="hidden text-[9px] font-black uppercase text-slate-400 hover:text-emerald-400 transition px-2 py-1 rounded border border-slate-700 hover:border-emerald-700">
-                        📋 Copy JSON
-                    </button>
-                </div>
+            <!-- Empty state -->
+            <div id="emptyState" class="py-10 flex flex-col items-center justify-center gap-2 text-center">
+                <div class="text-3xl">🔍</div>
+                <div class="text-sm font-bold text-slate-400">No analysis yet</div>
+                <div class="text-xs text-slate-600">Select a market, paste news above, and click Analyse.</div>
+            </div>
 
-                <!-- Result cards (rendered result) -->
-                <div id="resultCards" class="hidden space-y-2"></div>
+            <!-- Result cards -->
+            <div id="resultCards" class="hidden space-y-3"></div>
 
-                <!-- Raw JSON toggle -->
-                <div id="rawJsonWrap" class="hidden">
-                    <button onclick="toggleRaw()" class="text-[9px] font-black uppercase text-slate-500 hover:text-slate-300 transition mb-1.5">
-                        <span id="rawToggleLabel">▶ Show Raw JSON</span>
-                    </button>
-                    <div id="rawJsonOut" class="hidden w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-[10px] terminal-out text-emerald-400 overflow-y-auto whitespace-pre-wrap leading-relaxed max-h-64"></div>
-                </div>
-
-                <!-- Placeholder terminal -->
-                <div id="placeholderTerminal" class="w-full h-72 p-3 bg-slate-950 border border-slate-800 rounded-xl text-[11px] terminal-out text-slate-500 overflow-y-auto leading-relaxed">
-                    <span class="text-slate-600">// System ready.</span><br>
-                    <span class="text-slate-600">// Select market (IND/US), optionally pick a quick example,</span><br>
-                    <span class="text-slate-600">// then click Analyse News to run the pipeline.</span><br><br>
-                    <span class="text-slate-700">[ ] Gemini 2.5 Flash event extraction</span><br>
-                    <span class="text-slate-700">[ ] Entity → ticker mapping</span><br>
-                    <span class="text-slate-700">[ ] SQLite cache price enrichment</span><br>
-                    <span class="text-slate-700">[ ] Directional vector + confidence scoring</span><br>
-                    <span class="text-slate-700">[ ] Portfolio action recommendation</span>
-                </div>
+            <!-- Raw JSON toggle -->
+            <div id="rawJsonWrap" class="hidden mt-3">
+                <button onclick="toggleRaw()" class="text-[10px] font-black uppercase text-slate-500 hover:text-slate-300 transition mb-2">
+                    <span id="rawToggleLabel">▶ Show Raw JSON</span>
+                </button>
+                <div id="rawJsonOut" class="hidden w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-[11px] terminal-out text-emerald-400 overflow-y-auto whitespace-pre-wrap leading-relaxed max-h-72"></div>
             </div>
         </div>
     </div>
 
-    <!-- Schema Reference -->
+    <!-- ── Analysis History ─────────────────────────────────────────────── -->
+    <div id="historySection" class="hidden bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+            <h2 class="text-sm font-black text-white uppercase tracking-wider">🕒 Analysis History</h2>
+            <div class="flex items-center gap-3">
+                <span id="historyCount" class="text-[10px] font-black text-slate-500 uppercase"></span>
+                <button onclick="clearHistory()" class="text-[9px] font-bold text-rose-400 hover:text-rose-300 uppercase tracking-wider transition">Clear All</button>
+            </div>
+        </div>
+        <div id="historyList" class="divide-y divide-slate-800/60"></div>
+    </div>
+
+    <!-- ── News Sources ────────────────────────────────────────────────── -->
     <div class="bg-slate-900/80 rounded-2xl border border-slate-800 p-6 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-            <h2 class="text-sm font-bold text-white tracking-tight">Extraction Schema Reference</h2>
-            <span class="text-[10px] font-mono text-indigo-400 bg-indigo-950/60 border border-indigo-800/60 px-3 py-1 rounded-md">JSON Output Contract</span>
+            <h2 class="text-sm font-black text-white uppercase tracking-wider">📰 Where to Find News</h2>
+            <span class="text-[10px] text-slate-500">Copy a headline from any of these</span>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-            {% set schema_items = [
-                ('entity_target', 'Companies & indices directly or indirectly impacted by this event.'),
-                ('event_type', 'Taxonomy: M&A Acquisition · Earnings Beat/Miss · Regulatory Fine · Executive Change · Capex Guidance etc.'),
-                ('directional_impact', 'Signed vector −1.0 → +1.0 with sentiment label: Bullish · Bearish · Neutral.'),
-                ('time_horizon', 'Intraday · 1–4 Weeks · Quarterly · Long-Term Structural.'),
-                ('confidence_score', 'Model confidence 0–100% based on clarity and completeness of the news text.'),
-                ('reasoning', 'One-sentence rationale for the directional conclusion.'),
-            ] %}
-            {% for key, desc in schema_items %}
-            <div class="p-3 rounded-xl border border-slate-800/80 bg-slate-950/50 space-y-1">
-                <div class="font-black text-indigo-400 text-[10px] uppercase font-mono">{{ key }}</div>
-                <p class="text-slate-400 leading-relaxed text-[11px]">{{ desc }}</p>
+        {% set news_sources = [
+            ('Headlines & Markets', 'blue', [
+                ('Economic Times Markets',  'https://economictimes.indiatimes.com/markets'),
+                ('Moneycontrol News',       'https://www.moneycontrol.com/news/business/markets/'),
+                ('Bloomberg Markets',       'https://www.bloomberg.com/markets'),
+                ('Reuters Business',        'https://www.reuters.com/business/'),
+                ('CNBC Markets',            'https://www.cnbc.com/markets/'),
+            ]),
+            ('Earnings Reports', 'emerald', [
+                ('NSE Corporate Filings',   'https://www.nseindia.com/companies-listing/corporate-filings-financial-results'),
+                ('BSE Corporate Results',   'https://www.bseindia.com/corporates/ann.html'),
+                ('Screener.in',             'https://www.screener.in/'),
+                ('SEC EDGAR (US)',           'https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=10-Q'),
+                ('Earnings Whispers',       'https://www.earningswhispers.com/'),
+            ]),
+            ('M&A Announcements', 'purple', [
+                ('ET M&A News',             'https://economictimes.indiatimes.com/topic/mergers-and-acquisitions'),
+                ('Dealstreet Asia',         'https://www.dealstreetasia.com/'),
+                ('Reuters M&A',             'https://www.reuters.com/business/deals/'),
+                ('Bloomberg M&A',           'https://www.bloomberg.com/news/deals'),
+                ('WSJ Deal Journal',        'https://www.wsj.com/news/types/deals'),
+            ]),
+            ('Regulatory & Policy', 'amber', [
+                ('SEBI Orders',             'https://www.sebi.gov.in/enforcement/orders/'),
+                ('NSE Circulars',           'https://www.nseindia.com/regulation/circulars'),
+                ('RBI Press Releases',      'https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx'),
+                ('SEC Press Releases',      'https://www.sec.gov/news/pressreleases'),
+                ('Fed Press Releases',      'https://www.federalreserve.gov/newsevents/pressreleases.htm'),
+            ]),
+        ] %}
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            {% for category, color, links in news_sources %}
+            <div class="space-y-2">
+                <div class="text-[9px] font-black uppercase tracking-widest text-{{ color }}-400 px-1">{{ category }}</div>
+                <div class="bg-slate-950/60 rounded-xl border border-slate-800 overflow-hidden divide-y divide-slate-800/60">
+                    {% for name, url in links %}
+                    <a href="{{ url }}" target="_blank" rel="noopener noreferrer"
+                       class="flex items-center justify-between px-3 py-2.5 hover:bg-slate-800/60 transition group">
+                        <span class="text-[11px] font-bold text-slate-300 group-hover:text-white transition">{{ name }}</span>
+                        <svg class="w-3 h-3 text-slate-600 group-hover:text-{{ color }}-400 transition shrink-0 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                        </svg>
+                    </a>
+                    {% endfor %}
+                </div>
             </div>
             {% endfor %}
         </div>
     </div>
+
 </div>
 
 <script>
-// ── State ─────────────────────────────────────────────────────────────────
 let currentMarket = 'IND';
 let lastResult    = null;
 let rawVisible    = false;
+let analysisHistory = [];
+try { analysisHistory = JSON.parse(localStorage.getItem('ai_engine_history') || '[]'); } catch(e) { analysisHistory = []; }
 
 const EXAMPLES = {
     IND: [
-        { label: 'M&A', text: 'HDFC Bank acquires a 10% stake in fintech startup PaySpark for ₹1,200 crore in a strategic digital payments push. Deal expected to close in Q2.' },
+        { label: 'M&A',           text: 'HDFC Bank acquires a 10% stake in fintech startup PaySpark for ₹1,200 crore in a strategic digital payments push. Deal expected to close in Q2.' },
         { label: 'Earnings Beat', text: 'Reliance Industries Q2 results: Net profit jumps 23% YoY to ₹18,540 crore, beating analyst estimates of ₹16,800 crore. Jio subscriber additions at record high.' },
-        { label: 'Regulatory Fine', text: 'SEBI imposes ₹45 crore penalty on Zee Entertainment for corporate governance violations related to inter-company fund transfers to promoter group entities.' },
-        { label: 'Capex Guidance', text: 'Tata Motors announces ₹28,000 crore EV capex plan over next 3 years, targeting 300,000 annual EV unit production by FY27. Secures battery supply agreement with Samsung SDI.' },
+        { label: 'Regulatory',    text: 'SEBI imposes ₹45 crore penalty on Zee Entertainment for corporate governance violations related to inter-company fund transfers to promoter group entities.' },
+        { label: 'Capex',         text: 'Tata Motors announces ₹28,000 crore EV capex plan over next 3 years, targeting 300,000 annual EV unit production by FY27.' },
     ],
     US: [
         { label: 'Earnings Miss', text: 'Tesla Q3 deliveries miss estimates at 435,000 units vs 455,000 expected. Gross margin declines to 17.1% as price cuts continue to weigh on profitability.' },
-        { label: 'M&A', text: 'Microsoft confirms $69B acquisition of gaming giant Activision Blizzard receives final regulatory approval from all jurisdictions. Deal closes Friday.' },
-        { label: 'Executive Change', text: 'Intel CEO Pat Gelsinger resigns effective immediately. Board appoints CFO David Zinsner as interim co-CEO while search for permanent replacement begins.' },
-        { label: 'Fed / Macro', text: 'Federal Reserve holds rates steady at 5.25–5.50% but signals two additional cuts in 2025 dot-plot. Powell: "Inflation progress has stalled slightly in recent months."' },
+        { label: 'M&A',           text: 'Microsoft confirms $69B acquisition of Activision Blizzard receives final regulatory approval from all jurisdictions. Deal closes Friday.' },
+        { label: 'CEO Change',    text: 'Intel CEO Pat Gelsinger resigns effective immediately. Board appoints CFO David Zinsner as interim co-CEO while search for permanent replacement begins.' },
+        { label: 'Fed',           text: 'Federal Reserve holds rates steady at 5.25–5.50% but signals two additional cuts in 2025 dot-plot. Powell: "Inflation progress has stalled slightly."' },
     ]
 };
 
-// ── Init ──────────────────────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => {
-    renderExamples();
-    checkApiStatus();
-});
+document.addEventListener('DOMContentLoaded', () => { renderExamples(); renderHistory(); });
 
-function setMarket(market) {
-    currentMarket = market;
-    document.getElementById('btnIND').classList.toggle('active', market === 'IND');
-    document.getElementById('btnUS').classList.toggle('active',  market === 'US');
+function setMarket(m) {
+    currentMarket = m;
+    document.getElementById('btnIND').classList.toggle('active', m === 'IND');
+    document.getElementById('btnUS').classList.toggle('active',  m === 'US');
     renderExamples();
 }
 
 function renderExamples() {
-    const container = document.getElementById('examplesContainer');
-    container.innerHTML = '';
+    const c = document.getElementById('examplesContainer');
+    c.innerHTML = '<span class="text-[9px] font-black uppercase text-slate-500 self-center mr-1">Try:</span>';
     EXAMPLES[currentMarket].forEach(ex => {
-        const btn = document.createElement('button');
-        btn.textContent = ex.label;
-        btn.className = 'px-2.5 py-1 rounded-full text-[9px] font-black uppercase border border-slate-700 text-slate-400 hover:border-indigo-500 hover:text-indigo-400 transition';
-        btn.onclick = () => { document.getElementById('newsInput').value = ex.text; };
-        container.appendChild(btn);
+        const b = document.createElement('button');
+        b.textContent = ex.label;
+        b.className = 'px-2.5 py-1 rounded-lg text-[9px] font-black uppercase border border-slate-700 text-slate-400 hover:border-indigo-500 hover:text-indigo-300 transition';
+        b.onclick = () => { document.getElementById('newsInput').value = ex.text; };
+        c.appendChild(b);
     });
 }
 
-async function checkApiStatus() {
-    // Lightweight check — we just ping the endpoint with empty news
-    // to see if it returns 400 (key present, just empty input)
-    // vs 502 (API key issue). We don't actually expose key status for security.
-    document.getElementById('apiStatus').textContent = 'Set GEMINI_API_KEY env var to enable';
-}
-
-// ── Main analysis ─────────────────────────────────────────────────────────
 async function runAnalysis() {
-    const news = document.getElementById('newsInput').value.trim();
-    if (!news) {
-        showError('Please enter or select a news snippet first.');
-        return;
-    }
-
+    const news  = document.getElementById('newsInput').value.trim();
     const btn   = document.getElementById('runBtn');
     const fill  = document.getElementById('runBtnFill');
     const label = document.getElementById('runBtnLabel');
     const err   = document.getElementById('errorBanner');
 
+    if (!news) { showError('Please paste a news headline or article first.'); return; }
+
     btn.disabled = true;
     err.classList.add('hidden');
-    fill.style.width = '25%';
-    label.textContent = '⏳ Extracting structure...';
-    document.getElementById('placeholderTerminal').innerHTML =
-        '<span class="text-indigo-400 animate-pulse">[+] Sending to Gemini 2.5 Flash...</span>\n' +
-        '<span class="text-slate-500">[+] Awaiting structured JSON response...</span>';
+    fill.style.width = '20%';
+    label.textContent = '⏳ Reading news...';
 
     try {
         fill.style.width = '55%';
-        const res = await fetch('/api/v1/analyze-news', {
+        label.textContent = '🤖 Analysing...';
+
+        const res  = await fetch('/api/v1/analyze-news', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            // CSRF token in JSON body — Flask-WTF reads it from here for JSON requests
-            body: JSON.stringify({
-                news:       news,
-                market:     currentMarket,
-                csrf_token: document.getElementById('csrfToken').value,
-            })
+            body: JSON.stringify({ news, market: currentMarket, csrf_token: document.getElementById('csrfToken').value })
         });
 
-        fill.style.width = '85%';
+        fill.style.width = '90%';
         const data = await res.json();
 
-        if (!res.ok || data.status === 'error') {
-            throw new Error(data.message || `HTTP ${res.status}`);
-        }
+        if (!res.ok || data.status === 'error') throw new Error(data.message || `HTTP ${res.status}`);
 
         fill.style.width = '100%';
-        label.textContent = '✅ Analysis Complete';
+        label.textContent = '✅ Done!';
         lastResult = data;
-
         renderResult(data);
 
     } catch (e) {
         fill.style.width = '0%';
         label.textContent = '⚡ Analyse News';
-        showError(`Pipeline error: ${e.message}`);
+        showError(e.message);
     } finally {
-        setTimeout(() => {
-            btn.disabled = false;
-            fill.style.width = '0%';
-            label.textContent = '⚡ Analyse News';
-        }, 1500);
+        setTimeout(() => { btn.disabled = false; fill.style.width = '0%'; label.textContent = '⚡ Analyse News'; }, 1500);
     }
 }
 
 function showError(msg) {
     const el = document.getElementById('errorBanner');
-    el.textContent = `[!] ${msg}`;
+    el.textContent = msg;
     el.classList.remove('hidden');
 }
 
-// ── Result rendering ──────────────────────────────────────────────────────
 function renderResult(data) {
-    const placeholder = document.getElementById('placeholderTerminal');
-    const cards       = document.getElementById('resultCards');
-    const rawWrap     = document.getElementById('rawJsonWrap');
-    const copyBtn     = document.getElementById('copyBtn');
-
-    placeholder.classList.add('hidden');
-    copyBtn.classList.remove('hidden');
-    rawWrap.classList.remove('hidden');
+    document.getElementById('emptyState').classList.add('hidden');
+    document.getElementById('copyBtn').classList.remove('hidden');
+    document.getElementById('rawJsonWrap').classList.remove('hidden');
+    const cards = document.getElementById('resultCards');
     cards.classList.remove('hidden');
 
-    // Determine sentiment colour
-    const dir    = data.directional_impact || '';
-    const isUp   = dir.startsWith('+') || dir.includes('Bullish');
-    const isDown = dir.startsWith('-') || dir.includes('Bearish');
-    const sentimentCls = isUp   ? 'text-emerald-400' :
-                         isDown ? 'text-rose-400' : 'text-amber-400';
-    const actionCls    = data.portfolio_context?.action === 'ALLOCATE_BUY_ZONE'  ? 'bg-emerald-500/15 border-emerald-700 text-emerald-300' :
-                         data.portfolio_context?.action?.includes('REDUCE')       ? 'bg-rose-500/15 border-rose-700 text-rose-300' :
-                                                                                    'bg-amber-500/15 border-amber-700 text-amber-300';
+    const dir     = data.directional_impact || '';
+    const isUp    = dir.startsWith('+') || dir.includes('Bullish');
+    const isDown  = dir.startsWith('-') || dir.includes('Bearish');
+    const sigIcon = isUp ? '📈' : isDown ? '📉' : '➡️';
+    const sigCls  = isUp ? 'text-emerald-400 bg-emerald-500/10 border-emerald-700/60'
+                  : isDown ? 'text-rose-400 bg-rose-500/10 border-rose-700/60'
+                  :          'text-amber-400 bg-amber-500/10 border-amber-700/60';
+    const actCls  = data.portfolio_context?.action === 'ALLOCATE_BUY_ZONE'   ? 'bg-emerald-500/15 border-emerald-600 text-emerald-300'
+                  : data.portfolio_context?.action?.includes('REDUCE')        ? 'bg-rose-500/15 border-rose-600 text-rose-300'
+                  :                                                              'bg-amber-500/15 border-amber-600 text-amber-300';
+    const actIcon = data.portfolio_context?.action === 'ALLOCATE_BUY_ZONE'   ? '🟢'
+                  : data.portfolio_context?.action?.includes('REDUCE')        ? '🔴' : '🟡';
+    const actLabel= data.portfolio_context?.action === 'ALLOCATE_BUY_ZONE'   ? 'Consider Buying'
+                  : data.portfolio_context?.action?.includes('REDUCE')        ? 'Reduce / Hedge' : 'Monitor Only';
 
-    // Warning banner for demo mode
-    let warningHtml = '';
-    if (data.status === 'warning') {
-        warningHtml = `<div class="px-3 py-2 rounded-lg bg-amber-950/60 border border-amber-800 text-[10px] font-bold text-amber-300">
-            ⚠️ ${data.note}
-        </div>`;
-    }
-
-    // Entity badges
     const entities = (data.entity_target || []).map(e =>
-        `<span class="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300">${e}</span>`
+        `<span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">${e}</span>`
     ).join('');
 
-    // Market data block
     const mkt = data.realtime_market_data || {};
-    const mktHtml = typeof mkt === 'object' && mkt.current_price
+    const mktHtml = mkt.current_price
         ? `<div class="flex items-center justify-between">
-               <span class="text-[10px] text-slate-500 uppercase font-bold">${mkt.mapped_symbol}</span>
-               <div class="text-right">
-                   <span class="font-black text-white">${mkt.current_price}</span>
-                   <span class="ml-2 text-[11px] font-bold ${mkt.day_change?.startsWith('+') ? 'text-emerald-400' : 'text-rose-400'}">${mkt.day_change || ''}</span>
-               </div>
+               <span class="text-sm font-black text-white">${mkt.current_price}</span>
+               <span class="text-sm font-black ${mkt.day_change?.startsWith('+') ? 'text-emerald-400' : 'text-rose-400'}">${mkt.day_change || ''}</span>
            </div>
-           <div class="text-[9px] text-slate-600 mt-0.5">${mkt.data_source || ''} · ${mkt.price_as_of || ''}</div>`
-        : `<span class="text-[10px] text-slate-500">${mkt.note || mkt.status || JSON.stringify(mkt)}</span>`;
+           <div class="text-[10px] text-slate-500 mt-1">${mkt.mapped_symbol || ''} · as of ${mkt.price_as_of || '—'}</div>`
+        : `<div class="text-sm text-slate-500">${mkt.note || mkt.status || 'No price data'}</div>`;
+
+    const demoWarning = data.status === 'warning'
+        ? `<div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-950/60 border border-amber-800 text-xs font-bold text-amber-300">
+               <span>⚠️</span><span>${data.note}</span>
+           </div>`
+        : '';
 
     cards.innerHTML = `
-    ${warningHtml}
-    <div class="result-card grid grid-cols-2 gap-2">
-        <!-- Entities -->
-        <div class="col-span-2 p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
-            <div class="text-[9px] font-black uppercase text-indigo-400 tracking-wider">Entity Target</div>
-            <div class="flex flex-wrap gap-1.5">${entities || '<span class="text-slate-500 text-[10px]">None identified</span>'}</div>
+    ${demoWarning}
+    <div class="result-card space-y-3">
+
+        <!-- Companies Affected -->
+        <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+            <div class="text-[10px] font-black uppercase text-slate-500 tracking-wider">🏢 Companies Affected</div>
+            <div class="flex flex-wrap gap-2">${entities || '<span class="text-sm text-slate-500">None identified</span>'}</div>
         </div>
-        <!-- Event Type -->
-        <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1">
-            <div class="text-[9px] font-black uppercase text-slate-500 tracking-wider">Event Type</div>
-            <div class="text-xs font-bold text-white">${data.event_type || '—'}</div>
+
+        <!-- Signal + Action (prominent) -->
+        <div class="grid grid-cols-2 gap-3">
+            <div class="p-4 rounded-xl border ${sigCls} space-y-1.5">
+                <div class="text-[10px] font-black uppercase tracking-wider opacity-70">Market Signal</div>
+                <div class="text-xl font-black">${sigIcon} ${dir || '—'}</div>
+                <div class="text-[11px] opacity-70">${data.confidence_score || ''} confidence</div>
+            </div>
+            <div class="p-4 rounded-xl border ${actCls} space-y-1.5">
+                <div class="text-[10px] font-black uppercase tracking-wider opacity-70">Suggested Action</div>
+                <div class="text-xl font-black">${actIcon} ${actLabel}</div>
+                <div class="text-[11px] opacity-70">${data.time_horizon || ''}</div>
+            </div>
         </div>
-        <!-- Sector -->
-        <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1">
-            <div class="text-[9px] font-black uppercase text-slate-500 tracking-wider">Sector</div>
-            <div class="text-xs font-bold text-white">${data.sector || '—'}</div>
+
+        <!-- Event + Sector -->
+        <div class="grid grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1">
+                <div class="text-[10px] font-black uppercase text-slate-500 tracking-wider">Event Type</div>
+                <div class="text-sm font-bold text-white">${data.event_type || '—'}</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1">
+                <div class="text-[10px] font-black uppercase text-slate-500 tracking-wider">Sector</div>
+                <div class="text-sm font-bold text-white">${data.sector || '—'}</div>
+            </div>
         </div>
-        <!-- Directional Impact -->
-        <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1">
-            <div class="text-[9px] font-black uppercase text-slate-500 tracking-wider">Directional Impact</div>
-            <div class="text-sm font-black ${sentimentCls}">${data.directional_impact || '—'}</div>
+
+        <!-- AI Reasoning -->
+        <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
+            <div class="text-[10px] font-black uppercase text-slate-500 tracking-wider">💡 Why this signal?</div>
+            <div class="text-sm text-slate-200 leading-relaxed font-medium">${data.reasoning || '—'}</div>
         </div>
-        <!-- Confidence + Horizon -->
-        <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1">
-            <div class="text-[9px] font-black uppercase text-slate-500 tracking-wider">Confidence · Horizon</div>
-            <div class="text-xs font-bold text-white">${data.confidence_score || '—'}</div>
-            <div class="text-[10px] text-slate-400">${data.time_horizon || '—'}</div>
-        </div>
-        <!-- Reasoning -->
-        <div class="col-span-2 p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1">
-            <div class="text-[9px] font-black uppercase text-slate-500 tracking-wider">AI Reasoning</div>
-            <div class="text-[11px] text-slate-300 leading-relaxed">${data.reasoning || '—'}</div>
-        </div>
-        <!-- Live Price -->
-        <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
-            <div class="text-[9px] font-black uppercase text-slate-500 tracking-wider">Live Market Data</div>
+
+        <!-- Current Price -->
+        <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
+            <div class="text-[10px] font-black uppercase text-slate-500 tracking-wider">📌 Current Stock Price (from cache)</div>
             ${mktHtml}
         </div>
-        <!-- Portfolio Action -->
-        <div class="p-3 rounded-xl border ${actionCls} space-y-1">
-            <div class="text-[9px] font-black uppercase tracking-wider opacity-70">Portfolio Action</div>
-            <div class="text-sm font-black">${data.portfolio_context?.action || '—'}</div>
-            <div class="text-[9px] opacity-70">${data.portfolio_context?.note || ''}</div>
-        </div>
-        <!-- Meta -->
-        <div class="col-span-2 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 flex flex-wrap gap-x-4 gap-y-1 text-[9px] text-slate-600 font-mono">
-            <span>model: ${data.meta?.model || 'gemini-2.5-flash'}</span>
-            <span>market: ${data.meta?.market || currentMarket}</span>
-            <span>processed: ${data.meta?.processed || new Date().toLocaleString()}</span>
+
+        <!-- Footer meta + Send to AI Analyst -->
+        <div class="flex flex-wrap items-center justify-between gap-3 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800">
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-[9px] text-slate-600 font-mono">
+                <span>model: ${data.meta?.model || 'gpt-4o-mini'}</span>
+                <span>market: ${data.meta?.market || currentMarket}</span>
+                <span>processed: ${data.meta?.processed || new Date().toLocaleString()}</span>
+            </div>
+            ${(data.realtime_market_data?.mapped_symbol || data.entity_target?.length)
+                ? `<button onclick="sendToAnalyst()" title="Open AI Analyst pre-filled with this stock"
+                       class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase tracking-wide transition shadow-md shadow-indigo-900/40">
+                       🤖 Ask AI Analyst
+                   </button>`
+                : ''}
         </div>
     </div>`;
 
-    // Raw JSON
     document.getElementById('rawJsonOut').textContent = JSON.stringify(data, null, 2);
+    saveToHistory(data);
+}
+
+
+// ── History ────────────────────────────────────────────────────────────────────
+function saveToHistory(data) {
+    const news = document.getElementById('newsInput').value.trim();
+    const entry = {
+        ts:       new Date().toLocaleString(),
+        market:   currentMarket,
+        news:     news.length > 120 ? news.slice(0, 120) + '…' : news,
+        ticker:   (data.realtime_market_data?.mapped_symbol || '').replace('.NS','') || null,
+        entities: data.entity_target || [],
+        signal:   data.directional_impact || '',
+        action:   data.portfolio_context?.action || '',
+        event:    data.event_type || '',
+        sector:   data.sector || '',
+        reason:   data.reasoning || '',
+        confidence: data.confidence_score || '',
+        horizon:  data.time_horizon || '',
+        price:    data.realtime_market_data?.current_price || null,
+        change:   data.realtime_market_data?.day_change || null,
+        full:     data,
+    };
+    analysisHistory.unshift(entry);
+    if (analysisHistory.length > 10) analysisHistory = analysisHistory.slice(0, 10);
+    try { localStorage.setItem('ai_engine_history', JSON.stringify(analysisHistory)); } catch(e) {}
+    renderHistory();
+}
+
+function renderHistory() {
+    const section = document.getElementById('historySection');
+    const list    = document.getElementById('historyList');
+    const count   = document.getElementById('historyCount');
+    if (!analysisHistory.length) { section.classList.add('hidden'); return; }
+    section.classList.remove('hidden');
+    count.textContent = `${analysisHistory.length} saved`;
+
+    list.innerHTML = analysisHistory.map((h, i) => {
+        const isUp   = h.signal.startsWith('+') || h.signal.includes('Bullish');
+        const isDown = h.signal.startsWith('-') || h.signal.includes('Bearish');
+        const sigIcon = isUp ? '📈' : isDown ? '📉' : '➡️';
+        const sigCls  = isUp   ? 'text-emerald-400 bg-emerald-500/10 border-emerald-700/50'
+                      : isDown ? 'text-rose-400 bg-rose-500/10 border-rose-700/50'
+                      :          'text-amber-400 bg-amber-500/10 border-amber-700/50';
+        const actIcon = h.action === 'ALLOCATE_BUY_ZONE' ? '🟢'
+                      : h.action?.includes('REDUCE')     ? '🔴' : '🟡';
+        const mFlag   = h.market === 'IND' ? '🇮🇳' : '🇺🇸';
+        const tickerBadge = h.ticker
+            ? `<span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-black text-indigo-300">${h.ticker}</span>`
+            : '';
+        const priceLine = h.price
+            ? `<span class="text-[10px] font-bold text-slate-400">${h.price} <span class="${h.change?.startsWith('+') ? 'text-emerald-400' : 'text-rose-400'}">${h.change || ''}</span></span>`
+            : '';
+
+        return `
+        <div class="bg-slate-950/40">
+            <button onclick="toggleHistoryItem(${i})"
+                    class="w-full flex items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-800/40 transition">
+                <span class="text-base shrink-0">${mFlag}</span>
+                <div class="flex-1 min-w-0 space-y-0.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        ${tickerBadge}
+                        <span class="text-[11px] font-bold text-slate-300 truncate">${h.news}</span>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[10px] font-black px-2 py-0.5 rounded border ${sigCls}">${sigIcon} ${h.signal}</span>
+                        <span class="text-[9px] text-slate-600">${h.event}</span>
+                        ${priceLine}
+                        <span class="text-[9px] text-slate-600 ml-auto">${h.ts}</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-sm">${actIcon}</span>
+                    <svg id="hchev-${i}" class="w-3 h-3 text-slate-600 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </div>
+            </button>
+            <div id="hbody-${i}" class="hidden px-5 pb-4 space-y-2 border-t border-slate-800/60 pt-3">
+                <p class="text-xs text-slate-300 leading-relaxed"><span class="text-[10px] font-black text-slate-500 uppercase mr-1">Reason:</span>${h.reason}</p>
+                <div class="flex flex-wrap gap-2 text-[10px] font-bold">
+                    <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400">${h.horizon}</span>
+                    <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400">${h.confidence}</span>
+                    <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400">${h.sector}</span>
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button onclick="restoreFromHistory(${i})"
+                            class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-black text-slate-300 uppercase transition">
+                        ↩ Restore
+                    </button>
+                    ${h.ticker ? `<button onclick="sendToAnalystFromHistory(${i})"
+                            class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase transition">
+                        🤖 Ask AI Analyst
+                    </button>` : ''}
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function toggleHistoryItem(i) {
+    const body  = document.getElementById(`hbody-${i}`);
+    const chev  = document.getElementById(`hchev-${i}`);
+    const hidden = body.classList.toggle('hidden');
+    chev.style.transform = hidden ? '' : 'rotate(180deg)';
+}
+
+function restoreFromHistory(i) {
+    const h = analysisHistory[i];
+    document.getElementById('newsInput').value = h.news;
+    if (h.market !== currentMarket) setMarket(h.market);
+    lastResult = h.full;
+    renderResult(h.full);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function clearHistory() {
+    analysisHistory = [];
+    try { localStorage.removeItem('ai_engine_history'); } catch(e) {}
+    renderHistory();
+}
+
+
+// ── Send to AI Analyst ─────────────────────────────────────────────────────────
+function _buildAnalystQuery(data, market) {
+    const ticker   = (data.realtime_market_data?.mapped_symbol || '').replace('.NS','').trim();
+    const entities = (data.entity_target || []).join(', ');
+    const sector   = data.sector || '';
+    const signal   = data.directional_impact || '';
+    const event    = data.event_type || '';
+    const name     = ticker || entities || 'this stock';
+
+    let q = `I just saw a news event for ${name}`;
+    if (sector)  q += ` (${sector})`;
+    if (event)   q += ` — ${event}`;
+    if (signal)  q += `, signal: ${signal}`;
+    q += `. Is ${name} in your screeners? Give me its current setup, RS strength, Weinstein stage, and whether it looks like a valid trade right now.`;
+    return { ticker, market, query: q };
+}
+
+function sendToAnalyst() {
+    if (!lastResult) return;
+    const { query, market } = _buildAnalystQuery(lastResult, currentMarket);
+    sessionStorage.setItem('ai_analyst_prefill', JSON.stringify({ query, market }));
+    window.location.href = '/ai-analyst';
+}
+
+function sendToAnalystFromHistory(i) {
+    const h = analysisHistory[i];
+    const { query, market } = _buildAnalystQuery(h.full, h.market);
+    sessionStorage.setItem('ai_analyst_prefill', JSON.stringify({ query, market }));
+    window.location.href = '/ai-analyst';
 }
 
 function toggleRaw() {

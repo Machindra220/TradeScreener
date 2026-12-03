@@ -1,0 +1,274 @@
+﻿{% extends 'base_authenticated.html' %}
+{% block title %}Stage2 Launchpad — US{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+
+  {# ── Header ── #}
+  <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
+    <div>
+      <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">
+        🇺🇸 Stage 2 Structural Launchpad — US
+      </h2>
+      <p class="text-[9px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2 gap-y-1 tracking-widest">
+        <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_time|default('N/A') }}</span></span>
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Source: <span class="text-indigo-500 dark:text-indigo-300">{{ active_file|default('S&P 500 Default') }}</span></span>
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Benchmark: <span class="text-indigo-500 dark:text-indigo-300">S&amp;P 500 (^GSPC)</span></span>
+        {% if price_data_asof %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Price Data As Of: <span class="text-emerald-500 dark:text-emerald-300">{{ price_data_asof }}</span></span>
+        {% endif %}
+        {% if cache_hits is defined and (cache_hits > 0 or yf_fetches > 0) %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span title="Symbols served from local SQLite cache vs re-fetched from yfinance">
+          💾 Cache: <span class="text-emerald-500 dark:text-emerald-300">{{ cache_hits }} hits</span>
+          · <span class="{% if yf_fetches > 0 %}text-amber-500 dark:text-amber-400{% else %}text-gray-400{% endif %}">{{ yf_fetches }} from yfinance</span>
+        </span>
+        {% endif %}
+        {% if scanned_count %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Scanned {{ scanned_count }} → <span class="text-emerald-600 dark:text-emerald-400">{{ stocks|length }} passed</span>
+          {% if excluded_count %}<span class="text-amber-500 dark:text-amber-400">({{ excluded_count }} filtered out)</span>{% endif %}
+        </span>
+        {% endif %}
+      </p>
+    </div>
+    {% if stocks %}
+    <a href="{{ url_for('stage2_launchpad_us.export') }}"
+       class="bg-gray-900 dark:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-[10px] font-bold hover:bg-black dark:hover:bg-slate-600 transition shadow-lg uppercase tracking-wider whitespace-nowrap">
+      📥 Export CSV
+    </a>
+    {% endif %}
+  </div>
+
+  {# ── Scan form ── #}
+  <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mb-8">
+    <form id="scanForm" method="POST" enctype="multipart/form-data" class="flex flex-col gap-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <p class="text-xs text-gray-500 dark:text-slate-400 font-medium">
+        🔒 <b>Strict Mode:</b> Perfect EMA fan-out (10›20›50›100›200), ≤10% base compression, ≤5% 10/50 EMA spread, ≥1.3× volume surge, ≤25% off 52W high.
+      </p>
+
+      {# CSV row #}
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-[10px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider whitespace-nowrap">📂 Symbol List:</span>
+        <label for="csvFile" class="cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-gray-200 dark:border-slate-700 text-[10px] font-bold text-gray-400 dark:text-slate-500 hover:border-indigo-400 dark:hover:border-indigo-500 hover:text-indigo-500 dark:hover:text-indigo-400 transition bg-gray-50 dark:bg-slate-800/40 whitespace-nowrap">
+          <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5 5 5M12 5v11"/></svg>
+          <span id="csvLabel">Choose CSV</span>
+        </label>
+        <input id="csvFile" name="custom_csv" type="file" accept=".csv" class="hidden">
+        <input type="hidden" name="use_last_csv" id="useLastCsv" value="0">
+        <span id="csvBadge" class="{% if not has_last_csv %}hidden{% endif %} flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">
+          <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <span id="csvBadgeName">{% if has_last_csv %}last used CSV{% endif %}</span>
+          <button type="button" onclick="clearCsv()" class="ml-1 text-indigo-400 hover:text-red-500 transition font-black leading-none">✕</button>
+        </span>
+        <span class="text-[10px] text-gray-300 dark:text-slate-600 italic">Leave blank for default S&amp;P 500</span>
+      </div>
+
+      {# Scan button #}
+      <div class="flex justify-end">
+        <button id="scanBtn" type="submit"
+          class="relative overflow-hidden bg-indigo-600 text-white px-8 py-3 rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition flex items-center gap-2 shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40">
+          <span id="scanBtnFill" class="absolute inset-y-0 left-0 bg-indigo-400/40 transition-all duration-700" style="width:0%"></span>
+          <span id="scanBtnLabel" class="relative">🚀 Scan S&amp;P 500</span>
+          <span id="scanBtnPct" class="relative hidden text-indigo-200 font-mono">0%</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div id="progressMsg" class="hidden mb-4 text-xs text-indigo-600 dark:text-indigo-400 font-semibold animate-pulse"></div>
+
+  {# ── Banners ── #}
+  {% if restored %}
+  <div class="mb-4 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">
+    ✅ Snapshot restored successfully.
+  </div>
+  {% endif %}
+  {% if restore_error %}
+  <div class="mb-4 px-4 py-2.5 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-900 text-[10px] font-bold text-red-600 dark:text-red-300 uppercase">
+    ⚠️ Could not restore that snapshot — it may have been cleaned up.
+  </div>
+  {% endif %}
+
+  {# ── Results table ── #}
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="flex items-center justify-between px-4 py-2 border-b border-gray-50 dark:border-slate-800">
+      <span class="text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest">Click column headers to sort</span>
+      <button onclick="resetSort()" class="text-[9px] font-bold text-gray-400 dark:text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 px-2.5 py-1 rounded border border-gray-200 dark:border-slate-700 hover:border-indigo-300 transition">↺ Reset Sort</button>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-xs">
+        <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
+          <tr>
+            <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 w-14 sortable cursor-pointer select-none" onclick="toggleSort('rank')" data-sort="asc">Rank ▲</th>
+            <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Symbol</th>
+            <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 sortable cursor-pointer select-none" onclick="toggleSort('price')" data-sort="desc">CMP ▲</th>
+            <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 sortable cursor-pointer select-none" onclick="toggleSort('volume_ratio')" data-sort="desc">Vol Expansion ▲</th>
+            <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 sortable cursor-pointer select-none" onclick="toggleSort('pullback_pct')" data-sort="desc">52W Pullback ▲</th>
+            <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 sortable cursor-pointer select-none" onclick="toggleSort('rs_pct')" data-sort="desc">RS% vs S&amp;P 500 ▲</th>
+            <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">EMA Stack</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-200 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
+          {% for s in stocks %}
+          <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 group">
+            <td class="px-5 py-4 font-bold text-gray-300 dark:text-slate-600" data-key="rank">#{{ s.rank|int }}</td>
+            <td class="px-5 py-4 font-black text-indigo-700 dark:text-indigo-300">
+              <div class="flex items-center gap-2">
+                <a href="/analytics-chart-us?symbol={{ s.symbol }}" target="_blank"
+                   class="hover:underline hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors">{{ s.symbol }}</a>
+                <button onclick="navigator.clipboard.writeText('{{ s.symbol }}')"
+                  class="p-1 text-slate-400 hover:text-indigo-600 rounded opacity-40 group-hover:opacity-100 transition-opacity"
+                  title="Copy">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+                </button>
+              </div>
+            </td>
+            <td class="px-5 py-4 font-bold text-gray-900 dark:text-slate-100" data-key="price">${{ s.price }}</td>
+            <td class="px-5 py-4 font-black text-emerald-600 dark:text-emerald-400" data-key="volume_ratio">{{ s.volume_ratio }}x</td>
+            <td class="px-5 py-4 text-gray-400 dark:text-slate-500" data-key="pullback_pct">{{ s.pullback_pct }}% off high</td>
+            <td class="px-5 py-4" data-key="rs_pct">
+              {% if s.rs_pct is not none %}
+                <span class="font-black {% if s.rs_pct >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-red-500 dark:text-red-400{% endif %}">
+                  {% if s.rs_pct >= 0 %}+{% endif %}{{ s.rs_pct }}%
+                </span>
+              {% else %}
+                <span class="text-gray-300 dark:text-slate-600">—</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-4 text-right">
+              <span class="text-[8px] px-2 py-1 bg-emerald-600 text-white rounded font-black uppercase tracking-wider shadow-sm animate-pulse">
+                🔥 Perfect Fan Stack 📈
+              </span>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="px-6 py-10 text-center text-gray-400 dark:text-slate-500 italic bg-gray-50/30 dark:bg-slate-800/20">
+              Click the button above to run the scan.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# ── Scan History ── #}
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm mt-8">
+    <p class="px-4 py-2.5 text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest border-b border-gray-50 dark:border-slate-800">
+      🕒 Last {{ history|length }} US Launchpad Scans
+    </p>
+    <div class="divide-y divide-gray-200 dark:divide-slate-800">
+      {% for entry in history %}
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-gray-50/70 dark:hover:bg-slate-800/40 transition text-[10px]">
+        <span class="font-black text-blue-500 dark:text-blue-400 uppercase whitespace-nowrap w-[130px] shrink-0">{{ entry.time }}</span>
+        <span class="font-bold text-gray-700 dark:text-slate-300 truncate flex-1 min-w-[100px]">{{ entry.source }}</span>
+        <span class="font-black text-gray-800 dark:text-slate-200 whitespace-nowrap">{{ entry.count }} stocks</span>
+        {% if entry.price_data_asof %}
+        <span class="text-[9px] font-bold text-gray-400 dark:text-slate-500 whitespace-nowrap">Data: {{ entry.price_data_asof }}</span>
+        {% endif %}
+        <form method="POST" action="{{ url_for('stage2_launchpad_us.restore', snapshot_id=entry.snapshot_id) }}" class="ml-auto shrink-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit"
+                  onclick="return confirm('Restore results from this scan?');"
+                  class="text-[9px] font-black uppercase text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-500/30 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition whitespace-nowrap">
+            ↺ Restore
+          </button>
+        </form>
+      </div>
+      {% else %}
+      <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No scans yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/sort_table.js') }}"></script>
+<script>
+const LS_KEY = 'launchpad_us_last_csv';
+
+// Init badge from localStorage
+(function() {
+  try {
+    {% if has_last_csv %}
+    document.getElementById('useLastCsv').value = '1';
+    const serverName = "{{ active_file|default('') }}";
+    const saved = localStorage.getItem(LS_KEY) || serverName;
+    if (saved) document.getElementById('csvBadgeName').innerText = saved;
+    {% endif %}
+  } catch(e) {}
+})();
+
+document.getElementById('csvFile').addEventListener('change', function() {
+  if (!this.files[0]) return;
+  const name = this.files[0].name;
+  document.getElementById('csvBadgeName').innerText = name;
+  const badge = document.getElementById('csvBadge');
+  badge.classList.remove('hidden'); badge.classList.add('flex');
+  document.getElementById('useLastCsv').value = '0';
+  try { localStorage.setItem(LS_KEY, name); } catch(e) {}
+});
+
+function clearCsv() {
+  document.getElementById('csvFile').value = '';
+  const badge = document.getElementById('csvBadge');
+  badge.classList.add('hidden'); badge.classList.remove('flex');
+  document.getElementById('useLastCsv').value = '0';
+  try { localStorage.removeItem(LS_KEY); } catch(e) {}
+  const fd = new FormData(); fd.append('csrf_token','{{ csrf_token }}');
+  fetch("{{ url_for('stage2_launchpad_us.clear_source') }}", { method:'POST', body:fd }).catch(()=>{});
+}
+
+let _busy = false;
+function _lockBtn() {
+  _busy = true;
+  document.getElementById('scanBtn').disabled = true;
+  document.getElementById('scanBtnLabel').innerText = '⏳ Scanning…';
+  document.getElementById('scanBtnPct').classList.remove('hidden');
+  document.getElementById('scanBtnPct').innerText = '0%';
+}
+
+document.getElementById('scanForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  if (_busy) return;
+  _lockBtn();
+  fetch("{{ url_for('stage2_launchpad_us.view') }}", { method: 'POST', body: new FormData(this) })
+    .then(r => { if (!r.ok) throw r.status; pollProgress(); })
+    .catch(() => { _busy = false; document.getElementById('scanBtn').disabled = false;
+                   document.getElementById('scanBtnLabel').innerText = '🚀 Scan S&P 500';
+                   document.getElementById('scanBtnPct').classList.add('hidden'); });
+});
+
+let _polling = false;
+function pollProgress() {
+  if (_polling) return; _polling = true;
+  function _tick() {
+    fetch("{{ url_for('stage2_launchpad_us.progress') }}")
+      .then(r => r.json()).then(d => {
+        document.getElementById('scanBtnFill').style.width = d.pct + '%';
+        document.getElementById('scanBtnPct').innerText = d.pct + '%';
+        const m = document.getElementById('progressMsg');
+        if (d.msg) { m.classList.remove('hidden'); m.innerText = '⚙️ ' + d.msg; }
+        if (d.running) { setTimeout(_tick, 1200); }
+        else {
+          _polling = false;
+          if (d.pct >= 100) { setTimeout(() => location.reload(), 900); }
+          else { _busy = false; document.getElementById('scanBtn').disabled = false;
+                 document.getElementById('scanBtnLabel').innerText = '🚀 Scan S&P 500';
+                 document.getElementById('scanBtnPct').classList.add('hidden'); }
+        }
+      }).catch(() => setTimeout(_tick, 2500));
+  }
+  _tick();
+}
+
+{% if scan_running %}_lockBtn(); pollProgress();{% endif %}
+</script>
+{% endblock %}

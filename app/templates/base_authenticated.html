@@ -1,18 +1,21 @@
 <!DOCTYPE html>
 <html lang="en"
-      x-data="{ 
-        darkMode: localStorage.getItem('darkMode') === 'true', 
+      x-data="{
+        darkMode: localStorage.getItem('darkMode') === 'true',
         sidebarOpen: true,
-        openSection: localStorage.getItem('openSection') || 'main'
+        mobileNavOpen: false,
+        openSection: localStorage.getItem('openSection') || 'main',
+        wideMode: localStorage.getItem('wideMode') === 'true'
       }"
-      x-init="$watch('darkMode', val => localStorage.setItem('darkMode', val)); $watch('openSection', val => localStorage.setItem('openSection', val))"
-      :class="{ 'dark': darkMode }">
+      x-init="$watch('darkMode', val => localStorage.setItem('darkMode', val)); $watch('openSection', val => localStorage.setItem('openSection', val)); $watch('wideMode', val => localStorage.setItem('wideMode', val))"
+      :class="{ 'dark': darkMode, 'wide-mode': wideMode }">
 
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}Portfolio App{% endblock %}</title>
-  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/x-icon">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/png">
 
   <!-- FIX (dark mode): the old build was a pre-compiled, version-pinned
        stylesheet (tailwindcss@2.2.19/dist/tailwind.min.css). A static build
@@ -23,17 +26,17 @@
        on the fly in the browser and is explicitly configured for the
        'class' strategy, so it matches how this page actually toggles dark
        mode. -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{{ url_for('static', filename='js/vendor/tailwind-cdn.js') }}"></script>
   <script>
     tailwind.config = {
       darkMode: 'class'
     }
   </script>
 
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/vendor/inter.css') }}" rel="stylesheet">
 
-  <script src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/vendor/alpine-collapse.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/vendor/alpine.min.js') }}" defer></script>
 
   <style>
     body { font-family: 'Inter', sans-serif; }
@@ -63,30 +66,71 @@
 
     .side-navlink-active { background-color: #2563eb !important; color: #ffffff !important; }
     .side-navlink-active .side-navlink-icon { color: #ffffff !important; }
+
+    @media (max-width: 1023px) {
+      main div:has(> table) { overflow-x: auto; }
+    }
+
+    /* Wide Mode — remove every inner max-width cap so content uses the full viewport */
+    html.wide-mode .max-w-xs,
+    html.wide-mode .max-w-sm,
+    html.wide-mode .max-w-md,
+    html.wide-mode .max-w-lg,
+    html.wide-mode .max-w-xl,
+    html.wide-mode .max-w-2xl,
+    html.wide-mode .max-w-3xl,
+    html.wide-mode .max-w-4xl,
+    html.wide-mode .max-w-5xl,
+    html.wide-mode .max-w-6xl,
+    html.wide-mode .max-w-7xl {
+      max-width: none !important;
+    }
   </style>
 </head>
 
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
 
 <div class="flex min-h-screen">
-  <aside :class="sidebarOpen ? 'w-64' : 'w-20'" 
+  <div x-show="mobileNavOpen" x-cloak @click="mobileNavOpen = false" class="fixed inset-0 bg-black/50 z-40 lg:hidden"></div>
+  <aside :class="[mobileNavOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0', sidebarOpen ? 'w-64' : 'w-20']"
          class="bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 transition-all duration-300 flex flex-col border-r border-slate-200 dark:border-slate-800 shadow-xl fixed inset-y-0 left-0 z-50 lg:relative">
     
     <div class="flex items-center justify-between px-4 py-6 border-b border-slate-200 dark:border-slate-800/50">
       <a href="{{ url_for('trades.dashboard') }}" class="flex items-center gap-3 overflow-hidden min-w-0">
-        <!-- FIX (logo): fixed square box with overflow-hidden so the image
-             can never spill outside the sidebar regardless of the source
-             file's native dimensions; object-contain + max-h/w-full keeps
-             it fully visible and centered instead of being cropped by a
-             tight, mismatched aspect ratio. Neutral slate background
-             (instead of a hardcoded blue box) so the logo doesn't risk
-             blending into a same-toned background. -->
-        <div class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700/70 p-1 rounded-lg flex-shrink-0 w-9 h-9 flex items-center justify-center overflow-hidden">
-            <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" class="max-h-full max-w-full object-contain">
-        </div>
-        <span x-show="sidebarOpen" x-transition.opacity class="font-bold text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap">Portfolio.io</span>
+        <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" class="flex-shrink-0" aria-label="TradeScreener">
+          <defs>
+            <linearGradient id="authNavBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0B1E45"/>
+              <stop offset="100%" stop-color="#061232"/>
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="14" fill="url(#authNavBg)"/>
+          <g opacity="0.08" stroke="#06B6D4" stroke-width="0.5">
+            <line x1="0" y1="20" x2="64" y2="20"/><line x1="0" y1="32" x2="64" y2="32"/>
+            <line x1="0" y1="44" x2="64" y2="44"/><line x1="16" y1="8" x2="16" y2="56"/>
+            <line x1="32" y1="8" x2="32" y2="56"/><line x1="48" y1="8" x2="48" y2="56"/>
+          </g>
+          <line x1="13" y1="16" x2="13" y2="37" stroke="#EF4444" stroke-width="1.2"/>
+          <rect x="10" y="20" width="6" height="12" rx="1" fill="#EF4444" opacity="0.9"/>
+          <line x1="25" y1="22" x2="25" y2="43" stroke="#10B981" stroke-width="1.2"/>
+          <rect x="22" y="27" width="6" height="11" rx="1" fill="#10B981" opacity="0.9"/>
+          <line x1="37" y1="14" x2="37" y2="38" stroke="#10B981" stroke-width="1.2"/>
+          <rect x="34" y="18" width="6" height="16" rx="1" fill="#10B981" opacity="0.95"/>
+          <line x1="49" y1="11" x2="49" y2="30" stroke="#10B981" stroke-width="1.2"/>
+          <rect x="46" y="14" width="6" height="12" rx="1" fill="#10B981"/>
+          <polyline points="10,36 22,38 34,27 46,16" fill="none" stroke="#06B6D4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+          <circle cx="46" cy="16" r="2.5" fill="#06B6D4"/>
+          <circle cx="46" cy="16" r="4.5" fill="#06B6D4" opacity="0.25"/>
+          <circle cx="46" cy="16" r="9" stroke="#06B6D4" stroke-width="1.2" fill="none" opacity="0.4" stroke-dasharray="3 2"/>
+          <rect x="0" y="52" width="64" height="12" fill="#06B6D4" opacity="0.12"/>
+          <rect x="8" y="55" width="8" height="3" rx="1.5" fill="#06B6D4" opacity="0.7"/>
+          <rect x="20" y="54" width="12" height="3" rx="1.5" fill="#10B981" opacity="0.7"/>
+          <rect x="46" y="54" width="10" height="3" rx="1.5" fill="#06B6D4" opacity="0.6"/>
+          <rect width="64" height="64" rx="14" fill="none" stroke="#06B6D4" stroke-width="1" opacity="0.3"/>
+        </svg>
+        <span x-show="sidebarOpen" x-transition.opacity class="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap" style="letter-spacing:-.01em">Trade<span style="color:#06B6D4">Screener</span></span>
       </a>
-      <button @click="sidebarOpen = !sidebarOpen" class="text-slate-400 hover:text-slate-900 dark:hover:text-white p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-shrink-0">
+      <button @click="sidebarOpen = !sidebarOpen" class="hidden lg:block text-slate-400 hover:text-slate-900 dark:hover:text-white p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-shrink-0">
         <svg x-show="sidebarOpen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
         <svg x-show="!sidebarOpen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
       </button>
@@ -161,8 +205,8 @@
         {{ navlink('watchlist.add',                     'Manual Watchlist', 'list') }}
         {{ navlink('resources.show_resources',          'Resources',        'wrench') }}
         {{ navlink('trades.trade_history',              'Trade History',    'document-text') }}
-        {{ navlink('volar_ind.view_strategy_default',   'IND Strategy',     'clipboard-list') }}
-        {{ navlink('volar_us.view_strategy_us_default', 'US Strategy',      'clipboard-list') }}
+        {{ navlink('stats.stats_dashboard',             'Statistics',       'chart-box') }}
+
         </div>
       </div>
 
@@ -177,14 +221,30 @@
         <div x-show="openSection === 'US' || !sidebarOpen" x-collapse class="space-y-1">
         {{ navlink('volar_us.volar_us_process',                 '🇺🇸 Volar Stage2',        'trending-up') }}
         {{ navlink('volar_us_adaptive_bp.volar_us_process',     '🇺🇸 Adaptive RS',         'lightning-bolt') }}
+        {{ navlink('adaptive_4d.adaptive_4d_us_view',           '🇺🇸 RS 4D Streak',        'trending-up') }}
         {{ navlink('rs_roc_us.rs_roc_us_momentum_process',      '🇺🇸 RS-ROC',              'paper-airplane') }}
         {{ navlink('gap_volume.gap_volume_scan_process',        '🇺🇸 Gap & Volume',        'lightning-bolt') }}
         {{ navlink('stage2_screener_us.stage2_us_view',         '🇺🇸 Stage2 Screener',     'trending-up') }}
         {{ navlink('hh_hl_us.hh_hl_us_view',                   '🇺🇸 HH HL',               'trending-up') }}
         {{ navlink('ibd_engine_us.ibd_us_scan_process',         '🇺🇸 IBD SmartSelect',     'certificate') }}
         {{ navlink('us_vol_surge.us_vol_surge_process',         '🇺🇸 Vol Surge',           'trending-up') }}
-        {{ navlink('quant_screeners_us.quant_screeners_us_view','🇺🇸 Quant Screeners',     'certificate') }}
+        {{ navlink('quant_screeners_us.quant_screeners_us_view',    '🇺🇸 Quant Screeners',  'certificate') }}
+        {{ navlink('elliott_wave_screener_us.elliott_wave_us_view','🇺🇸 Elliott Wave',     'trending-up') }}
         {{ navlink('chart_engine_us.chart_us_dashboard',        '🇺🇸 RS Chart',            'chart-box') }}
+        {{ navlink('techfund_us.techfund_us_view',        '🇺🇸 TechFund US',            'chart-box') }}
+        {{ navlink('minervini_us.minervini_us_process',  '🇺🇸 Minervini US',           'trending-up') }}
+        {{ navlink('rocket_stocks.rocket_stocks',         '🇺🇸 Rocket Stocks',           'lightning-bolt') }}
+        {{ navlink('pattern.pattern_screener_us',      '🇺🇸 Pattern Screener',       'filter') }}
+        {{ navlink('candle.candle_us',                 '🇺🇸 Candle Screener',         'eye') }}
+        {{ navlink('vcp.vcp_us_view',                  '🇺🇸 VCP Screener',            'triangle-outline') }}
+        {{ navlink('trendline_screener.trendline_us_view', '🇺🇸 Trendline Breakouts', 'ruler') }}
+        {{ navlink('ma_screener.ma_us_view',              '🇺🇸 MA Screener',          'trending-up') }}
+        {{ navlink('staircase.staircase_us_view',          '🇺🇸 Staircase',             'trending-up') }}
+        {{ navlink('ipo_screener.ipo_us_view',             '🇺🇸 IPO Screener',          'trophy') }}
+        {{ navlink('convergence.signal_convergence_us_view','🇺🇸 Signal Convergence',   'chart-bar') }}
+        {{ navlink('qullamaggie.q_us_view',                '🇺🇸 Qullamaggie',          'trending-up') }}
+        {{ navlink('rsi_breakout.rsi_breakout_us_view',    '🇺🇸 RSI Breakout',         'trending-up') }}
+        {{ navlink('stage2_launchpad_us.view',             '🇺🇸 Stage2 Launchpad',     'paper-airplane') }}
         </div>
       </div>
 
@@ -199,18 +259,37 @@
         <div x-show="openSection === 'IND' || !sidebarOpen" x-collapse class="space-y-1">
         {{ navlink('volar_ind.volar_process',                       '🇮🇳 Volar Stage2',       'trending-up') }}
         {{ navlink('volar_ind_adaptive_bp.volar_ind_process',       '🇮🇳 Adaptive RS',        'lightning-bolt') }}
+        {{ navlink('adaptive_4d.adaptive_4d_india_view',            '🇮🇳 RS 4D Streak',       'trending-up') }}
         {{ navlink('rs_roc.rs_roc_momentum_process',                '🇮🇳 RS-ROC',             'paper-airplane') }}
         {{ navlink('gap_volume_india.gap_volume_india_process',     '🇮🇳 Gap & Volume',       'lightning-bolt') }}
         {{ navlink('stage2_india.stage2_india_view',                '🇮🇳 Stage2 Screener',    'trending-up') }}
         {{ navlink('hh_hl_india.hh_hl_view',                       '🇮🇳 HH HL',              'trending-up') }}
         {{ navlink('ibd_engine_ind.ibd_india_scan_process',         '🇮🇳 IBD SmartSelect',    'certificate') }}
-        {{ navlink('delivery.delivery_surge_view',                  '🇮🇳 Delivery Surge',     'truck') }}
-        {{ navlink('delivery_surge.delivery_surge_process',         '🇮🇳 Delivery Surge New', 'trending-up') }}
+        {{ navlink('delivery_surge.delivery_surge_process',         '🇮🇳 Delivery Surge',    'trending-up') }}
         {{ navlink('stage2_delivery.stage2_delivery_screener_view', '🇮🇳 Stage2 Delivery',    'truck') }}
         {{ navlink('ll_lh_india.ll_lh_view',                       '🇮🇳 Stage3 LL LH',       'trending-down') }}
         {{ navlink('quant_screeners.quant_screeners_view',          '🇮🇳 Quant & StatArb',    'trending-up') }}
-        {{ navlink('staircase.staircase_view',                      '🇮🇳 Staircase',          'trending-up') }}
+        {{ navlink('elliott_wave_screener.elliott_wave_view',       '🇮🇳 Elliott Wave',        'trending-up') }}
+        {{ navlink('staircase.staircase_india_view',                 '🇮🇳 Staircase',          'trending-up') }}
+        {{ navlink('convergence.signal_convergence_india_view',     '🇮🇳 Signal Convergence', 'chart-bar') }}
         {{ navlink('chart_engine_ind.chart_ind_dashboard',          '🇮🇳 RS Chart',           'chart-box') }}
+        {{ navlink('techfund_ind.techfund_ind_view',          '🇮🇳 TechFund India',           'chart-box') }}
+        {{ navlink('minervini_ind.minervini_process',         '🇮🇳 Minervini India',          'trending-up') }}
+        {% set _rocket_ind_active = (request.endpoint == 'rocket_stocks.rocket_stocks' and request.args.get('market') == 'IND') %}
+        <a href="{{ url_for('rocket_stocks.rocket_stocks', market='IND') }}"
+           class="side-navlink flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group {{ 'side-navlink-active shadow-lg shadow-blue-900/20' if _rocket_ind_active else '' }}">
+          <span class="side-navlink-icon flex-shrink-0 {{ 'text-white' if _rocket_ind_active else 'text-slate-500 dark:text-slate-400' }} transition-colors duration-200">{{ navicon('lightning-bolt') }}</span>
+          <span x-show="sidebarOpen" x-cloak class="text-sm font-medium">🇮🇳 Rocket Stocks</span>
+        </a>
+        {{ navlink('pattern.pattern_screener_ind',         '🇮🇳 Pattern Screener',         'filter') }}
+        {{ navlink('candle.candle_india',                  '🇮🇳 Candle Screener',           'eye') }}
+        {{ navlink('vcp.vcp_ind_view',                     '🇮🇳 VCP Screener',              'triangle-outline') }}
+        {{ navlink('trendline_screener.trendline_india_view', '🇮🇳 Trendline Breakouts',   'ruler') }}
+        {{ navlink('ma_screener.ma_india_view',             '🇮🇳 MA Screener',            'trending-up') }}
+        {{ navlink('ipo_screener.ipo_india_view',           '🇮🇳 IPO Screener',            'trophy') }}
+        {{ navlink('qullamaggie.q_ind_view',               '🇮🇳 Qullamaggie',             'trending-up') }}
+        {{ navlink('rsi_breakout.rsi_breakout_ind_view',   '🇮🇳 RSI Breakout',            'trending-up') }}
+        {{ navlink('stage2_launchpad_india.view',          '🇮🇳 Stage2 Launchpad',        'paper-airplane') }}
         </div>
       </div>
 
@@ -223,15 +302,11 @@
             <svg x-show="sidebarOpen" :class="openSection === 'General' ? 'rotate-180' : ''" class="w-3 h-3 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </button>
         <div x-show="openSection === 'General' || !sidebarOpen" x-collapse class="space-y-1">
-        {{ navlink('vcp.vcp_view',                              'VCP Screener',          'triangle-outline') }}
-        {{ navlink('trendline_screener.trendline_scan_process', 'Trendline Breakouts',   'ruler') }}
         {{ navlink('eps.eps_screener_view',                     'EPS Surge Screener',    'currency') }}
         {{ navlink('screener.sector_analysis_view',             'Sector Analysis',       'chart-pie') }}
         {{ navlink('performers.top_performers_view',            'Top Performers',        'trophy') }}
         {{ navlink('momentum.momentum_rebalance_view',          'Momentum Strategy',     'speedometer') }}
-        {{ navlink('adaptive_4d.adaptive_4d_process',           'Adaptive RS (NSE+US)',  'swap-horizontal') }}
         {{ navlink('stage2_launchpad.launchpad_scan_process',   'Stage2 Launchpad',      'paper-airplane') }}
-        {{ navlink('ma_screener.ma_screener_view',              'MA Screener',           'trending-up') }}
         {{ navlink('universal_screener.universal_view',         'Universal Screener',    'swap-horizontal') }}
         {{ navlink('screener.stage2_view',                      'Stage2 Screener',       'filter') }}
         </div>
@@ -253,6 +328,7 @@
         {{ navlink('chart_carousel.carousel_dashboard',             'Chart Carousel',       'carousel') }}
         {{ navlink('chart_weinstein.weinstein_dashboard',           'Weinstein Analysis',   'trending-up') }}
         {{ navlink('chart_multiframe.multiframe_dashboard',         'Multi-Timeframe',      'carousel') }}
+        {{ navlink('chart.chart_view',           'Analysis Chart',      'carousel') }}
         </div>
       </div>
 
@@ -266,7 +342,6 @@
         </button>
         <div x-show="openSection === 'History' || !sidebarOpen" x-collapse class="space-y-1">
         {{ navlink('screener.stage2_saved',                     'Stage 2 History',           'archive') }}
-        {{ navlink('delivery.delivery_history',                 'Delivery Surge History',    'archive') }}
         {{ navlink('stage2_delivery.stage2_delivery_history',   'Stage2 Delivery History',   'archive') }}
         {{ navlink('eps.eps_screener_history',                  'EPS Surge History',         'document-text') }}
         {{ navlink('momentum.momentum_history',                 'Momentum History',          'document-text') }}
@@ -295,30 +370,79 @@
         </div>
       </div>
 
-      {# ── TOOLS & AI ── #}
+      {# ── TOOLS ── #}
       <div>
         <button @click="openSection = openSection === 'Tools' ? null : 'Tools'"
                 class="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition">
-            <span x-show="sidebarOpen">Tools & AI</span>
+            <span x-show="sidebarOpen">Tools</span>
             <span x-show="!sidebarOpen">---</span>
             <svg x-show="sidebarOpen" :class="openSection === 'Tools' ? 'rotate-180' : ''" class="w-3 h-3 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </button>
         <div x-show="openSection === 'Tools' || !sidebarOpen" x-collapse class="space-y-1">
-        {{ navlink('minervini_ind.minervini_process',               'Minervini Template',  'trending-up') }}
-        {{ navlink('ipo_screener.ipo_screener_dashboard',           'IPO Swing Screener',  'trophy') }}
         {{ navlink('risk.risk_calculator',                          'Risk Calculator',     'chart-box') }}
         {{ navlink('notes.notes_page',                              'Research Notes',      'notebook') }}
+        {{ navlink('position_tracker.position_tracker_view',        'Position Tracker',    'briefcase') }}
+        {{ navlink('trade_journal.trade_journal_view',              'Trade Journal',       'book') }}
+        {{ navlink('pre_market.pre_market_view',                    'Pre-Market Checklist','calendar') }}
+        {{ navlink('scan_suite.suite_view',                         'Daily Scan Suite',    'lightning-bolt') }}
+        {{ navlink('calendar.calendar_view',                        'Calendar',            'calendar') }}
+        {{ navlink('playbook.playbook_view',                        'Trade Playbook',      'book-open') }}
+        {{ navlink('cache_admin.cache_admin_view',                  'Cache Admin',         'database') }}
+        </div>
+      </div>
+
+      {# ── AI ── #}
+      <div>
+        <button @click="openSection = openSection === 'AI' ? null : 'AI'"
+                class="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition">
+            <span x-show="sidebarOpen">AI</span>
+            <span x-show="!sidebarOpen">---</span>
+            <svg x-show="sidebarOpen" :class="openSection === 'AI' ? 'rotate-180' : ''" class="w-3 h-3 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+        <div x-show="openSection === 'AI' || !sidebarOpen" x-collapse class="space-y-1">
         {{ navlink('ai_analyst.ai_chat',                            'AI Analyst',          'robot') }}
         {{ navlink('ai_engine.ai_engine_dashboard',                 'AI Engine',           'robot') }}
-        {{ navlink('momentum_scan.momentum_scanner_process',        '🎯 Entry Scanner',    'target') }}
-        {{ navlink('position_tracker.position_tracker_view',        '📊 Position Tracker', 'briefcase') }}
-        {{ navlink('trade_journal.trade_journal_view',              '📖 Trade Journal',    'book') }}
-        {{ navlink('cache_admin.cache_admin_view',                  '🗄️ Cache Admin',      'database') }}
-        {{ navlink('scan_suite.suite_view',                         'Daily Suite',         'lightning-bolt') }}
-        {{ navlink('ma_screener.ma_guide',                          'MA Guide',            'carousel') }}
-        {{ navlink('universal_screener.universal_guide',            'Universal Screener Guide', 'carousel') }}
-        {{ navlink('stats.stats_dashboard',                         'Statistics',          'chart-box') }}
-        {{ navlink('calendar.calendar_view',                        'Calendar',            'calendar') }}
+        {{ navlink('quarterly_analyzer.quarterly_analyzer',    '📊 Quarterly 🇮🇳',  'chart-bar') }}
+        {{ navlink('quarterly_analyzer.quarterly_analyzer_us', '📊 Quarterly 🇺🇸',  'chart-bar') }}
+        {{ navlink('momentum_scan.momentum_scanner_process',        '🎯 Entry Scanner 🇮🇳',    'target') }}
+        {{ navlink('momentum_scan_us.momentum_scanner_us_process',  '🎯 Entry Scanner 🇺🇸',    'target') }}
+        {{ navlink('convergence.signal_convergence_india_view',     '🇮🇳 Signal Convergence',   'chart-bar') }}
+        {{ navlink('convergence.signal_convergence_us_view',        '🇺🇸 Signal Convergence',   'chart-bar') }}
+        </div>
+      </div>
+
+      {# ── GUIDES ── #}
+      <div>
+        <button @click="openSection = openSection === 'Guides' ? null : 'Guides'"
+                class="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition">
+            <span x-show="sidebarOpen">Guides</span>
+            <span x-show="!sidebarOpen">---</span>
+            <svg x-show="sidebarOpen" :class="openSection === 'Guides' ? 'rotate-180' : ''" class="w-3 h-3 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+        <div x-show="openSection === 'Guides' || !sidebarOpen" x-collapse class="space-y-1">
+        {{ navlink('playbook.playbook_card',              'Playbook Card',          'clipboard-list') }}
+        {{ navlink('ma_screener.ma_guide',               'MA Guide',               'carousel') }}
+        {{ navlink('universal_screener.universal_guide', 'Universal Screener Guide','carousel') }}
+        {{ navlink('elliott_wave_screener.elliott_wave_theory_guide',   'Elliott Wave Theory',          'carousel') }}
+        {{ navlink('elliott_wave_screener.elliott_wave_screener_guide', 'Elliott Wave Screener Guide',  'carousel') }}
+        <a href="/candle-pattern-guide"
+           class="side-navlink flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group {{ 'side-navlink-active shadow-lg shadow-blue-900/20' if request.path == '/candle-pattern-guide' else '' }}">
+          <span class="side-navlink-icon flex-shrink-0 {{ 'text-white' if request.path == '/candle-pattern-guide' else 'text-slate-500 dark:text-slate-400' }} transition-colors duration-200">{{ navicon('carousel') }}</span>
+          <span x-show="sidebarOpen" x-cloak class="text-sm font-medium">Candle Pattern Guide</span>
+        </a>
+        <a href="/stage-analysis-guide"
+           class="side-navlink flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group {{ 'side-navlink-active shadow-lg shadow-blue-900/20' if request.path == '/stage-analysis-guide' else '' }}">
+          <span class="side-navlink-icon flex-shrink-0 {{ 'text-white' if request.path == '/stage-analysis-guide' else 'text-slate-500 dark:text-slate-400' }} transition-colors duration-200">{{ navicon('carousel') }}</span>
+          <span x-show="sidebarOpen" x-cloak class="text-sm font-medium">Stage Analysis Guide</span>
+        </a>
+        <a href="/trading-basics"
+           class="side-navlink flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group {{ 'side-navlink-active shadow-lg shadow-blue-900/20' if request.path == '/trading-basics' else '' }}">
+          <span class="side-navlink-icon flex-shrink-0 {{ 'text-white' if request.path == '/trading-basics' else 'text-slate-500 dark:text-slate-400' }} transition-colors duration-200">{{ navicon('carousel') }}</span>
+          <span x-show="sidebarOpen" x-cloak class="text-sm font-medium">Trading Basics</span>
+        </a>
+        {{ navlink('volar_ind_adaptive_bp.adaptive_screener_guide', 'Adaptive Volar &amp; RS 4D Guide', 'carousel') }}
+        {{ navlink('rocket_stocks.rocket_stocks_guide', 'Rocket Stocks Guide', 'carousel') }}
+        {{ navlink('qullamaggie.q_method_view',                      'Qullamaggie Method',               'book-open') }}
         </div>
       </div>
 
@@ -327,10 +451,21 @@
     <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 space-y-3">
       <div class="flex items-center justify-between px-2">
         <span x-show="sidebarOpen" class="text-xs font-medium text-slate-500 dark:text-slate-400">Appearance</span>
-        <button @click="darkMode = !darkMode" class="p-1.5 rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors">
-            <span x-show="!darkMode">🌙</span>
-            <span x-show="darkMode">☀️</span>
-        </button>
+        <div class="flex items-center gap-1">
+          <!-- Wide mode toggle (Alt+W) -->
+          <button @click="wideMode = !wideMode"
+                  :title="wideMode ? 'Exit Wide Mode (Alt+W)' : 'Wide Mode — use full screen (Alt+W)'"
+                  :class="wideMode ? 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300' : 'hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-400'"
+                  class="p-1.5 rounded-md transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+            </svg>
+          </button>
+          <button @click="darkMode = !darkMode" class="p-1.5 rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors">
+              <span x-show="!darkMode">🌙</span>
+              <span x-show="darkMode">☀️</span>
+          </button>
+        </div>
       </div>
       <a href="{{ url_for('auth.logout') }}"
          class="flex items-center gap-3 px-3 py-2 rounded-lg text-red-500 dark:text-red-400 hover:bg-red-500/10 transition-colors">
@@ -341,6 +476,12 @@
   </aside>
 
   <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+    <header class="lg:hidden flex items-center gap-3 px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <button type="button" @click="sidebarOpen = true; mobileNavOpen = true" class="p-2 -ml-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Open menu">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <span class="font-extrabold text-base tracking-tight text-slate-900 dark:text-white">Trade<span style="color:#06B6D4">Screener</span></span>
+    </header>
     <main class="flex-1 overflow-y-auto p-4 lg:p-8">
       
       {% if pinned_resources %}
@@ -380,6 +521,64 @@
 </div>
 
 <script src="{{ url_for('static', filename='js/sort_table.js') }}"></script>
+{% block scripts %}{% endblock %}
+
+<!-- Wide Mode keyboard shortcut (Alt+W) + toast -->
+<div id="wideModeToast"
+     class="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] px-4 py-2 rounded-xl text-xs font-black uppercase
+            bg-indigo-600 text-white shadow-lg shadow-indigo-900/30 transition-all duration-300
+            opacity-0 -translate-y-2 pointer-events-none select-none">
+  Wide Mode
+</div>
+<script>
+(function(){
+  function getAlpineData() {
+    // Alpine 3 stores component data accessible via $data on the root element
+    return document.documentElement._x_dataStack
+      ? document.documentElement._x_dataStack[0]
+      : null;
+  }
+
+  function showWideModeToast(on) {
+    const t = document.getElementById('wideModeToast');
+    if (!t) return;
+    t.textContent = on ? '⬛ Wide Mode ON' : '▣ Wide Mode OFF';
+    t.classList.remove('opacity-0', '-translate-y-2', 'pointer-events-none');
+    t.classList.add('opacity-100', 'translate-y-0');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => {
+      t.classList.add('opacity-0', '-translate-y-2', 'pointer-events-none');
+      t.classList.remove('opacity-100', 'translate-y-0');
+    }, 1800);
+  }
+
+  function toggleWideMode() {
+    const data = getAlpineData();
+    if (data) {
+      data.wideMode = !data.wideMode;
+      showWideModeToast(data.wideMode);
+    } else {
+      // Fallback: toggle class directly and persist to localStorage
+      const on = !document.documentElement.classList.contains('wide-mode');
+      document.documentElement.classList.toggle('wide-mode', on);
+      localStorage.setItem('wideMode', on);
+      showWideModeToast(on);
+    }
+  }
+
+  // Keyboard shortcut: Alt+W
+  document.addEventListener('keydown', function(e) {
+    if (e.altKey && (e.key === 'w' || e.key === 'W')) {
+      e.preventDefault();
+      toggleWideMode();
+    }
+  });
+
+  // Expose for the sidebar button as a fallback
+  window.__toggleWideMode = toggleWideMode;
+})();
+</script>
+
 <!-- Scroll-to-top button — appears on all pages via base template -->
 <button id="scrollTopBtn"
         onclick="window.scrollTo({top:0,behavior:'smooth'})"

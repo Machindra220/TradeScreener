@@ -113,9 +113,16 @@ def _read_ticker_file(filepath):
     """Read CSV or XLSX; accept Symbol/Ticker column (case-insensitive)."""
     ext = os.path.splitext(filepath)[1].lower()
     try:
-        df = pd.read_excel(filepath) if ext in ('.xlsx', '.xls') else pd.read_csv(filepath)
+        if ext in ('.xlsx', '.xls'):
+            df = pd.read_excel(filepath)
+        else:
+            try:
+                df = pd.read_csv(filepath, encoding='utf-8-sig')
+            except Exception:
+                df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Could not read file: {e}")
+    df.columns = [c.lstrip('﻿').strip() for c in df.columns]
     col_map = {c.lower(): c for c in df.columns}
     found   = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
     if found is None:
@@ -321,6 +328,18 @@ def run_scan(source_path, source_name):
             current_price = float(close.iloc[-1])
             ema200 = close.ewm(span=200, adjust=False).mean().iloc[-1]
             if current_price <= ema200:
+                continue
+
+            # Volume floor: 20-day avg volume >= 50,000 shares (filters illiquid micro-caps)
+            if 'Volume' in df.columns:
+                avg_vol = df['Volume'].iloc[-20:].mean()
+                if avg_vol < 50_000:
+                    continue
+
+            # Pullback filter: must be within 40% of 52-week high (excludes deep downtrends)
+            high_52w = close.iloc[-252:].max() if len(close) >= 252 else close.max()
+            pullback_pct = (high_52w - current_price) / high_52w * 100
+            if pullback_pct >= 40:
                 continue
 
             rs_val = _compute_rs(close, bench_aligned)

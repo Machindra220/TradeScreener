@@ -1,4 +1,4 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
 {% block title %}Delivery Surge History{% endblock %}
 {% block content %}
 <div class="max-w-6xl mx-auto p-6">
@@ -31,22 +31,22 @@
   <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
     <div class="overflow-x-auto">
       <table class="table-auto w-full text-left text-xs" id="sortable-table">
-        <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase">
+        <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase">
           <tr>
-            <th class="px-4 py-4 cursor-pointer">#</th>
-            <th class="px-4 py-4 cursor-pointer">Date</th>
-            <th class="px-4 py-4 cursor-pointer">Symbol</th>
-            <th class="px-4 py-4 cursor-pointer">Price</th>
-            <th class="px-4 py-4 cursor-pointer">Volume</th>
-            <th class="px-4 py-4 cursor-pointer">Delivery Spike</th>
-            <th class="px-4 py-4 cursor-pointer">ROC (21D)</th>
-            <th class="px-4 py-4 cursor-pointer">RS vs Index</th>
-            <th class="px-4 py-4">Tag</th>
+            <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer">#</th>
+            <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer">Date</th>
+            <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer">Symbol</th>
+            <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer">Price</th>
+            <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer">Volume</th>
+            <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer">Delivery Spike</th>
+            <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer">ROC (21D)</th>
+            <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer">RS vs Index</th>
+            <th class="px-4 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Tag</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-50 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
+        <tbody class="divide-y divide-gray-200 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
           {% for stock in stocks %}
-          <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors group">
+          <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-slate-50/60 dark:even:bg-slate-800/20 group">
             <td class="px-4 py-4 font-bold text-gray-400 dark:text-slate-500">{{ loop.index }}</td>
             <td class="px-4 py-4 font-medium text-gray-500 dark:text-slate-400">{{ stock.date.strftime('%d-%b-%Y') }}</td>
             <td class="px-4 py-4 font-black text-indigo-700 dark:text-indigo-300">

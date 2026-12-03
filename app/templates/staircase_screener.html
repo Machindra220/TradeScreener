@@ -1,4 +1,4 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
 {% block title %}Staircase Breakout Screener{% endblock %}
 {% block content %}
 <style>
@@ -8,6 +8,7 @@
   #scanLabel { position: relative; z-index: 1; }
   .sort-arr { display: inline-block; width: 10px; font-size: 9px; opacity: .7; }
   .chip[data-active="true"] { background:#4f46e5 !important; color:#fff !important; }
+  .tf-btn[data-active="true"] { background:#4f46e5 !important; color:#fff !important; border-color:#4f46e5 !important; }
   .score-bar { height: 4px; border-radius: 2px; background: #e5e7eb; overflow: hidden; }
   .score-fill { height: 100%; border-radius: 2px; transition: width .4s; }
 </style>
@@ -20,6 +21,7 @@
       <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🪜 Staircase Breakout Screener</h2>
       <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2">
         <span>Last Run: <span class="text-blue-500">{{ last_time or 'Never' }}</span></span>
+        {% if tf_label %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Timeframe: <span class="text-indigo-500">{{ tf_label }}</span></span>{% endif %}
         {% if price_data_asof %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Data: <span class="text-emerald-500">{{ price_data_asof }}</span></span>{% endif %}
         <span class="text-gray-300 dark:text-slate-700">|</span>
         <span>💾 <span class="text-emerald-500">{{ cache_hits|default(0) }} hits</span> · <span class="{{ 'text-amber-500' if yf_fetches else 'text-gray-400' }}">{{ yf_fetches|default(0) }} fetched</span></span>
@@ -62,7 +64,25 @@
   <form id="scanForm" method="POST" action="{{ url_for('staircase.staircase_view') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="market" value="{{ market }}">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-4">
+    <input type="hidden" name="timeframe" id="tfInput" value="{{ last_tf }}">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-4 space-y-3">
+
+      <!-- Timeframe selector -->
+      <div>
+        <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider block mb-2">Timeframe</span>
+        <div class="flex gap-2 flex-wrap" id="tf-buttons">
+          {% for key, tf in timeframes.items() %}
+          <button type="button"
+                  class="tf-btn px-4 py-1.5 rounded-full text-[10px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition"
+                  data-tf="{{ key }}"
+                  data-active="{{ 'true' if key == last_tf else 'false' }}"
+                  onclick="selectTf('{{ key }}', this)">
+            {{ tf.label }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
       <div class="flex flex-wrap items-center gap-4">
         <!-- Market toggle -->
         <div class="flex rounded-xl overflow-hidden border border-gray-200 dark:border-slate-700 text-[10px] font-black uppercase shrink-0">
@@ -120,7 +140,7 @@
   <!-- Results table -->
   <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-x-auto">
     <table class="min-w-full text-left text-xs" id="mainTable">
-      <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10">
+      <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
         <tr>
           <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer select-none hover:text-indigo-500" onclick="sortTable('symbol','text',this)">#  Symbol <span class="sort-arr"></span></th>
           <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap">Sector</th>
@@ -137,9 +157,9 @@
           <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right whitespace-nowrap" title="Price / EMA 200">MA200 ×</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
+      <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
         {% for s in stocks %}
-        <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors group"
+        <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 group"
             data-symbol="{{ s.symbol|lower }}"
             data-score="{{ s.score }}"
             data-impulse="{{ s.impulse_pct }}"
@@ -273,11 +293,12 @@
   <!-- Last 5 scans -->
   <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm">
     <p class="px-4 py-2.5 text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest border-b border-gray-50 dark:border-slate-800">🕒 Last 5 Scans</p>
-    <div class="divide-y divide-gray-50 dark:divide-slate-800">
+    <div class="divide-y divide-gray-200 dark:divide-slate-800">
       {% for h in history %}
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[10px]">
         <span class="font-black text-blue-500 uppercase whitespace-nowrap">{{ h.time }}</span>
         <span class="text-gray-500 dark:text-slate-400">{{ h.market }}</span>
+        {% if h.tf_label %}<span class="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-black text-[9px] uppercase border border-indigo-100 dark:border-indigo-800">{{ h.tf_label }}</span>{% endif %}
         <span class="font-black text-gray-700 dark:text-slate-200 whitespace-nowrap">{{ h.count }} matched</span>
         <span class="text-gray-400 whitespace-nowrap">of {{ h.scanned_count }}</span>
         {% if h.breakouts %}<span class="text-[9px] text-indigo-500 font-bold">🚀 {{ h.breakouts|join(', ') }}</span>{% endif %}
@@ -385,5 +406,11 @@ function sortTable(key, type, th){
 }
 
 applyFilters();
+
+function selectTf(key, btn) {
+  document.getElementById('tfInput').value = key;
+  document.querySelectorAll('.tf-btn').forEach(b => b.dataset.active = 'false');
+  btn.dataset.active = 'true';
+}
 </script>
 {% endblock %}

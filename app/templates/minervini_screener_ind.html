@@ -1,4 +1,4 @@
-{#
+﻿{#
     minervini_screener_ind.html
     ============================
     Screener UI for minervini_trend_template_screener.screen_universe().
@@ -41,15 +41,15 @@
 {% block content %}
 <style>
     .filter-chip {
-        font-size: 10px; font-weight: 800; text-transform: uppercase;
-        letter-spacing: 0.05em; padding: 6px 14px; border-radius: 9999px;
+        font-size: 9px; font-weight: 800; text-transform: uppercase;
+        letter-spacing: 0.05em; padding: 4px 10px; border-radius: 9999px;
         border: 1px solid rgb(229 231 235); background: rgb(249 250 251);
         color: rgb(107 114 128); transition: all 0.15s ease; cursor: pointer;
     }
     .dark .filter-chip { border-color: rgb(30 41 59); background: rgb(30 41 59 / 0.4); color: rgb(148 163 184); }
     .filter-chip:hover { border-color: rgb(99 102 241 / 0.4); color: rgb(79 70 229); }
     .dark .filter-chip:hover { color: rgb(165 180 252); }
-    .filter-chip.active { background: rgb(79 70 229); border-color: rgb(79 70 229); color: white; }
+    .filter-chip[data-active="true"] { background: rgb(79 70 229); border-color: rgb(79 70 229); color: white; }
 
     .sortable-th { cursor: pointer; user-select: none; }
     .sortable-th:hover { color: rgb(79 70 229); }
@@ -65,8 +65,6 @@
     .crit-fail { background: rgb(148 163 184 / 0.15); color: rgb(148 163 184); }
     .dark .crit-fail { background: rgb(100 116 139 / 0.2); color: rgb(100 116 139); }
 
-    .copy-icon { cursor: pointer; transition: color 0.15s ease; }
-    .copy-icon.copied { color: rgb(16 185 129) !important; }
 
     .stat-chip {
         font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 8px;
@@ -76,31 +74,28 @@
 </style>
 
 <div class="max-w-7xl mx-auto px-4 py-8">
-    <div class="flex justify-between items-center mb-4">
+    <div class="flex justify-between items-center mb-6">
         <div>
             <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">📈 Minervini Trend Template + RS</h2>
-            <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase tracking-widest">
-                Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_processed_time|default('N/A') }}</span>
+            <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-0.5 uppercase tracking-widest flex flex-wrap gap-x-2 gap-y-1">
+                <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_processed_time|default('N/A') }}</span></span>
                 {% if is_default_source|default(true) %}
-                | Source: <span>📊 {{ source_name|default('Nifty 500 Default') }}</span>
+                <span>Source: <span>📊 {{ source_name|default('Nifty 500 Default') }}</span></span>
                 {% else %}
-                | Source: <span class="text-emerald-600 dark:text-emerald-400">✅ {{ source_name|default('Uploaded File') }}</span>
+                <span>Source: <span class="text-emerald-600 dark:text-emerald-400">✅ {{ source_name|default('Uploaded File') }}</span></span>
                 {% endif %}
                 {% if price_data_asof %}
-                | Price Data As Of: <span class="text-emerald-500 dark:text-emerald-300" title="Most recent trading-day close in the cached price data">{{ price_data_asof }}</span>
+                <span>Price Data As Of: <span class="text-emerald-500 dark:text-emerald-300" title="Most recent trading-day close in the cached price data">{{ price_data_asof }}</span></span>
                 {% endif %}
-                {% if cache_hits is defined and (cache_hits > 0 or yf_fetches > 0) %}
-                | 💾 Cache: <span class="text-emerald-500 dark:text-emerald-300">{{ cache_hits }} hits</span>
-                · <span class="{% if yf_fetches > 0 %}text-amber-500 dark:text-amber-400{% else %}text-gray-400 dark:text-slate-500{% endif %}" title="Symbols re-fetched from yfinance this scan">{{ yf_fetches }} from yfinance</span>
-                {% endif %}
+                <span>💾 <span class="text-emerald-500">{{ cache_hits|default(0) }} hits</span> · <span class="{{ 'text-amber-500' if yf_fetches|default(0) else 'text-gray-400 dark:text-slate-600' }}">{{ yf_fetches|default(0) }} fetched</span></span>
             </p>
         </div>
-        <div class="flex gap-3">
-            <a href="{{ url_for('minervini_ind.minervini_process', compare='true') }}" class="bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 px-5 py-2.5 rounded-xl text-[10px] font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition border border-indigo-100 dark:border-indigo-800/50 uppercase">
-                🔍 Compare (Last 3 Scans)
+        <div class="flex gap-2">
+            <a href="{{ url_for('minervini_ind.minervini_process', compare='true') }}" class="bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 px-3 py-1.5 rounded-lg text-[9px] font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition border border-indigo-100 dark:border-indigo-800/50 uppercase">
+                🔍 Compare
             </a>
             {% if stocks %}
-            <button type="button" onclick="exportVisibleRowsToCsv()" class="bg-gray-900 dark:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-[10px] font-bold hover:bg-black dark:hover:bg-slate-600 transition shadow-lg shadow-gray-200 dark:shadow-black/30 uppercase">
+            <button type="button" onclick="exportVisibleRowsToCsv()" class="bg-gray-900 dark:bg-slate-700 text-white px-3 py-1.5 rounded-lg text-[9px] font-bold hover:bg-black dark:hover:bg-slate-600 transition shadow-lg shadow-gray-200 dark:shadow-black/30 uppercase">
                 📥 Export CSV
             </button>
             {% endif %}
@@ -108,10 +103,10 @@
     </div>
 
     {# Data-quality guardrail strip #}
-    <div class="flex flex-wrap gap-2 mb-6">
+    <div class="flex flex-wrap gap-1.5 mb-4">
         <span class="stat-chip">Scanned: {{ scanned_count|default(stocks|length) }}</span>
         <span class="stat-chip text-emerald-600 dark:text-emerald-400">✅ Passes All: {{ passed_count|default(stocks|selectattr('passes_all')|list|length) }}</span>
-        <span class="stat-chip text-blue-600 dark:text-blue-400">🏆 RS ≥ 80: {{ rs80_count|default(stocks|selectattr('rs_pass')|list|length) }}</span>
+        <span class="stat-chip text-blue-600 dark:text-blue-400">🏆 RS ≥ 70: {{ rs80_count|default(stocks|selectattr('rs_pass')|list|length) }}</span>
         {% if insufficient_data_count|default(0) > 0 %}
         <span class="stat-chip text-amber-600 dark:text-amber-400">⚠️ Insufficient Data: {{ insufficient_data_count }}</span>
         {% endif %}
@@ -120,13 +115,13 @@
     {# ---------------------------------------------------------------- #}
     {# Upload / source panel — three-mode source selection             #}
     {# ---------------------------------------------------------------- #}
-    <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-6">
-        <form method="POST" action="{{ url_for('minervini_ind.minervini_process') }}" enctype="multipart/form-data" id="scanForm" class="flex flex-col md:flex-row items-stretch md:items-end gap-4">
+    <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-4">
+        <form method="POST" action="{{ url_for('minervini_ind.minervini_process') }}" enctype="multipart/form-data" id="scanForm" class="flex flex-col md:flex-row items-stretch md:items-end gap-3">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="flex-1 w-full text-xs">
                 <label class="block text-[10px] font-bold uppercase text-gray-400 dark:text-slate-500 mb-2 tracking-widest">Ticker CSV (Optional)</label>
                 <label id="csvDropZone" for="csvFileInput"
-                       class="flex items-center gap-3 border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl px-4 py-3 cursor-pointer transition group bg-gray-50/60 dark:bg-slate-800/40">
+                       class="flex items-center gap-3 border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 rounded-xl px-4 py-3 cursor-pointer transition group bg-gray-50/60 dark:bg-slate-800/40">
                     <span class="text-lg leading-none">📁</span>
                     <span class="text-xs whitespace-nowrap">
                         <span class="font-bold text-blue-600 dark:text-blue-400 group-hover:underline">Choose CSV / XLSX</span>
@@ -150,8 +145,8 @@
                 {% endif %}
             </div>
             <button type="submit" id="runScanBtn"
-                    class="relative overflow-hidden bg-blue-600 text-white px-8 py-3 rounded-xl font-black text-xs uppercase hover:bg-blue-700 transition flex items-center justify-center gap-2 shadow-lg shadow-blue-200 dark:shadow-blue-950/40 disabled:opacity-90 disabled:cursor-not-allowed">
-                <span id="runScanProgressFill" class="absolute inset-y-0 left-0 bg-blue-800/60 transition-all duration-300" style="width:0%;"></span>
+                    class="relative overflow-hidden bg-indigo-600 text-white px-6 py-2.5 rounded-lg font-black text-[10px] uppercase hover:bg-indigo-700 transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40 disabled:opacity-90 disabled:cursor-not-allowed">
+                <span id="runScanProgressFill" class="absolute inset-0 h-full bg-indigo-500/30 transition-all duration-300" style="width:0%;"></span>
                 <span id="runScanLabel" class="relative z-10">🚀 Run Scan</span>
             </button>
         </form>
@@ -165,46 +160,47 @@
     {# ---------------------------------------------------------------- #}
     {# Filter chips                                                     #}
     {# ---------------------------------------------------------------- #}
-    <div class="flex flex-wrap items-center gap-2 mb-3">
-        <button type="button" class="filter-chip active" data-filter="all" onclick="applyFilter(this)">All <span class="opacity-70">({{ stocks|length }})</span></button>
-        <button type="button" class="filter-chip" data-filter="passes-all" onclick="applyFilter(this)">✅ Passes All Criteria</button>
-        <button type="button" class="filter-chip" data-filter="high-rs" onclick="applyFilter(this)">🏆 RS ≥ 80</button>
+    <div class="flex flex-wrap items-center gap-1.5 mb-2">
+        <button type="button" class="filter-chip" data-active="true" data-filter="all" onclick="applyFilter(this)">All <span class="opacity-70">({{ stocks|length }})</span></button>
+        <button type="button" class="filter-chip" data-active="false" data-filter="passes-all" onclick="applyFilter(this)">✅ Passes All</button>
+        <button type="button" class="filter-chip" data-active="false" data-filter="high-rs" onclick="applyFilter(this)">🏆 RS ≥ 70</button>
         {% if compare_mode %}
-        <button type="button" class="filter-chip" data-filter="rising" onclick="applyFilter(this)">🔥 Rising RS (5-scan)</button>
-        <button type="button" class="filter-chip" data-filter="consistent" onclick="applyFilter(this)">⭐ Consistent Leaders</button>
+        <button type="button" class="filter-chip" data-active="false" data-filter="rising" onclick="applyFilter(this)">🔥 Rising RS</button>
+        <button type="button" class="filter-chip" data-active="false" data-filter="consistent" onclick="applyFilter(this)">⭐ Consistent</button>
         {% endif %}
-        <span id="filterCount" class="ml-auto text-[10px] font-bold uppercase text-gray-400 dark:text-slate-500 tracking-widest"></span>
+        <span id="filterCount" class="ml-auto text-[9px] font-bold uppercase text-gray-400 dark:text-slate-500 tracking-widest"></span>
     </div>
 
     {# ---------------------------------------------------------------- #}
     {# Results table — no inner scroll box; thead sticks to viewport   #}
     {# ---------------------------------------------------------------- #}
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-4">
-        <table class="min-w-full text-left text-xs" id="minerviniTable">
-            <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10">
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-3">
+        <table class="w-full text-left text-[11px]" id="minerviniTable">
+            <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
-                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Rank <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" title="Change in scan rank vs. the previous run — sensitive to the shortlist size changing between runs">Δ Rank <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="text" onclick="sortTable(this)" class="sortable-th px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Symbol <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Price ({{ currency_symbol|default('₹') }}) <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" title="Price &gt; 50SMA &gt; 150SMA &gt; 200SMA, and 200SMA trending up">MA Template <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center" title="Position between 52-week low and high">52W Position <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" data-default-sort="desc" onclick="sortTable(this)" class="sortable-th px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center" title="IBD-style RS Rating, 1-99 percentile within the scanned universe">RS Rating <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Passes All <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap">Rank <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap" title="Change in scan rank vs. the previous run">Δ Rank <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="text" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap">Symbol <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap">Price ({{ currency_symbol|default('₹') }}) <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap" title="Price &gt; 50SMA &gt; 150SMA &gt; 200SMA, and 200SMA trending up">MA Template <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 text-center whitespace-nowrap" title="Position between 52-week low and high">52W Position <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" data-default-sort="desc" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 text-center whitespace-nowrap" title="IBD-style RS Rating, 1-99 percentile within the scanned universe">RS Rating <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 text-center whitespace-nowrap">Passes All <span class="sort-arrow"></span></th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
+            <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
                 {% for stock in stocks %}
                 {% set range_pct = (((stock.price - stock.week52_low) / (stock.week52_high - stock.week52_low) * 100) if (stock.week52_high - stock.week52_low) > 0 else 0) %}
-                <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 {% if stock.is_consistent|default(false) %}bg-yellow-50/50 dark:bg-yellow-500/10{% endif %} {% if loop.index > 50 %}extra-row hidden{% endif %}"
+                <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 {% if stock.is_consistent|default(false) %}bg-yellow-50/50 dark:bg-yellow-500/10{% endif %} {% if loop.index > 50 %}extra-row hidden{% endif %}"
                     data-passes-all="{{ 'true' if stock.passes_all else 'false' }}"
                     data-rs="{{ stock.rs_rating|default(0) }}"
+                    data-rs-pass="{{ 'true' if stock.rs_pass else 'false' }}"
                     data-rising="{{ 'true' if stock.rs_up|default(false) else 'false' }}"
                     data-consistent="{{ 'true' if stock.is_consistent|default(false) else 'false' }}">
 
-                    <td data-sort="{{ stock.rank|default(loop.index) }}" class="px-5 py-4 font-bold text-gray-400 dark:text-slate-500">{{ stock.rank|default(loop.index) }}</td>
+                    <td data-sort="{{ stock.rank|default(loop.index) }}" class="px-2 py-1.5 font-bold text-gray-400 dark:text-slate-500">{{ stock.rank|default(loop.index) }}</td>
 
-                    <td data-sort="{{ stock.rank_diff if stock.rank_status|default('new') != 'new' else 99999 }}" class="px-5 py-4">
+                    <td data-sort="{{ stock.rank_diff if stock.rank_status|default('new') != 'new' else 99999 }}" class="px-2 py-1.5">
                         {% if stock.rank_status|default('new') == 'new' %}
                             <span class="text-[9px] px-2 py-1 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-300 rounded font-bold uppercase">New</span>
                         {% else %}
@@ -214,28 +210,25 @@
                         {% endif %}
                     </td>
 
-                    <td data-sort="{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}" class="px-5 py-4 font-black text-indigo-700 dark:text-indigo-300">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-1.5">
-                                <span>{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}</span>
-                                <span class="copy-icon text-gray-300 dark:text-slate-600 hover:text-indigo-500 text-[11px]"
-                                      onclick="copySymbol(this, '{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}')" title="Copy symbol">📋</span>
-                                {% if stock.is_consistent|default(false) %}
-                                    <span class="text-[9px] px-1.5 py-0.5 bg-yellow-100 dark:bg-yellow-500/15 text-yellow-700 dark:text-yellow-300 rounded-md uppercase font-bold border border-yellow-200 dark:border-yellow-700/40">Leader ⭐</span>
-                                {% endif %}
-                            </div>
-                            <div class="flex items-center gap-1 shrink-0">
-                                <button onclick="addToFavorites('{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}')"
-                                        class="text-gray-300 dark:text-slate-600 hover:text-yellow-400 dark:hover:text-yellow-300 transition focus:outline-none" title="Add to Watchlist">⭐</button>
-                                <button onclick="openStrategyModal('{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}')"
-                                        class="text-gray-300 dark:text-slate-600 hover:text-blue-500 dark:hover:text-blue-400 transition focus:outline-none" title="Add to Strategy">📈</button>
-                            </div>
+                    <td data-sort="{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}" class="px-2 py-1.5 font-black text-indigo-700 dark:text-indigo-300">
+                        <div class="flex items-center gap-1.5">
+                            <a href="/analytics-chart-ind?symbol={{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}.NS" target="_blank" class="hover:underline hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors">{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}</a>
+                            <button type="button" onclick="copyTicker(this, '{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}')" class="copy-ticker-btn p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors" title="Copy Ticker">
+                                <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+                            </button>
+                            <button type="button" onclick="addToFavorites(this, '{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}', {{ stock.price }})"
+                                    class="p-1 text-slate-400 hover:text-amber-500 rounded transition-colors" title="Add to India Watchlist">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"></path></svg>
+                            </button>
+                            {% if stock.is_consistent|default(false) %}
+                                <span class="text-[9px] px-1.5 py-0.5 bg-yellow-100 dark:bg-yellow-500/15 text-yellow-700 dark:text-yellow-300 rounded-md uppercase font-bold border border-yellow-200 dark:border-yellow-700/40">Leader ⭐</span>
+                            {% endif %}
                         </div>
                     </td>
 
-                    <td data-sort="{{ stock.price }}" class="px-5 py-4 font-bold text-gray-900 dark:text-slate-100 tabular-nums">{{ currency_symbol|default('₹') }}{{ '%.2f'|format(stock.price) }}</td>
+                    <td data-sort="{{ stock.price }}" class="px-2 py-1.5 font-bold text-gray-900 dark:text-slate-100 tabular-nums">{{ currency_symbol|default('₹') }}{{ '%.2f'|format(stock.price) }}</td>
 
-                    <td data-sort="{{ (stock.ma_alignment_pass|int) + (stock.ma_slope_pass|int) }}" class="px-5 py-4">
+                    <td data-sort="{{ (stock.ma_alignment_pass|int) + (stock.ma_slope_pass|int) }}" class="px-2 py-1.5">
                         <div class="flex items-center gap-1">
                             <span class="crit-badge {{ 'crit-pass' if stock.ma_alignment_pass else 'crit-fail' }}" title="Price &gt; 50SMA &gt; 150SMA &gt; 200SMA">{{ '✓' if stock.ma_alignment_pass else '✕' }}</span>
                             <span class="crit-badge {{ 'crit-pass' if stock.ma_slope_pass else 'crit-fail' }}" title="150SMA &gt; 200SMA, and 200SMA rising vs. ~1 month ago">{{ '✓' if stock.ma_slope_pass else '✕' }}</span>
@@ -245,19 +238,19 @@
                         </div>
                     </td>
 
-                    <td data-sort="{{ range_pct|round(1) }}" class="px-5 py-4">
-                        <div class="w-24 mx-auto h-1.5 bg-gray-100 dark:bg-slate-800 rounded-full relative" title="{{ '%.1f'|format(stock.pct_above_52w_low) }}% above 52W low · {{ '%.1f'|format(stock.pct_below_52w_high) }}% below 52W high">
-                            <div class="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900 {{ 'bg-emerald-500' if stock.boundary_pass else 'bg-gray-400 dark:bg-slate-600' }}"
-                                 style="left: calc({{ [[range_pct, 100]|min, 0]|max }}% - 5px);"></div>
+                    <td data-sort="{{ range_pct|round(1) }}" class="px-2 py-1.5">
+                        <div class="w-20 mx-auto h-1.5 bg-gray-100 dark:bg-slate-800 rounded-full relative" title="{{ '%.1f'|format(stock.pct_above_52w_low) }}% above 52W low · {{ '%.1f'|format(stock.pct_below_52w_high) }}% below 52W high">
+                            <div class="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full border-2 border-white dark:border-slate-900 {{ 'bg-emerald-500' if stock.boundary_pass else 'bg-gray-400 dark:bg-slate-600' }}"
+                                 style="left: calc({{ [[range_pct, 100]|min, 0]|max }}% - 4px);"></div>
                         </div>
-                        <div class="flex justify-between text-[8px] text-gray-400 dark:text-slate-500 mt-1 w-24 mx-auto uppercase font-bold">
-                            <span>Low</span><span>High</span>
+                        <div class="flex justify-between text-[8px] text-gray-400 dark:text-slate-500 mt-0.5 w-20 mx-auto uppercase font-bold">
+                            <span>L</span><span>H</span>
                         </div>
                     </td>
 
-                    <td data-sort="{{ stock.rs_rating|default(0) }}" class="px-5 py-4 text-center">
+                    <td data-sort="{{ stock.rs_rating|default(0) }}" class="px-2 py-1.5 text-center">
                         <div class="inline-flex items-center gap-1">
-                            <span class="inline-block px-3 py-1 rounded-full text-[10px] font-black
+                            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-black
                                 {% if stock.rs_up|default(false) %}bg-emerald-500 text-white shadow-sm{% elif stock.rs_rating|default(0) >= 80 %}bg-blue-600 text-white shadow-sm{% else %}bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400{% endif %}">
                                 {{ stock.rs_rating|default('N/A') }}
                             </span>
@@ -273,11 +266,11 @@
                         {% endif %}
                     </td>
 
-                    <td data-sort="{{ stock.passes_all|int }}" class="px-5 py-4 text-center">
+                    <td data-sort="{{ stock.passes_all|int }}" class="px-2 py-1.5 text-center">
                         {% if stock.passes_all %}
-                        <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[10px] font-black bg-emerald-500 text-white shadow-sm uppercase">✅ Qualified</span>
+                        <span class="inline-flex items-center gap-0.5 px-2 py-1 rounded-full text-[9px] font-black bg-emerald-500 text-white shadow-sm uppercase">✅ Yes</span>
                         {% else %}
-                        <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[10px] font-black bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500 uppercase">— No</span>
+                        <span class="inline-flex items-center gap-0.5 px-2 py-1 rounded-full text-[9px] font-black bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500 uppercase">— No</span>
                         {% endif %}
                     </td>
                 </tr>
@@ -297,10 +290,10 @@
     {# ---------------------------------------------------------------- #}
     {# Compact scan history                                             #}
     {# ---------------------------------------------------------------- #}
-    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
-        <h3 class="text-[10px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-2">🕒 Last 5 Scans History</h3>
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
+        <p class="text-[10px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest px-4 pt-4 mb-2">🕒 Last 5 Scans History</p>
         {% if history %}
-        <div class="divide-y divide-gray-50 dark:divide-slate-800">
+        <div class="divide-y divide-gray-200 dark:divide-slate-800">
             {% for entry in history %}
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 px-1 hover:bg-gray-50/70 dark:hover:bg-slate-800/40 rounded-lg transition">
                 <span class="text-[9px] font-black text-blue-500 dark:text-blue-400 uppercase whitespace-nowrap w-[130px] shrink-0">{{ entry.time }}</span>
@@ -310,8 +303,8 @@
                 <span class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase whitespace-nowrap" title="Stocks that passed every Trend Template + RS criterion on this scan">✅ {{ entry.qualifiers_count }} qualified</span>
                 {% endif %}
                 <a href="{{ url_for('minervini_ind.restore_minervini_snapshot', snapshot_id=entry.snapshot_id) }}"
-                   class="ml-auto inline-flex items-center gap-1 text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 tracking-wider transition whitespace-nowrap">
-                    🔄 Restore
+                   class="ml-auto text-[9px] font-black uppercase text-indigo-500 hover:text-white hover:bg-indigo-600 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-500/30 transition whitespace-nowrap">
+                    ↺ Restore
                 </a>
             </div>
             {% endfor %}
@@ -386,19 +379,20 @@ function sortTable(th) {
 // Filter chips
 // ---------------------------------------------------------------------
 function applyFilter(btn) {
-    document.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+    document.querySelectorAll('.filter-chip').forEach(b => { b.dataset.active = 'false'; });
+    btn.dataset.active = 'true';
     const filter = btn.dataset.filter;
     const rows = document.querySelectorAll('#minerviniTable tbody tr');
     let visibleCount = 0;
     rows.forEach(row => {
         let show = true;
         if (filter === 'passes-all') show = row.dataset.passesAll === 'true';
-        else if (filter === 'high-rs') show = parseFloat(row.dataset.rs) >= 80;
+        else if (filter === 'high-rs') show = row.dataset.rsPass === 'true';
         else if (filter === 'rising') show = row.dataset.rising === 'true';
         else if (filter === 'consistent') show = row.dataset.consistent === 'true';
-        // Respect the Show-Top-50 cap: a filtered-out extra row stays hidden either way.
-        if (show && row.classList.contains('extra-row') && !window.__showAllActive) show = false;
+        // Respect the Show-Top-50 cap only when showing "all" (unfiltered).
+        // When a specific filter is active, show every matching row regardless of position.
+        if (filter === 'all' && show && row.classList.contains('extra-row') && !window.__showAllActive) show = false;
         row.style.display = show ? '' : 'none';
         if (show) visibleCount++;
     });
@@ -416,7 +410,7 @@ function toggleShowAll() {
     document.querySelectorAll('#minerviniTable tbody tr.extra-row').forEach(row => {
         row.classList.toggle('hidden', !window.__showAllActive);
     });
-    const activeFilter = document.querySelector('.filter-chip.active');
+    const activeFilter = document.querySelector('.filter-chip[data-active="true"]');
     if (activeFilter) applyFilter(activeFilter);
     btn.textContent = window.__showAllActive ? 'Show Top 50 ▴' : `Show All ({{ stocks|length }}) ▾`;
 }
@@ -424,11 +418,11 @@ function toggleShowAll() {
 // ---------------------------------------------------------------------
 // Copy-to-clipboard — silent, brief color pulse, no alert/toast
 // ---------------------------------------------------------------------
-function copySymbol(el, symbol) {
+function copyTicker(btn, symbol) {
     navigator.clipboard.writeText(symbol).then(() => {
-        el.classList.add('copied');
-        setTimeout(() => el.classList.remove('copied'), 600);
-    });
+        btn.classList.add('text-emerald-500', 'dark:text-emerald-400');
+        setTimeout(() => btn.classList.remove('text-emerald-500', 'dark:text-emerald-400'), 600);
+    }).catch(() => {});
 }
 
 // ---------------------------------------------------------------------
@@ -488,10 +482,10 @@ function updateFileName(input) {
     const input = document.getElementById('csvFileInput');
     if (!zone || !input) return;
     ['dragover', 'dragleave', 'drop'].forEach(evt => zone.addEventListener(evt, e => e.preventDefault()));
-    zone.addEventListener('dragover', () => zone.classList.add('border-blue-400', 'dark:border-blue-500'));
-    zone.addEventListener('dragleave', () => zone.classList.remove('border-blue-400', 'dark:border-blue-500'));
+    zone.addEventListener('dragover', () => zone.classList.add('border-indigo-400', 'dark:border-indigo-500'));
+    zone.addEventListener('dragleave', () => zone.classList.remove('border-indigo-400', 'dark:border-indigo-500'));
     zone.addEventListener('drop', e => {
-        zone.classList.remove('border-blue-400', 'dark:border-blue-500');
+        zone.classList.remove('border-indigo-400', 'dark:border-indigo-500');
         const dt = e.dataTransfer;
         if (dt && dt.files && dt.files.length) {
             input.files = dt.files;
@@ -579,13 +573,20 @@ function pollScanProgress() {
 // Shared favorites / strategy modal — same endpoints as your other
 // IND screener pages, reused as-is.
 // ---------------------------------------------------------------------
-function addToFavorites(symbol) {
-    const formData = new FormData();
-    formData.append('symbol', symbol);
-    formData.append('csrf_token', '{{ csrf_token }}');
-    fetch('/add-favorite-india', { method: 'POST', body: formData })
-        .then(response => response.json())
-        .then(data => { alert(data.message); });
+function addToFavorites(btn, symbol, price) {
+    const fd = new FormData();
+    fd.append('symbol', symbol);
+    fd.append('added_price', price);
+    fd.append('csrf_token', '{{ csrf_token }}');
+    fetch('/add-favorite-india', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => {
+            if (d.status === 'success') {
+                btn.classList.add('text-amber-500');
+                btn.querySelector('svg').setAttribute('fill', 'currentColor');
+                btn.title = 'Added to India Watchlist';
+            }
+        });
 }
 
 function openStrategyModal(symbol) {
@@ -619,5 +620,7 @@ function submitToStrategy() {
         .then(res => res.json())
         .then(data => { alert(data.message); closeStrategyModal(); });
 }
+// Auto-resume progress polling if a scan is already running when page loads
+{% if is_scanning %}pollScanProgress();{% endif %}
 </script>
 {% endblock %}

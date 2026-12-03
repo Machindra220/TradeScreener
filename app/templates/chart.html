@@ -1,21 +1,22 @@
 {% extends 'base_authenticated.html' %}
+{% block title %}{{ default_stock }} — Analysis Chart{% endblock %}
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-4 space-y-4">
 
     <!-- ── Toolbar ─────────────────────────────────────────────────────── -->
-    <div class="bg-gray-900 px-4 py-3 rounded-xl border border-gray-800 flex items-center justify-between shadow-md">
+    <div class="bg-gray-50 dark:bg-gray-900 px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-800 flex items-center justify-between shadow-md">
         <div class="flex items-center gap-3">
             <div class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></div>
-            <h3 class="text-xs font-black text-gray-200 uppercase tracking-wider">Telemetry Chart Engine</h3>
+            <h3 class="text-xs font-black text-gray-800 dark:text-gray-200 uppercase tracking-wider">Telemetry Chart Engine</h3>
             <span id="active-ticker-badge"
-                  class="text-[10px] bg-indigo-950 text-indigo-400 font-bold px-2 py-0.5 rounded border border-indigo-800/50 uppercase">
+                  class="text-[10px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-400 font-bold px-2 py-0.5 rounded border border-indigo-300 dark:border-indigo-800/50 uppercase">
                 Loading...
             </span>
         </div>
         <div class="flex items-center gap-2">
             <input type="text" id="ticker-search" placeholder="NSE Symbol..."
                    value="{{ default_stock }}"
-                   class="bg-gray-950 text-gray-200 text-[11px] font-bold uppercase tracking-tight px-3 py-1.5 rounded-lg border border-gray-800 focus:outline-none focus:border-indigo-500 w-48 transition-all"
+                   class="bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200 text-[11px] font-bold uppercase tracking-tight px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-800 focus:outline-none focus:border-indigo-500 w-48 transition-all"
                    onkeypress="if(event.key==='Enter') loadChartTelemetry(this.value)">
             <button onclick="loadChartTelemetry(document.getElementById('ticker-search').value)"
                     class="bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase px-3 py-1.5 rounded-lg transition">
@@ -26,7 +27,7 @@
 
     <!-- ── Error banner ─────────────────────────────────────────────────── -->
     <div id="error-banner"
-         class="hidden bg-red-950 border border-red-800 text-red-400 px-4 py-2 rounded-xl text-xs font-bold uppercase">
+         class="hidden bg-red-50 dark:bg-red-950 border border-red-400 dark:border-red-800 text-red-700 dark:text-red-400 px-4 py-2 rounded-xl text-xs font-bold uppercase">
     </div>
 
     <!-- ── OHLCV tooltip bar (top-right of price chart) ─────────────────── -->

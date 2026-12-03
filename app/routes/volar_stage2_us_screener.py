@@ -148,6 +148,12 @@ def is_volar_us_candidate(symbol, index_df, stock_df):
         if 'Close' not in stock_df.columns or 'Close' not in index_df.columns:
             return None
 
+        # Volume liquidity filter — skip illiquid stocks (20-day avg vol < 100k)
+        if 'Volume' in stock_df.columns:
+            _avg_vol20 = float(stock_df['Volume'].tail(20).mean())
+            if _avg_vol20 < 100_000:
+                return None
+
         close = stock_df["Close"]
         high_52w      = close[-252:].max()
         current_price = close.iloc[-1]
@@ -161,6 +167,28 @@ def is_volar_us_candidate(symbol, index_df, stock_df):
         rs_val      = compute_relative_strength(close, index_df["Close"])
         performance = (close.iloc[-1] / close.iloc[0]) - 1
 
+        # RS Acceleration: short-term RS (21d) minus long-term RS (63d)
+        # Positive = stock is outperforming more strongly in recent 3 weeks
+        idx_close = index_df["Close"]
+        rs_accel = None
+        try:
+            if len(close) >= 63 and len(idx_close) >= 63:
+                # align by reindexing stock close onto index dates
+                cl = close.copy(); ic = idx_close.copy()
+                if getattr(cl.index, 'tz', None): cl.index = cl.index.tz_localize(None)
+                if getattr(ic.index, 'tz', None): ic.index = ic.index.tz_localize(None)
+                ic = ic.reindex(cl.index, method='ffill').dropna()
+                cl = cl.reindex(ic.index).dropna(); ic = ic.reindex(cl.index)
+                if len(cl) >= 63:
+                    rs21 = ((1 + (cl.iloc[-1]/cl.iloc[-21]-1)) / (1 + (ic.iloc[-1]/ic.iloc[-21]-1)) - 1) * 100
+                    rs63 = ((1 + (cl.iloc[-1]/cl.iloc[-63]-1)) / (1 + (ic.iloc[-1]/ic.iloc[-63]-1)) - 1) * 100
+                    rs_accel = round(rs21 - rs63, 2)
+        except Exception:
+            pass
+
+        # EMA Distance %: how far price is above EMA200 as a percentage
+        ema_dist_pct = round((current_price / ema_200 - 1) * 100, 2) if ema_200 > 0 else None
+
         # is not None check — never `if volar_val and rs_val`, which treats
         # 0.0 (a legitimate value) as falsy and silently drops the stock.
         if pullback < 0.3 and current_price > ema_200 and volar_val is not None and rs_val is not None:
@@ -173,6 +201,8 @@ def is_volar_us_candidate(symbol, index_df, stock_df):
                 "volar":             round(volar_val,       2),
                 "relative_strength": round(rs_val,          4),
                 "performance":       round(performance * 100, 2),
+                "rs_accel":          rs_accel,
+                "ema_dist_pct":      ema_dist_pct,
             }
     except Exception as e:
         print(f"  Error screening {symbol}: {e}")
@@ -195,6 +225,9 @@ def _normalize_stock(s):
     s.setdefault('rank_status', 'stable')
     s.setdefault('rank_delta',  None)
     s.setdefault('is_consistent', False)
+    s.setdefault('rs_accel',    None)
+    s.setdefault('ema_dist_pct', None)
+    s.setdefault('rank_h',      [])
     return s
 
 
@@ -242,7 +275,7 @@ def _read_ticker_file(filepath):
         if ext in ('.xlsx', '.xls'):
             df = pd.read_excel(filepath)
         else:
-            df = pd.read_csv(filepath)
+            df = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         raise ValueError(f"Could not read file: {e}")
 
@@ -338,6 +371,7 @@ def run_scan_us(filepath, source_name):
                     'rs_h':   s.get('rs_h', []),
                     'vol_h':  s.get('vol_h', []),
                     'perf_h': s.get('perf_h', []),
+                    'rank_h': s.get('rank_h', []),
                 } for s in old_cache}
         except (json.JSONDecodeError, OSError):
             pass
@@ -362,10 +396,11 @@ def run_scan_us(filepath, source_name):
 
         def inject_trends(row):
             sym = row['symbol']
-            h   = existing_history.get(sym, {'rs_h': [], 'vol_h': [], 'perf_h': []})
+            h   = existing_history.get(sym, {'rs_h': [], 'vol_h': [], 'perf_h': [], 'rank_h': []})
             row['rs_h']   = (h['rs_h']   + [row['rs_percentile']])[-5:]
             row['vol_h']  = (h['vol_h']  + [row['volar']])[-5:]
             row['perf_h'] = (h['perf_h'] + [row['performance']])[-5:]
+            row['rank_h'] = (h.get('rank_h', []) + [int(row['rank'])])[-5:]
             row['rs_up']  = len(row['rs_h']) > 1 and all(x < y for x, y in zip(row['rs_h'], row['rs_h'][1:]))
             return row
 
@@ -610,16 +645,44 @@ def export_volar_us():
 
 @volar_us_bp.route("/add-favorite-us", methods=["POST"])
 def add_favorite_us():
-    symbol   = request.form.get('symbol')
-    fav_path = os.path.join(UPLOAD_FOLDER, 'favorites_us.json')
+    symbol      = request.form.get('symbol', '').strip().upper()
+    added_price = request.form.get('added_price')
+    if not symbol:
+        return {"status": "error", "message": "No symbol provided"}
+
+    fav_path  = os.path.join(UPLOAD_FOLDER, 'favorites_us.json')
     favorites = []
     if os.path.exists(fav_path):
-        with open(fav_path, 'r') as f:
-            favorites = json.load(f)
-    if symbol not in favorites:
-        favorites.append(symbol)
+        try:
+            with open(fav_path, 'r') as f:
+                favorites = json.load(f)
+        except (json.JSONDecodeError, OSError):
+            favorites = []
+
+    # Normalise old plain-string entries to dict format
+    favorites = [
+        {"symbol": e, "added_price": None, "added_date": None}
+        if isinstance(e, str) else e
+        for e in favorites
+    ]
+
+    existing_syms = {e['symbol'] for e in favorites}
+    if symbol not in existing_syms:
+        price_val = None
+        if added_price:
+            try:
+                price_val = round(float(added_price), 2)
+            except (ValueError, TypeError):
+                pass
+
+        favorites.append({
+            "symbol":      symbol,
+            "added_price": price_val,
+            "added_date":  datetime.now().strftime("%Y-%m-%d"),
+        })
         with open(fav_path, 'w') as f:
             json.dump(favorites, f)
+
     return {"status": "success", "message": f"{symbol} added to US Watchlist"}
 
 
@@ -699,10 +762,12 @@ def remove_favorite_us():
     if os.path.exists(fav_path):
         with open(fav_path, 'r') as f:
             favorites = json.load(f)
-        if symbol in favorites:
-            favorites.remove(symbol)
-            with open(fav_path, 'w') as f:
-                json.dump(favorites, f)
+        favorites = [
+            e for e in favorites
+            if (e if isinstance(e, str) else e.get('symbol')) != symbol
+        ]
+        with open(fav_path, 'w') as f:
+            json.dump(favorites, f)
     return {"status": "success"}
 
 

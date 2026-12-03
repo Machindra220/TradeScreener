@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Fundamentals</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+:root {
+  --bg:       #090e17;
+  --surface:  #111622;
+  --card:     #161d2a;
+  --card2:    #1c2535;
+  --border:   #1c2535;
+  --border2:  #263045;
+  --text:     #e8edf5;
+  --muted:    #7a869a;
+  --dim:      #334155;
+
+  --gold:    #f59e0b;
+  --gold-bg: rgba(245,158,11,.10);
+  --green:   #22d3a0;
+  --green-bg:rgba(34,211,160,.08);
+  --red:     #f43f5e;
+  --red-bg:  rgba(244,63,94,.08);
+  --blue:    #60a5fa;
+  --blue-bg: rgba(96,165,250,.08);
+  --purple:  #a78bfa;
+  --purple-bg:rgba(167,139,250,.08);
+  --orange:  #fb923c;
+  --orange-bg:rgba(251,146,60,.08);
+
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:1.6;}
+
+/* ── HERO ── */
+.hero{
+  background:linear-gradient(160deg,#09111c 0%,#0d1829 60%,#0a1420 100%);
+  border-bottom:1px solid var(--border2);
+  padding:40px 32px 32px;
+  position:relative;overflow:hidden;
+}
+.hero::before{content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 50% 70% at 90% 50%,rgba(245,158,11,.05) 0%,transparent 70%);
+  pointer-events:none;}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.eyebrow::before{content:'';width:22px;height:1.5px;background:var(--gold);opacity:.5;display:block;}
+.hero h1{font-size:clamp(24px,4vw,42px);font-weight:900;letter-spacing:-.03em;line-height:1.1;color:var(--text);text-wrap:balance;}
+.hero h1 em{font-style:normal;color:var(--gold);}
+.hero-sub{margin-top:10px;color:var(--muted);font-size:13px;max-width:62ch;line-height:1.65;}
+
+/* importance legend */
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px;}
+.leg{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);}
+.leg-dot{width:8px;height:8px;border-radius:50%;}
+
+/* ── WRAP ── */
+.wrap{max-width:1300px;margin:0 auto;padding:32px 32px 48px;}
+
+/* ── TOC ── */
+.toc{background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:20px 24px;margin-bottom:36px;}
+.toc h3{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:14px;}
+.toc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;}
+.toc-item{display:flex;align-items:center;gap:8px;font-size:12px;color:#c0cad8;padding:4px 0;text-decoration:none;transition:color .12s;}
+.toc-item:hover{color:var(--gold);}
+.toc-num{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);min-width:20px;}
+.crit{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:2px;flex-shrink:0;}
+.crit.must{background:var(--gold);}
+.crit.imp{background:var(--green);}
+
+/* ── SECTION ── */
+.section{margin-bottom:44px;}
+.sec-hd{display:flex;align-items:center;gap:10px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--border);}
+.sec-stripe{width:3px;height:20px;border-radius:2px;flex-shrink:0;}
+.sec-title{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;}
+.sec-badge{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:9px;padding:3px 8px;border-radius:20px;font-weight:600;}
+.must-badge{background:var(--gold-bg);color:var(--gold);border:1px solid rgba(245,158,11,.2);}
+.imp-badge{background:var(--green-bg);color:var(--green);border:1px solid rgba(34,211,160,.2);}
+
+/* ── TOPIC CARD ── */
+.topic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;}
+.tcard{background:var(--card);border:1px solid var(--border);border-radius:11px;overflow:hidden;position:relative;}
+.tcard.must-topic{border-color:rgba(245,158,11,.25);}
+.tcard.imp-topic{border-color:rgba(34,211,160,.18);}
+
+/* importance stripe on left */
+.tcard::before{content:'';position:absolute;top:0;left:0;bottom:0;width:3px;}
+.tcard.must-topic::before{background:var(--gold);}
+.tcard.imp-topic::before{background:var(--green);}
+.tcard.norm-topic::before{background:var(--border2);}
+
+.tcard-visual{background:#080d14;padding:14px 16px;border-bottom:1px solid var(--border);min-height:88px;display:flex;align-items:center;justify-content:center;}
+.tcard-visual svg{display:block;}
+
+.tcard-body{padding:14px 15px 16px 18px;}
+.tcard-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;}
+.tcard-name{font-size:13px;font-weight:800;color:var(--text);line-height:1.2;display:flex;align-items:center;gap:6px;}
+.imp-pill{font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:700;padding:2px 7px;border-radius:3px;text-transform:uppercase;letter-spacing:.05em;flex-shrink:0;}
+.pill-must{background:var(--gold-bg);color:var(--gold);}
+.pill-imp{background:var(--green-bg);color:var(--green);}
+
+.tcard-def{font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5;}
+
+.rule-rows{display:flex;flex-direction:column;gap:5px;}
+.rule-row{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:start;}
+.rlabel{font-family:'JetBrains Mono',monospace;font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);padding-top:2px;}
+.rval{font-size:11.5px;color:#c0cad8;line-height:1.45;}
+.rval.g{color:var(--green);}
+.rval.r{color:var(--red);}
+.rval.y{color:var(--gold);}
+
+/* ── RULE BOX ── */
+.rule-box{background:var(--gold-bg);border:1px solid rgba(245,158,11,.2);border-radius:10px;padding:16px 18px;margin-top:16px;display:flex;gap:12px;align-items:flex-start;}
+.rule-box-icon{font-size:18px;flex-shrink:0;margin-top:1px;}
+.rule-box-text{font-size:12.5px;color:#e8c97a;line-height:1.55;font-weight:500;}
+
+/* ── FULL WIDTH CARD ── */
+.full-card{background:var(--card);border:1px solid var(--border2);border-radius:11px;overflow:hidden;margin-bottom:14px;}
+.full-card-hd{background:var(--card2);padding:12px 18px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid var(--border2);display:flex;align-items:center;gap:8px;}
+.full-card-body{padding:18px;}
+
+/* ── TWO COL ── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.three-col{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+
+/* ── FORMULA BOX ── */
+.formula{background:#0a0e14;border:1px solid var(--border2);border-radius:8px;padding:14px 16px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--green);line-height:1.8;margin:10px 0;}
+.formula span{color:var(--muted);}
+
+/* ── STEP LIST ── */
+.step-list{display:flex;flex-direction:column;gap:10px;}
+.step{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;}
+.step-num{width:28px;height:28px;border-radius:50%;background:var(--gold-bg);border:1.5px solid rgba(245,158,11,.3);color:var(--gold);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.step-body{padding-top:4px;}
+.step-title{font-size:12.5px;font-weight:700;color:var(--text);margin-bottom:2px;}
+.step-desc{font-size:11.5px;color:var(--muted);line-height:1.5;}
+
+/* ── CHECK LIST ── */
+.cklist{display:flex;flex-direction:column;gap:7px;}
+.ck{display:grid;grid-template-columns:16px 1fr;gap:8px;font-size:12px;color:#c0cad8;line-height:1.45;}
+.ck .ico{font-size:10px;padding-top:2px;}
+
+/* ── QUICK REF ── */
+.qr{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;}
+.qr-p{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 14px;}
+.qr-p strong{display:block;font-size:9px;font-family:'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;color:var(--gold);}
+.qr-p span{font-size:11.5px;color:var(--muted);line-height:1.5;}
+
+/* ── RESPONSIVE ── */
+@media(max-width:900px){.two-col,.three-col{grid-template-columns:1fr;}}
+@media(max-width:600px){.hero{padding:28px 16px 24px;}.wrap{padding:20px 16px 36px;}.topic-grid{grid-template-columns:1fr;}.toc-grid{grid-template-columns:1fr 1fr;}}
+@media(max-width:400px){.toc-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="eyebrow">Trading Screener App</div>
+  <h1>Trading <em>Fundamentals</em></h1>
+  <p class="hero-sub">Every concept a trader must know — explained in plain words. Master these before anything else.</p>
+  <div class="legend">
+    <div class="leg"><span class="leg-dot" style="background:#f59e0b"></span> Must Master — highest priority</div>
+    <div class="leg"><span class="leg-dot" style="background:#22d3a0"></span> Important — learn early</div>
+    <div class="leg"><span class="leg-dot" style="background:#334155"></span> Good to Know</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<!-- TABLE OF CONTENTS -->
+<div class="toc">
+  <h3>Topics Covered</h3>
+  <div class="toc-grid">
+    <a href="#support-resistance" class="toc-item"><span class="toc-num">01</span>Support &amp; Resistance <span class="crit must"></span></a>
+    <a href="#trendlines"         class="toc-item"><span class="toc-num">02</span>Trendlines <span class="crit must"></span></a>
+    <a href="#moving-averages"    class="toc-item"><span class="toc-num">03</span>Moving Averages <span class="crit must"></span></a>
+    <a href="#volume"             class="toc-item"><span class="toc-num">04</span>Volume Analysis <span class="crit must"></span></a>
+    <a href="#risk-management"    class="toc-item"><span class="toc-num">05</span>Risk Management <span class="crit must"></span></a>
+    <a href="#position-sizing"    class="toc-item"><span class="toc-num">06</span>Position Sizing <span class="crit must"></span></a>
+    <a href="#money-management"   class="toc-item"><span class="toc-num">07</span>Money Management <span class="crit must"></span></a>
+    <a href="#entry-exit"         class="toc-item"><span class="toc-num">08</span>Entry &amp; Exit Rules <span class="crit must"></span></a>
+    <a href="#rr-ratio"           class="toc-item"><span class="toc-num">09</span>Risk:Reward Ratio <span class="crit must"></span></a>
+    <a href="#stop-loss"          class="toc-item"><span class="toc-num">10</span>Stop Loss <span class="crit must"></span></a>
+    <a href="#trend-following"    class="toc-item"><span class="toc-num">11</span>Trend Following <span class="crit imp"></span></a>
+    <a href="#breakout"           class="toc-item"><span class="toc-num">12</span>Breakouts <span class="crit imp"></span></a>
+    <a href="#pullback"           class="toc-item"><span class="toc-num">13</span>Pullbacks &amp; Retests <span class="crit imp"></span></a>
+    <a href="#relative-strength"  class="toc-item"><span class="toc-num">14</span>Relative Strength <span class="crit imp"></span></a>
+    <a href="#market-structure"   class="toc-item"><span class="toc-num">15</span>Market Structure <span class="crit imp"></span></a>
+    <a href="#psychology"         class="toc-item"><span class="toc-num">16</span>Trading Psychology <span class="crit imp"></span></a>
+    <a href="#timeframes"         class="toc-item"><span class="toc-num">17</span>Timeframes</a>
+    <a href="#sector"             class="toc-item"><span class="toc-num">18</span>Sector Rotation</a>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════
+     SECTION A: PRICE STRUCTURE
+═══════════════════════════════════════ -->
+<div class="section" id="price-structure">
+  <div class="sec-hd">
+    <div class="sec-stripe" style="background:#f59e0b;"></div>
+    <span class="sec-title" style="color:#f59e0b;">Price Structure</span>
+    <span class="sec-badge must-badge">Must Master</span>
+  </div>
+
+  <div class="topic-grid">
+
+    <!-- SUPPORT & RESISTANCE -->
+    <div class="tcard must-topic" id="support-resistance">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Resistance zone -->
+          <rect x="0" y="14" width="240" height="8" fill="rgba(244,63,94,.08)" rx="1"/>
+          <line x1="0" y1="18" x2="240" y2="18" stroke="#f43f5e" stroke-width="1.2" stroke-dasharray="4,3"/>
+          <text x="4" y="12" font-size="8" fill="#f43f5e" font-family="monospace">RESISTANCE</text>
+          <!-- Support zone -->
+          <rect x="0" y="62" width="240" height="8" fill="rgba(34,211,160,.08)" rx="1"/>
+          <line x1="0" y1="66" x2="240" y2="66" stroke="#22d3a0" stroke-width="1.2" stroke-dasharray="4,3"/>
+          <text x="4" y="77" font-size="8" fill="#22d3a0" font-family="monospace">SUPPORT</text>
+          <!-- Price bouncing between S/R -->
+          <polyline points="10,66 35,38 55,66 85,38 110,66 145,30 165,18 180,32 200,18 220,32 235,18"
+                    fill="none" stroke="#e8edf5" stroke-width="1.8" stroke-linejoin="round"/>
+          <!-- Bounce arrows at support -->
+          <polygon points="55,56 51,64 59,64" fill="#22d3a0" opacity="0.7"/>
+          <polygon points="110,56 106,64 114,64" fill="#22d3a0" opacity="0.7"/>
+          <!-- Rejection arrows at resistance -->
+          <polygon points="165,24 161,16 169,16" fill="#f43f5e" opacity="0.7" transform="rotate(180,165,20)"/>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Support &amp; Resistance <span class="imp-pill pill-must">Must</span></div>
+        </div>
+        <div class="tcard-def">Price levels where buyers (support) or sellers (resistance) consistently step in. The most fundamental concept in trading.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Support</span><span class="rval g">Floor — price bounces UP. Buy near support with stop below it</span></div>
+          <div class="rule-row"><span class="rlabel">Resist.</span><span class="rval r">Ceiling — price gets rejected. Exit / reduce near resistance</span></div>
+          <div class="rule-row"><span class="rlabel">Flip</span><span class="rval y">Broken resistance becomes support — a key confirmation signal</span></div>
+          <div class="rule-row"><span class="rlabel">Strength</span><span class="rval">More touches = stronger level. 3+ touches = very significant</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRENDLINES -->
+    <div class="tcard must-topic" id="trendlines">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Uptrend line -->
+          <line x1="10" y1="68" x2="160" y2="22" stroke="#22d3a0" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <!-- Price touching trendline 3 times -->
+          <polyline points="10,68 35,52 60,68 90,52 120,36 145,22 170,15 190,20 210,12 230,8"
+                    fill="none" stroke="#e8edf5" stroke-width="1.8" stroke-linejoin="round"/>
+          <!-- Touch dots -->
+          <circle cx="10"  cy="68" r="3.5" fill="#22d3a0"/>
+          <circle cx="60"  cy="58" r="3.5" fill="#22d3a0"/>
+          <circle cx="120" cy="38" r="3.5" fill="#22d3a0"/>
+          <!-- Labels -->
+          <text x="8"  y="78" font-size="8" fill="#22d3a0" font-family="monospace">Touch 1</text>
+          <text x="52" y="78" font-size="8" fill="#22d3a0" font-family="monospace">Touch 2</text>
+          <text x="112" y="78" font-size="8" fill="#22d3a0" font-family="monospace">Touch 3</text>
+          <text x="168" y="12" font-size="8" fill="#22d3a0" font-family="monospace">BREAKOUT</text>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Trendlines <span class="imp-pill pill-must">Must</span></div>
+        </div>
+        <div class="tcard-def">Lines drawn connecting swing lows (uptrend) or swing highs (downtrend). Show the direction and speed of a trend.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Draw</span><span class="rval">Connect at least 2–3 swing lows (uptrend) or highs (downtrend)</span></div>
+          <div class="rule-row"><span class="rlabel">Entry</span><span class="rval g">Buy when price pulls back and touches an uptrend line</span></div>
+          <div class="rule-row"><span class="rlabel">Break</span><span class="rval r">Close below trendline on volume = trend change signal — exit</span></div>
+          <div class="rule-row"><span class="rlabel">Rule</span><span class="rval">The more touches, the stronger the trendline</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MARKET STRUCTURE -->
+    <div class="tcard imp-topic" id="market-structure">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Uptrend HH HL -->
+          <polyline points="10,68 40,50 60,56 95,32 118,40 148,18 170,28"
+                    fill="none" stroke="#22d3a0" stroke-width="1.8" stroke-linejoin="round"/>
+          <!-- HH labels -->
+          <text x="88"  y="28" font-size="7.5" fill="#22d3a0" font-family="monospace">HH</text>
+          <text x="142" y="14" font-size="7.5" fill="#22d3a0" font-family="monospace">HH</text>
+          <!-- HL labels -->
+          <text x="54"  y="66" font-size="7.5" fill="#60a5fa" font-family="monospace">HL</text>
+          <text x="112" y="50" font-size="7.5" fill="#60a5fa" font-family="monospace">HL</text>
+          <!-- Structure break to downtrend -->
+          <polyline points="170,28 190,40 198,32 220,55 230,48"
+                    fill="none" stroke="#f43f5e" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="4,2"/>
+          <text x="185" y="72" font-size="7.5" fill="#f43f5e" font-family="monospace">Structure Break</text>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Market Structure <span class="imp-pill pill-imp">Imp</span></div>
+        </div>
+        <div class="tcard-def">The pattern of highs and lows that defines if price is in an uptrend, downtrend, or sideways range.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Uptrend</span><span class="rval g">Higher Highs (HH) + Higher Lows (HL) → buy pullbacks</span></div>
+          <div class="rule-row"><span class="rlabel">Downtrend</span><span class="rval r">Lower Highs (LH) + Lower Lows (LL) → avoid / short only</span></div>
+          <div class="rule-row"><span class="rlabel">Break</span><span class="rval y">First Lower Low in an uptrend = structure break. Reduce or exit</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /topic-grid -->
+</div>
+
+
+<!-- ═══════════════════════════════════════
+     SECTION B: TECHNICAL TOOLS
+═══════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-hd">
+    <div class="sec-stripe" style="background:#60a5fa;"></div>
+    <span class="sec-title" style="color:#60a5fa;">Technical Tools</span>
+    <span class="sec-badge must-badge">Must Master</span>
+  </div>
+
+  <div class="topic-grid">
+
+    <!-- MOVING AVERAGES -->
+    <div class="tcard must-topic" id="moving-averages">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Price (candle-like) -->
+          <polyline points="8,62 22,54 36,58 50,46 64,50 78,36 92,42 106,30 120,36 134,22 148,28 162,16 176,22 190,12 204,18 218,8 232,14"
+                    fill="none" stroke="#c8d4e0" stroke-width="1.5" opacity="0.6" stroke-linejoin="round"/>
+          <!-- 50 EMA -->
+          <path d="M 8,66 C 60,58 120,38 232,16" fill="none" stroke="#facc15" stroke-width="2" opacity="0.9"/>
+          <!-- 150 EMA -->
+          <path d="M 8,70 C 60,66 120,54 232,32" fill="none" stroke="#60a5fa" stroke-width="1.8" opacity="0.8"/>
+          <!-- 200 EMA -->
+          <path d="M 8,74 C 60,70 120,60 232,42" fill="none" stroke="#c084fc" stroke-width="1.5" opacity="0.7"/>
+          <!-- Labels -->
+          <text x="195" y="13" font-size="8" fill="#facc15" font-family="monospace">50</text>
+          <text x="195" y="30" font-size="8" fill="#60a5fa" font-family="monospace">150</text>
+          <text x="195" y="40" font-size="8" fill="#c084fc" font-family="monospace">200</text>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Moving Averages <span class="imp-pill pill-must">Must</span></div>
+        </div>
+        <div class="tcard-def">Smoothed average of past prices. The 3 most important: 50 EMA (momentum), 150 EMA (trend), 200 EMA (long-term).</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">50 EMA</span><span class="rval y">Short-term trend. First support in a healthy uptrend. Pullback to 50 = entry</span></div>
+          <div class="rule-row"><span class="rlabel">150 EMA</span><span class="rval" style="color:#60a5fa;">30-week MA. Stage 2 marker. Price above = bullish. Below = avoid</span></div>
+          <div class="rule-row"><span class="rlabel">200 EMA</span><span class="rval" style="color:#c084fc;">Long-term trend. Rising 200 = healthy market. Flat/declining = caution</span></div>
+          <div class="rule-row"><span class="rlabel">Stack</span><span class="rval g">Price &gt; 50 &gt; 150 &gt; 200 (all rising) = strongest possible setup</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VOLUME -->
+    <div class="tcard must-topic" id="volume">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Average volume line -->
+          <line x1="0" y1="52" x2="240" y2="52" stroke="#334155" stroke-width="1" stroke-dasharray="3,3"/>
+          <text x="4" y="49" font-size="7.5" fill="#334155" font-family="monospace">AVG</text>
+          <!-- Volume bars -->
+          <rect x="12"  y="58" width="12" height="18" rx="1" fill="#f43f5e" opacity="0.6"/>
+          <rect x="30"  y="54" width="12" height="22" rx="1" fill="#22d3a0" opacity="0.6"/>
+          <rect x="48"  y="60" width="12" height="16" rx="1" fill="#f43f5e" opacity="0.6"/>
+          <rect x="66"  y="56" width="12" height="20" rx="1" fill="#22d3a0" opacity="0.6"/>
+          <rect x="84"  y="62" width="12" height="14" rx="1" fill="#f43f5e" opacity="0.5"/>
+          <rect x="102" y="64" width="12" height="12" rx="1" fill="#f43f5e" opacity="0.5"/>
+          <!-- BREAKOUT — high volume green -->
+          <rect x="122" y="30" width="14" height="46" rx="1" fill="#22d3a0"/>
+          <text x="122" y="26" font-size="7.5" fill="#22d3a0" font-family="monospace">BO!</text>
+          <rect x="142" y="48" width="12" height="28" rx="1" fill="#22d3a0" opacity="0.7"/>
+          <rect x="160" y="56" width="12" height="20" rx="1" fill="#f43f5e" opacity="0.5"/>
+          <rect x="178" y="58" width="12" height="18" rx="1" fill="#f43f5e" opacity="0.5"/>
+          <rect x="196" y="54" width="12" height="22" rx="1" fill="#22d3a0" opacity="0.6"/>
+          <rect x="214" y="62" width="12" height="14" rx="1" fill="#f43f5e" opacity="0.4"/>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Volume Analysis <span class="imp-pill pill-must">Must</span></div>
+        </div>
+        <div class="tcard-def">Volume confirms price moves. High volume = conviction. Low volume = weak move. Never trust a breakout without volume.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Breakout</span><span class="rval g">Volume 1.5–2× average on breakout = real institutional buying</span></div>
+          <div class="rule-row"><span class="rlabel">Pullback</span><span class="rval">Volume should DRY UP on pullbacks — shows no one is selling</span></div>
+          <div class="rule-row"><span class="rlabel">Red flag</span><span class="rval r">High volume red candle after a rally = distribution / smart money selling</span></div>
+          <div class="rule-row"><span class="rlabel">Rule</span><span class="rval y">Price + Volume agree = trust it. Price without volume = doubt it</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BREAKOUTS -->
+    <div class="tcard imp-topic" id="breakout">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Resistance line -->
+          <line x1="10" y1="38" x2="240" y2="38" stroke="#f43f5e" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <text x="4" y="34" font-size="7.5" fill="#f43f5e" font-family="monospace">RESISTANCE</text>
+          <!-- Price consolidation then breakout -->
+          <polyline points="10,55 30,38 50,50 70,38 90,46 110,38 128,38"
+                    fill="none" stroke="#c8d4e0" stroke-width="1.5" stroke-linejoin="round" opacity="0.7"/>
+          <!-- Breakout candle -->
+          <line x1="140" y1="22" x2="140" y2="40" stroke="#6e7681" stroke-width="1.2"/>
+          <rect x="134" y="24" width="12" height="12" rx="1" fill="#22d3a0"/>
+          <!-- Post-breakout continuation -->
+          <polyline points="146,28 160,20 174,24 190,12 210,16 228,8"
+                    fill="none" stroke="#22d3a0" stroke-width="2" stroke-linejoin="round"/>
+          <!-- Volume bar -->
+          <rect x="136" y="60" width="8" height="16" rx="1" fill="#22d3a0" opacity="0.8"/>
+          <text x="130" y="78" font-size="7" fill="#22d3a0" font-family="monospace">HIGH VOL</text>
+          <!-- Arrow -->
+          <polygon points="140,18 135,26 145,26" fill="#22d3a0"/>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Breakouts <span class="imp-pill pill-imp">Imp</span></div>
+        </div>
+        <div class="tcard-def">When price closes above a key resistance level on higher volume. The start of a new move higher.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Entry</span><span class="rval g">Buy when price closes above resistance — not before. Use a buy stop order</span></div>
+          <div class="rule-row"><span class="rlabel">Volume</span><span class="rval y">Volume must be 1.5× average. No volume = false breakout (avoid)</span></div>
+          <div class="rule-row"><span class="rlabel">Stop</span><span class="rval r">Just below the breakout level (or base low)</span></div>
+          <div class="rule-row"><span class="rlabel">Retest</span><span class="rval">Price often retests the breakout level — that's a 2nd entry opportunity</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PULLBACKS -->
+    <div class="tcard imp-topic" id="pullback">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- 50 EMA rising -->
+          <path d="M 5,72 C 60,60 130,35 235,10" fill="none" stroke="#facc15" stroke-width="1.5" opacity="0.7"/>
+          <!-- Price: rising, pullback, resume -->
+          <polyline points="5,72 30,58 55,46 70,52 85,58 100,50 115,38 140,28 158,22 175,28 190,20 210,14 230,8"
+                    fill="none" stroke="#e8edf5" stroke-width="1.8" stroke-linejoin="round"/>
+          <!-- Pullback zone shading -->
+          <rect x="62" y="40" width="40" height="22" fill="rgba(96,165,250,.06)" rx="2"/>
+          <!-- Entry arrow on pullback -->
+          <polygon points="85,56 80,48 90,48" fill="#22d3a0"/>
+          <text x="62" y="38" font-size="7.5" fill="#60a5fa" font-family="monospace">PULLBACK</text>
+          <text x="80" y="78" font-size="7.5" fill="#22d3a0" font-family="monospace">BUY</text>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Pullbacks &amp; Retests <span class="imp-pill pill-imp">Imp</span></div>
+        </div>
+        <div class="tcard-def">Temporary dips against the main trend — lower risk entries than chasing breakouts. The trend resumes after the pullback.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Ideal</span><span class="rval g">Pullback to 50 EMA in an uptrend on LOW volume — best risk/reward entry</span></div>
+          <div class="rule-row"><span class="rlabel">Confirm</span><span class="rval">Wait for a green reversal candle at the EMA before entering</span></div>
+          <div class="rule-row"><span class="rlabel">Avoid</span><span class="rval r">Heavy volume on pullback = distribution, not a retest. Skip it</span></div>
+          <div class="rule-row"><span class="rlabel">Stop</span><span class="rval">Below the EMA you're buying at</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RELATIVE STRENGTH -->
+    <div class="tcard imp-topic" id="relative-strength">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Index line (flat/slow) -->
+          <path d="M 8,55 C 60,50 120,45 232,40" fill="none" stroke="#6e7681" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <text x="190" y="38" font-size="7.5" fill="#6e7681" font-family="monospace">INDEX</text>
+          <!-- Strong stock line -->
+          <path d="M 8,65 C 50,55 100,32 232,10" fill="none" stroke="#22d3a0" stroke-width="2.2"/>
+          <text x="190" y="8" font-size="7.5" fill="#22d3a0" font-family="monospace">STOCK</text>
+          <!-- RS line (difference) -->
+          <path d="M 8,70 C 50,65 100,50 232,25" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3,2" opacity="0.8"/>
+          <text x="4" y="78" font-size="7.5" fill="#f59e0b" font-family="monospace">RS LINE ↑</text>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Relative Strength <span class="imp-pill pill-imp">Imp</span></div>
+        </div>
+        <div class="tcard-def">How a stock performs vs the index. The best stocks outperform even when the market is flat or falling.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">RS Line</span><span class="rval g">Rising RS line = stock beating the index. Only trade these</span></div>
+          <div class="rule-row"><span class="rlabel">RS Rank</span><span class="rval y">Focus on RS &gt; 70 (top 30% of all stocks). Above 80 = elite</span></div>
+          <div class="rule-row"><span class="rlabel">Signal</span><span class="rval">RS line making new highs BEFORE price = very bullish early signal</span></div>
+          <div class="rule-row"><span class="rlabel">Red flag</span><span class="rval r">RS declining while price rises = weakening — exit soon</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIMEFRAMES -->
+    <div class="tcard norm-topic" id="timeframes">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Weekly trend arrow -->
+          <line x1="10" y1="65" x2="80" y2="20" stroke="#c084fc" stroke-width="2.5" opacity="0.8"/>
+          <polygon points="80,20 72,28 78,32" fill="#c084fc" opacity="0.8"/>
+          <text x="8" y="78" font-size="8" fill="#c084fc" font-family="monospace">WEEKLY</text>
+          <!-- Daily trend arrow -->
+          <line x1="100" y1="60" x2="165" y2="22" stroke="#60a5fa" stroke-width="2" opacity="0.8"/>
+          <polygon points="165,22 158,30 162,34" fill="#60a5fa" opacity="0.8"/>
+          <text x="98" y="78" font-size="8" fill="#60a5fa" font-family="monospace">DAILY</text>
+          <!-- Hourly small arrow (entry) -->
+          <line x1="185" y1="58" x2="215" y2="36" stroke="#22d3a0" stroke-width="1.5" opacity="0.8"/>
+          <polygon points="215,36 208,42 212,46" fill="#22d3a0" opacity="0.8"/>
+          <text x="183" y="78" font-size="8" fill="#22d3a0" font-family="monospace">ENTRY</text>
+          <!-- Labels -->
+          <text x="8"   y="14" font-size="7.5" fill="#c084fc" font-family="monospace">Direction</text>
+          <text x="100" y="14" font-size="7.5" fill="#60a5fa" font-family="monospace">Setup</text>
+          <text x="185" y="30" font-size="7.5" fill="#22d3a0" font-family="monospace">Timing</text>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Timeframes</div>
+        </div>
+        <div class="tcard-def">Use multiple timeframes: Weekly for direction, Daily for setup, 60-min for precise entry timing.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Weekly</span><span class="rval" style="color:#c084fc;">Defines the big trend. Never fight the weekly chart</span></div>
+          <div class="rule-row"><span class="rlabel">Daily</span><span class="rval" style="color:#60a5fa;">Where you find setups and manage trades. Primary chart</span></div>
+          <div class="rule-row"><span class="rlabel">60 min</span><span class="rval g">Fine-tune entry / stop placement within the daily setup</span></div>
+          <div class="rule-row"><span class="rlabel">Rule</span><span class="rval y">All 3 timeframes aligned = highest conviction trade</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /topic-grid -->
+</div>
+
+
+<!-- ═══════════════════════════════════════
+     SECTION C: RISK & MONEY MANAGEMENT
+═══════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-hd">
+    <div class="sec-stripe" style="background:#f43f5e;"></div>
+    <span class="sec-title" style="color:#f43f5e;">Risk &amp; Money Management</span>
+    <span class="sec-badge must-badge">Must Master — Survival</span>
+  </div>
+
+  <div class="rule-box" style="margin-bottom:20px;">
+    <span class="rule-box-icon">⚠️</span>
+    <div class="rule-box-text">These are the most important topics in trading. A trader with mediocre entries but perfect risk management survives and profits. A trader with perfect entries but no risk management eventually blows up. Learn these first.</div>
+  </div>
+
+  <div class="topic-grid">
+
+    <!-- STOP LOSS -->
+    <div class="tcard must-topic" id="stop-loss">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Entry line -->
+          <line x1="80" y1="30" x2="240" y2="30" stroke="#22d3a0" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <text x="4" y="28" font-size="7.5" fill="#22d3a0" font-family="monospace">ENTRY</text>
+          <!-- Stop line -->
+          <line x1="80" y1="52" x2="240" y2="52" stroke="#f43f5e" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <text x="4" y="56" font-size="7.5" fill="#f43f5e" font-family="monospace">STOP LOSS</text>
+          <!-- Target line -->
+          <line x1="80" y1="12" x2="240" y2="12" stroke="#60a5fa" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <text x="4" y="10" font-size="7.5" fill="#60a5fa" font-family="monospace">TARGET</text>
+          <!-- Risk/Reward arrows -->
+          <line x1="70" y1="30" x2="70" y2="52" stroke="#f43f5e" stroke-width="1.5"/>
+          <polygon points="70,52 66,44 74,44" fill="#f43f5e"/>
+          <text x="52" y="43" font-size="7.5" fill="#f43f5e" font-family="monospace">RISK</text>
+          <line x1="70" y1="30" x2="70" y2="12" stroke="#60a5fa" stroke-width="1.5"/>
+          <polygon points="70,12 66,20 74,20" fill="#60a5fa"/>
+          <text x="46" y="22" font-size="7.5" fill="#60a5fa" font-family="monospace">REWARD</text>
+          <!-- Price move up -->
+          <polyline points="80,30 100,24 120,20 140,14 160,10 180,8 200,10 220,6"
+                    fill="none" stroke="#22d3a0" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Stop Loss <span class="imp-pill pill-must">Must</span></div>
+        </div>
+        <div class="tcard-def">A pre-set price where you exit a losing trade. Protects your capital from large losses. Non-negotiable — always set one.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Place</span><span class="rval">Just below support, trendline, or EMA — not at a round number</span></div>
+          <div class="rule-row"><span class="rlabel">Never</span><span class="rval r">Never move your stop loss down to "give it more room". That's how accounts blow up</span></div>
+          <div class="rule-row"><span class="rlabel">Trail</span><span class="rval g">In profits? Trail stop below the last swing low as price rises</span></div>
+          <div class="rule-row"><span class="rlabel">Rule</span><span class="rval y">If you can't find a logical stop, there's no trade</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RISK:REWARD -->
+    <div class="tcard must-topic" id="rr-ratio">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- 1:1 bad -->
+          <rect x="10" y="40" width="30" height="30" rx="2" fill="rgba(244,63,94,.2)" stroke="#f43f5e" stroke-width="1" stroke-dasharray="3,2"/>
+          <rect x="10" y="10" width="30" height="30" rx="2" fill="rgba(244,63,94,.2)" stroke="#f43f5e" stroke-width="1" stroke-dasharray="3,2"/>
+          <text x="22" y="58" font-size="10" fill="#f43f5e" font-weight="bold" font-family="monospace">1</text>
+          <text x="22" y="28" font-size="10" fill="#f43f5e" font-weight="bold" font-family="monospace">1</text>
+          <text x="12" y="78" font-size="8" fill="#f43f5e" font-family="monospace">1:1 BAD</text>
+
+          <!-- 1:2 ok -->
+          <rect x="80" y="50" width="30" height="22" rx="2" fill="rgba(245,158,11,.2)" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3,2"/>
+          <rect x="80" y="8"  width="30" height="40" rx="2" fill="rgba(245,158,11,.2)" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3,2"/>
+          <text x="92" y="64" font-size="9" fill="#f59e0b" font-weight="bold" font-family="monospace">1</text>
+          <text x="88" y="30" font-size="9" fill="#f59e0b" font-weight="bold" font-family="monospace">2+</text>
+          <text x="80" y="78" font-size="8" fill="#f59e0b" font-family="monospace">1:2 MIN</text>
+
+          <!-- 1:3 ideal -->
+          <rect x="155" y="55" width="30" height="17" rx="2" fill="rgba(34,211,160,.15)" stroke="#22d3a0" stroke-width="1.5"/>
+          <rect x="155" y="5"  width="30" height="48" rx="2" fill="rgba(34,211,160,.15)" stroke="#22d3a0" stroke-width="1.5"/>
+          <text x="167" y="66" font-size="9" fill="#22d3a0" font-weight="bold" font-family="monospace">1</text>
+          <text x="163" y="30" font-size="9" fill="#22d3a0" font-weight="bold" font-family="monospace">3+</text>
+          <text x="153" y="78" font-size="8" fill="#22d3a0" font-family="monospace">1:3 IDEAL</text>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Risk : Reward Ratio <span class="imp-pill pill-must">Must</span></div>
+        </div>
+        <div class="tcard-def">How much you can win vs how much you risk. A 1:3 ratio means risking ₹1 to make ₹3. This is what makes trading profitable.</div>
+        <div class="formula">
+          R:R = (Target − Entry) ÷ (Entry − Stop)<br>
+          <span>Example: Target=120, Entry=100, Stop=95</span><br>
+          R:R = (120−100) ÷ (100−95) = 20 ÷ 5 = <strong>1:4 ✓</strong>
+        </div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Minimum</span><span class="rval y">Never take a trade with R:R below 1:2</span></div>
+          <div class="rule-row"><span class="rlabel">Target</span><span class="rval g">Aim for 1:3 or better. With 50% win rate + 1:3 R:R = you're profitable</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RISK MANAGEMENT -->
+    <div class="tcard must-topic" id="risk-management">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Capital bar -->
+          <rect x="10" y="30" width="220" height="22" rx="3" fill="#1c2535" stroke="#2a3245" stroke-width="1"/>
+          <!-- Risk portion (red) -->
+          <rect x="10" y="30" width="22" height="22" rx="3" fill="rgba(244,63,94,.35)" stroke="#f43f5e" stroke-width="1.5"/>
+          <text x="13" y="45" font-size="9" fill="#f43f5e" font-weight="700" font-family="monospace">1%</text>
+          <!-- Remaining capital (green) -->
+          <rect x="34" y="30" width="196" height="22" rx="3" fill="rgba(34,211,160,.08)"/>
+          <text x="120" y="45" text-anchor="middle" font-size="9" fill="#22d3a0" font-family="monospace">99% PROTECTED</text>
+          <!-- Labels -->
+          <text x="8"   y="22" font-size="7.5" fill="#f43f5e" font-family="monospace">Risk per trade</text>
+          <text x="34"  y="22" font-size="7.5" fill="#22d3a0" font-family="monospace">Capital preserved</text>
+          <!-- Multiple loss scenario -->
+          <text x="8"  y="70" font-size="8" fill="#6e7681" font-family="monospace">10 losses in a row @ 1% = still 90% capital. Can recover.</text>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Risk Management <span class="imp-pill pill-must">Must</span></div>
+        </div>
+        <div class="tcard-def">Rules to protect your capital. The goal is to survive bad runs and stay in the game long enough to profit.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Per Trade</span><span class="rval y">Risk max 1–2% of total capital per trade. Never more</span></div>
+          <div class="rule-row"><span class="rlabel">Per Day</span><span class="rval">Max 3–5% daily loss = stop trading. Prevents revenge trading</span></div>
+          <div class="rule-row"><span class="rlabel">Correl.</span><span class="rval">Don't hold 5 stocks in the same sector — they all fall together</span></div>
+          <div class="rule-row"><span class="rlabel">Rule 1</span><span class="rval r">First rule: don't lose money. Second rule: don't forget rule one</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POSITION SIZING -->
+    <div class="tcard must-topic" id="position-sizing">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Formula visual -->
+          <rect x="8" y="12" width="224" height="56" rx="4" fill="#0d1420" stroke="#263045" stroke-width="1"/>
+          <text x="120" y="30" text-anchor="middle" font-size="10" fill="#22d3a0" font-weight="600" font-family="'JetBrains Mono',monospace">Capital × Risk%</text>
+          <line x1="40" y1="36" x2="200" y2="36" stroke="#263045" stroke-width="1"/>
+          <text x="120" y="52" text-anchor="middle" font-size="10" fill="#f59e0b" font-weight="600" font-family="'JetBrains Mono',monospace">Entry − Stop Loss</text>
+          <text x="120" y="8" text-anchor="middle" font-size="8" fill="#6e7681" font-family="monospace">SHARES TO BUY =</text>
+          <text x="120" y="70" text-anchor="middle" font-size="8" fill="#6e7681" font-family="monospace">= Rupees at Risk ÷ Risk per Share</text>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Position Sizing <span class="imp-pill pill-must">Must</span></div>
+        </div>
+        <div class="tcard-def">Calculating exactly how many shares to buy so you never risk more than your allowed % on any trade.</div>
+        <div class="formula">
+          Capital = ₹5,00,000 · Risk = 1% = ₹5,000<br>
+          Entry = ₹200 · Stop = ₹190 · Risk/share = ₹10<br>
+          Shares = ₹5,000 ÷ ₹10 = <strong>500 shares ✓</strong>
+        </div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Key</span><span class="rval y">Stop distance determines size — wider stop = smaller position</span></div>
+          <div class="rule-row"><span class="rlabel">Never</span><span class="rval r">Never size based on "how much can I make" — size based on max loss</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MONEY MANAGEMENT -->
+    <div class="tcard must-topic" id="money-management">
+      <div class="tcard-visual">
+        <svg viewBox="0 0 240 80" width="240" height="80">
+          <!-- Equity curve -->
+          <path d="M 8,70 C 40,65 60,55 90,45 C 110,38 120,42 140,32 C 160,22 190,15 232,8"
+                fill="rgba(34,211,160,.06)" stroke="none"/>
+          <path d="M 8,70 C 40,65 60,55 90,45 C 110,38 120,42 140,32 C 160,22 190,15 232,8"
+                fill="none" stroke="#22d3a0" stroke-width="2.2"/>
+          <!-- Drawdown shaded area -->
+          <path d="M 90,45 C 100,42 110,42 120,45 L 120,52 C 110,52 100,50 90,50 Z"
+                fill="rgba(244,63,94,.15)"/>
+          <text x="96" y="52" font-size="7" fill="#f43f5e" font-family="monospace">DD</text>
+          <!-- Labels -->
+          <text x="8"   y="8"  font-size="8" fill="#22d3a0" font-family="monospace">Equity Curve (Goal)</text>
+          <text x="8"   y="78" font-size="8" fill="#6e7681" font-family="monospace">Consistent growth, small drawdowns</text>
+        </svg>
+      </div>
+      <div class="tcard-body">
+        <div class="tcard-top">
+          <div class="tcard-name">Money Management <span class="imp-pill pill-must">Must</span></div>
+        </div>
+        <div class="tcard-def">The system of rules for how you allocate and grow your trading capital over time. The difference between surviving and thriving.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Add</span><span class="rval g">Add to winners (pyramid up). Never average down on losers</span></div>
+          <div class="rule-row"><span class="rlabel">Profits</span><span class="rval y">Take partial profits at 1R or 2R — locks in gains, reduces risk</span></div>
+          <div class="rule-row"><span class="rlabel">Drawdown</span><span class="rval">Max acceptable drawdown: 15–20%. If hit, stop trading 1 week. Review</span></div>
+          <div class="rule-row"><span class="rlabel">Scale</span><span class="rval">As capital grows, keep % risk constant — not rupee amount</span></div>
+          <div class="rule-row"><span class="rlabel">Record</span><span class="rval r">Track every trade. If you don't measure it, you can't improve it</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /topic-grid -->
+</div>
+
+
+<!-- ═══════════════════════════════════════
+     SECTION D: ENTRY & EXIT STRATEGY
+═══════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-hd">
+    <div class="sec-stripe" style="background:#22d3a0;"></div>
+    <span class="sec-title" style="color:#22d3a0;">Entry, Exit &amp; Trade Management</span>
+    <span class="sec-badge must-badge">Must Master</span>
+  </div>
+
+  <div class="two-col" id="entry-exit">
+    <div class="full-card">
+      <div class="full-card-hd" style="color:#22d3a0;"><span>✅</span> Entry Rules — When to Buy</div>
+      <div class="full-card-body">
+        <div class="step-list">
+          <div class="step"><div class="step-num">1</div><div class="step-body"><div class="step-title">Trend is your friend</div><div class="step-desc">Only buy stocks in a confirmed uptrend (Stage 2). Price above 50 &gt; 150 &gt; 200 EMA, all rising.</div></div></div>
+          <div class="step"><div class="step-num">2</div><div class="step-body"><div class="step-title">Wait for the setup</div><div class="step-desc">Don't chase runups. Wait for a base, breakout, or pullback to EMA. Patience = better price = better R:R.</div></div></div>
+          <div class="step"><div class="step-num">3</div><div class="step-body"><div class="step-title">Volume confirms entry</div><div class="step-desc">Breakout entry needs 1.5× volume. Pullback entry needs volume contraction (quiet dip).</div></div></div>
+          <div class="step"><div class="step-num">4</div><div class="step-body"><div class="step-title">Know your stop BEFORE entry</div><div class="step-desc">If you can't define a stop loss, there's no trade. Stop placement determines if the R:R is worthwhile.</div></div></div>
+          <div class="step"><div class="step-num">5</div><div class="step-body"><div class="step-title">Size correctly</div><div class="step-desc">Use position sizing formula. Risk max 1% of capital. Enter full size or start with half and add on confirmation.</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="full-card">
+      <div class="full-card-hd" style="color:#f97316;"><span>🚪</span> Exit Rules — When to Sell</div>
+      <div class="full-card-body">
+        <div class="step-list">
+          <div class="step"><div class="step-num">1</div><div class="step-body"><div class="step-title">Stop loss is hit</div><div class="step-desc">Exit immediately, no questions. Never hope a stop-loss trade recovers. Cut it and preserve capital.</div></div></div>
+          <div class="step"><div class="step-num">2</div><div class="step-body"><div class="step-title">Target / R:R reached</div><div class="step-desc">At 2R profit, sell half and move stop to breakeven. At 3R, trail stop and let the rest run.</div></div></div>
+          <div class="step"><div class="step-num">3</div><div class="step-body"><div class="step-title">Structure breaks down</div><div class="step-desc">First lower low in an uptrend = warning. Close below 50 EMA on volume = exit or reduce.</div></div></div>
+          <div class="step"><div class="step-num">4</div><div class="step-body"><div class="step-title">Stage 3 signs appear</div><div class="step-desc">150 EMA flattening, RS line diverging lower, distribution volume. Start reducing — don't wait for a full breakdown.</div></div></div>
+          <div class="step"><div class="step-num">5</div><div class="step-body"><div class="step-title">Time stop</div><div class="step-desc">If a stock hasn't moved in 3–4 weeks after entry, exit and redeploy capital into a better setup.</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════
+     SECTION E: MINDSET & PSYCHOLOGY
+═══════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-hd">
+    <div class="sec-stripe" style="background:#a78bfa;"></div>
+    <span class="sec-title" style="color:#a78bfa;">Trading Psychology</span>
+    <span class="sec-badge imp-badge">Important</span>
+  </div>
+
+  <div class="topic-grid" id="psychology">
+
+    <div class="tcard imp-topic">
+      <div class="tcard-body" style="padding-top:16px;">
+        <div class="tcard-top">
+          <div class="tcard-name">Emotion Control <span class="imp-pill pill-imp">Imp</span></div>
+        </div>
+        <div class="tcard-def">The market will trigger fear and greed constantly. Your job is to follow rules, not feelings.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Fear</span><span class="rval r">Causes: not entering good setups, exiting winners too early</span></div>
+          <div class="rule-row"><span class="rlabel">Greed</span><span class="rval r">Causes: oversizing, holding losers, chasing extended moves</span></div>
+          <div class="rule-row"><span class="rlabel">Fix</span><span class="rval g">Write a trade plan before entry. Follow rules, not gut feel</span></div>
+          <div class="rule-row"><span class="rlabel">After loss</span><span class="rval y">Take a 10-minute break before next trade. Never revenge trade</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tcard imp-topic">
+      <div class="tcard-body" style="padding-top:16px;">
+        <div class="tcard-top">
+          <div class="tcard-name">Common Mistakes <span class="imp-pill pill-imp">Imp</span></div>
+        </div>
+        <div class="tcard-def">Know these before they cost you money.</div>
+        <div class="cklist">
+          <div class="ck"><span class="ico">🔴</span><span>Moving stop loss to avoid being stopped out</span></div>
+          <div class="ck"><span class="ico">🔴</span><span>Averaging down on losers ("it'll come back")</span></div>
+          <div class="ck"><span class="ico">🔴</span><span>Overtrading — taking setups that don't qualify</span></div>
+          <div class="ck"><span class="ico">🔴</span><span>Risking too much after a winning streak</span></div>
+          <div class="ck"><span class="ico">🔴</span><span>Ignoring the market trend — trading against it</span></div>
+          <div class="ck"><span class="ico">🔴</span><span>Not keeping a trade journal — no learning loop</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tcard imp-topic" id="trend-following">
+      <div class="tcard-body" style="padding-top:16px;">
+        <div class="tcard-top">
+          <div class="tcard-name">Trend Following <span class="imp-pill pill-imp">Imp</span></div>
+        </div>
+        <div class="tcard-def">The simplest edge in markets: buy what's going up, sell what stops going up.</div>
+        <div class="rule-rows">
+          <div class="rule-row"><span class="rlabel">Rule</span><span class="rval y">The trend is your friend — until it ends. Ride it, don't predict tops</span></div>
+          <div class="rule-row"><span class="rlabel">Don't</span><span class="rval r">Don't short a strong stock because "it's gone up too much"</span></div>
+          <div class="rule-row"><span class="rlabel">Don't</span><span class="rval r">Don't buy a falling stock because "it's too cheap now"</span></div>
+          <div class="rule-row"><span class="rlabel">Do</span><span class="rval g">Buy stocks making new 52-week highs in a healthy uptrend</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════
+     SECTION F: SECTOR & MARKET CONTEXT
+═══════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-hd">
+    <div class="sec-stripe" style="background:#60a5fa;"></div>
+    <span class="sec-title" style="color:#60a5fa;">Market Context</span>
+    <span class="sec-num">Good to Know</span>
+  </div>
+
+  <div class="two-col">
+    <div class="full-card" id="sector">
+      <div class="full-card-hd" style="color:#60a5fa;"><span>🔄</span> Sector Rotation</div>
+      <div class="full-card-body">
+        <div class="cklist">
+          <div class="ck"><span class="ico" style="color:#22d3a0;">→</span><span>Money moves between sectors — when IT is hot, money may be leaving Banks</span></div>
+          <div class="ck"><span class="ico" style="color:#22d3a0;">→</span><span>Find the leading sector first, then find the best stock within it</span></div>
+          <div class="ck"><span class="ico" style="color:#22d3a0;">→</span><span>3+ strong stocks in the same sector = sector is in play. Focus there</span></div>
+          <div class="ck"><span class="ico" style="color:#f43f5e;">→</span><span>When a sector leader breaks down, reduce all positions in that sector</span></div>
+          <div class="ck"><span class="ico" style="color:#f59e0b;">→</span><span>Use sector ETFs to gauge overall sector strength before stock picking</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="full-card">
+      <div class="full-card-hd" style="color:#a78bfa;"><span>📊</span> Market Trend Check — Do This Weekly</div>
+      <div class="full-card-body">
+        <div class="step-list">
+          <div class="step"><div class="step-num">1</div><div class="step-body"><div class="step-title">Check Nifty / Index weekly chart</div><div class="step-desc">Is it above its 150 EMA? Rising? Stage 2? Only go aggressive long when market is healthy.</div></div></div>
+          <div class="step"><div class="step-num">2</div><div class="step-body"><div class="step-title">Count advancing vs declining stocks</div><div class="step-desc">If &gt;60% of stocks are above 50 EMA = bull phase. &lt;40% = defensive mode.</div></div></div>
+          <div class="step"><div class="step-num">3</div><div class="step-body"><div class="step-title">Adjust exposure to market phase</div><div class="step-desc">Healthy market → full exposure (up to 10 positions). Weak market → reduce to 2–3 or sit in cash.</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════
+     QUICK REFERENCE CHEAT SHEET
+═══════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-hd">
+    <div class="sec-stripe" style="background:#f59e0b;"></div>
+    <span class="sec-title" style="color:#f59e0b;">Cheat Sheet — The 10 Non-Negotiable Rules</span>
+  </div>
+  <div class="qr">
+    <div class="qr-p"><strong>01 — Risk per trade</strong><span>Max 1–2% of capital per trade. Always. No exceptions.</span></div>
+    <div class="qr-p"><strong>02 — R:R minimum</strong><span>Never enter a trade with Risk:Reward below 1:2.</span></div>
+    <div class="qr-p"><strong>03 — Stop loss</strong><span>Set before entry. Never move it against you.</span></div>
+    <div class="qr-p"><strong>04 — Trend alignment</strong><span>Only buy in Stage 2. Price above rising 150 EMA.</span></div>
+    <div class="qr-p"><strong>05 — Volume</strong><span>Breakouts need 1.5× average volume. No volume = no trade.</span></div>
+    <div class="qr-p"><strong>06 — No averaging down</strong><span>Add to winners only. Cut losers fast.</span></div>
+    <div class="qr-p"><strong>07 — Market first</strong><span>Check the index weekly. Don't fight a bear market.</span></div>
+    <div class="qr-p"><strong>08 — Journal every trade</strong><span>Entry, exit, reason, lesson. Review weekly.</span></div>
+    <div class="qr-p"><strong>09 — No revenge trading</strong><span>After 2 losses, stop for the day. Reset tomorrow.</span></div>
+    <div class="qr-p"><strong>10 — Patience</strong><span>The best setup is worth waiting for. Cash is a position.</span></div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<!-- Footer -->
+<div style="text-align:center;padding:20px 0 12px;color:#263045;font-size:10px;font-family:'JetBrains Mono',monospace;letter-spacing:.06em;border-top:1px solid #1c2535;">
+  TRADING SCREENER APP · TRADING FUNDAMENTALS REFERENCE · FOR EDUCATIONAL USE ONLY
+</div>
+
+</body>
+</html>

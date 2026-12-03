@@ -110,6 +110,25 @@ def _screen_symbol(symbol: str, df: pd.DataFrame, bench_close: pd.Series) -> dic
         if current_price <= 0:
             return None
 
+        # ── Volume liquidity filter — skip illiquid stocks (20-day avg vol < 50k)
+        try:
+            vol_col = None
+            if 'Volume' in df.columns:
+                vol_col = df['Volume']
+            elif isinstance(df.columns, pd.MultiIndex):
+                for _cand in [symbol, symbol.replace('.NS', '')]:
+                    try:
+                        vol_col = df.xs(_cand, axis=1, level=1)['Volume']
+                        break
+                    except (KeyError, TypeError):
+                        pass
+            if vol_col is not None:
+                avg_vol_20 = float(vol_col.tail(20).mean())
+                if avg_vol_20 < 50_000:
+                    return None
+        except Exception:
+            pass   # if volume unavailable don't skip
+
         # ── Moving averages ───────────────────────────────────────────────
         sma_50  = float(close.rolling(50).mean().iloc[-1])
         sma_150 = float(close.rolling(150).mean().iloc[-1])
@@ -144,12 +163,18 @@ def _screen_symbol(symbol: str, df: pd.DataFrame, bench_close: pd.Series) -> dic
 
         # ── Relative Strength raw score ───────────────────────────────────
         # Ratio-of-relatives vs benchmark (Memory #1 — never simple subtraction)
-        bench_aligned = bench_close.reindex(close.index).ffill()
+        # ffill fills weekend/holiday gaps; bfill handles any leading NaN so a
+        # single gap anywhere doesn't silently zero the score for the whole run.
+        bench_aligned = bench_close.reindex(close.index).ffill().bfill()
         rs_raw_score  = 0.0
 
-        if not bench_aligned.isna().any() and len(bench_aligned) >= 252:
+        b_start = bench_aligned.iloc[0]  if len(bench_aligned) > 0 else float("nan")
+        b_end   = bench_aligned.iloc[-1] if len(bench_aligned) > 0 else float("nan")
+        if (len(bench_aligned) >= 252
+                and pd.notna(b_start) and pd.notna(b_end)
+                and b_start > 0):
             stock_ret = (float(close.iloc[-1]) / float(close.iloc[0])) - 1
-            bench_ret = (float(bench_aligned.iloc[-1]) / float(bench_aligned.iloc[0])) - 1
+            bench_ret = (b_end / b_start) - 1
             if (1 + bench_ret) != 0:
                 rs_raw_score = float(((1 + stock_ret) / (1 + bench_ret)) - 1)
 

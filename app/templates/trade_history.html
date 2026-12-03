@@ -1,9 +1,10 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
 {% block title %}Trade History{% endblock %}
 {% block content %}
 
 <div class="max-w-7xl mx-auto px-4 py-8">
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+    {% set pnl_cols = 4 + (1 if kpis.has_inr_trades else 0) + (1 if kpis.has_usd_trades else 0) - 1 %}
+    <div class="grid grid-cols-1 md:grid-cols-{{ pnl_cols }} gap-4 mb-8">
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm dark:shadow-none border border-gray-100 dark:border-slate-800">
             <p class="text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Win Rate</p>
             <div class="flex items-center">
@@ -16,12 +17,23 @@
             </div>
         </div>
 
+        {% if kpis.has_inr_trades %}
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm dark:shadow-none border border-gray-100 dark:border-slate-800">
-            <p class="text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Total Realized P&L</p>
-            <h3 class="text-2xl font-black {{ 'text-green-600 dark:text-emerald-400' if kpis.pnl >= 0 else 'text-red-600 dark:text-red-400' }}">
-                {{ '₹' if kpis.pnl >= 0 else '-₹' }}{{ "%.2f"|format(kpis.pnl|abs) }}
+            <p class="text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1"><span class="text-orange-500 dark:text-orange-400">IN</span> Realized P&L</p>
+            <h3 class="text-2xl font-black {{ 'text-green-600 dark:text-emerald-400' if kpis.pnl_inr >= 0 else 'text-red-600 dark:text-red-400' }}">
+                {{ '₹' if kpis.pnl_inr >= 0 else '-₹' }}{{ "%.2f"|format(kpis.pnl_inr|abs) }}
             </h3>
         </div>
+        {% endif %}
+
+        {% if kpis.has_usd_trades %}
+        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm dark:shadow-none border border-gray-100 dark:border-slate-800">
+            <p class="text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1"><span class="text-blue-500 dark:text-blue-400">US</span> Realized P&L</p>
+            <h3 class="text-2xl font-black {{ 'text-green-600 dark:text-emerald-400' if kpis.pnl_usd >= 0 else 'text-red-600 dark:text-red-400' }}">
+                {{ '$' if kpis.pnl_usd >= 0 else '-$' }}{{ "%.2f"|format(kpis.pnl_usd|abs) }}
+            </h3>
+        </div>
+        {% endif %}
 
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm dark:shadow-none border border-gray-100 dark:border-slate-800">
             <p class="text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Profit Factor</p>
@@ -47,12 +59,20 @@
                 </select>
             </div>
 
+            <div class="flex-1 min-w-[130px]">
+                <select name="market" class="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <option value="" {% if not selected_market %}selected{% endif %}>🌐 All Markets</option>
+                    <option value="India" {% if selected_market == 'India' %}selected{% endif %}>🇮🇳 India</option>
+                    <option value="US" {% if selected_market == 'US' %}selected{% endif %}>🇺🇸 US</option>
+                </select>
+            </div>
+
             <div class="flex-1 min-w-[150px]">
                 <select name="strategy_tag" class="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
                     <option value="">All Strategies</option>
-                    <option value="Breakout" {% if selected_strategy == 'Breakout' %}selected{% endif %}>Breakout</option>
-                    <option value="VCP" {% if selected_strategy == 'VCP' %}selected{% endif %}>VCP</option>
-                    <option value="Earnings" {% if selected_strategy == 'Earnings' %}selected{% endif %}>Earnings</option>
+                    {% for s in strategies %}
+                        <option value="{{ s.name }}" {% if selected_strategy == s.name %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
                 </select>
             </div>
 
@@ -80,29 +100,60 @@
         </form>
     </div>
 
+    <!-- Table info bar -->
+    <div class="flex items-center justify-between mb-3 px-1">
+        <p class="text-xs text-gray-500 dark:text-slate-400">
+            {% if pagination.total == 0 %}
+                No trades found
+            {% else %}
+                Showing <span class="font-semibold text-gray-700 dark:text-slate-200">{{ (pagination.page - 1) * selected_per_page + 1 }}–{{ [(pagination.page * selected_per_page), pagination.total] | min }}</span>
+                of <span class="font-semibold text-gray-700 dark:text-slate-200">{{ pagination.total }}</span> trades
+            {% endif %}
+        </p>
+        <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-slate-400">
+            <span>Rows per page:</span>
+            <div class="flex gap-1">
+                {% for n in [10, 25, 50, 100] %}
+                <a href="{{ url_for('trades.trade_history', page=1, per_page=n, stock=selected_stock, date_range=selected_range, market=selected_market, strategy_tag=selected_strategy) }}"
+                   class="px-2 py-1 rounded font-semibold transition
+                          {% if selected_per_page == n %}bg-indigo-600 text-white{% else %}bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700{% endif %}">
+                    {{ n }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
     <!-- Trade History Table -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
         <div class="overflow-x-auto">
-            <table class="min-w-full text-left text-xs divide-y divide-gray-100 dark:divide-slate-800">
-                <thead class="bg-gray-50 dark:bg-slate-800/60 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
+            <table class="min-w-full text-left text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                <thead class="bg-slate-200 dark:bg-slate-800/60 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
                     <tr>
-                        <th class="px-6 py-4">Asset / Strategy</th>
-                        <th class="px-6 py-4 text-center">Entry vs Exit</th>
-                        <th class="px-6 py-4">Qty / Days</th>
-                        <th class="px-6 py-4">Realized P&L</th>
-                        <th class="px-6 py-4 text-center">Result</th>
-                        <th class="px-6 py-4 text-right">Actions</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Asset / Strategy</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Entry vs Exit</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Qty / Days</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Realized P&L</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Result</th>
+                        <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Actions</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-50 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
+                <tbody class="divide-y divide-gray-200 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
                     {% for t in trades %}
-                    <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors cursor-pointer group" onclick="toggleDetails('details-{{ t.id }}')">
+                    <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-slate-50/60 dark:even:bg-slate-800/20 cursor-pointer group" onclick="toggleDetails('details-{{ t.id }}')">
                         <td class="px-6 py-4">
-                            <div class="font-black text-indigo-700 dark:text-indigo-300 text-sm">{{ t.stock_name }}</div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-black text-indigo-700 dark:text-indigo-300 text-sm">{{ t.stock_name }}</span>
+                                {% if t.market and t.market.upper() == 'US' %}
+                                <span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700/40">US</span>
+                                {% else %}
+                                <span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-500/20 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-700/40">IN</span>
+                                {% endif %}
+                            </div>
                             <div class="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase mt-0.5">{{ t.strategy or "No Strategy" }}</div>
                         </td>
                         <td class="px-6 py-4 text-center">
-                            <div class="font-bold text-gray-900 dark:text-slate-100">₹{{ "%.2f"|format(t.avg_entry) }} → ₹{{ "%.2f"|format(t.avg_exit) }}</div>
+                            <div class="font-bold text-gray-900 dark:text-slate-100">{{ t.currency }}{{ "%.2f"|format(t.avg_entry) }} → {{ t.currency }}{{ "%.2f"|format(t.avg_exit) }}</div>
                             <div class="text-[10px] text-gray-400 dark:text-slate-500 font-medium mt-0.5">
                                 {{ t.entry_date.strftime('%d %b') }} - {{ t.exit_date.strftime('%d %b %y') }}
                             </div>
@@ -113,7 +164,7 @@
                         </td>
                         <td class="px-6 py-4">
                             <div class="font-bold {{ 'text-green-600 dark:text-emerald-400' if t.is_win else 'text-red-600 dark:text-red-400' }}">
-                                {{ '▲' if t.is_win else '▼' }} ₹{{ "%.2f"|format(t.realized_pnl|abs) }}
+                                {{ '▲' if t.is_win else '▼' }} {{ t.currency }}{{ "%.2f"|format(t.realized_pnl|abs) }}
                             </div>
                             <div class="text-[10px] font-bold {{ 'text-green-500 dark:text-emerald-500' if t.is_win else 'text-red-400' }}">
                                 ({{ "%.2f"|format(t.pnl_pct) }}%)
@@ -159,21 +210,50 @@
         </div>
     </div>
 
-    {% if pagination %}
-    <div class="flex items-center justify-between mt-8 pb-10">
-        <p class="text-xs font-semibold text-gray-500 dark:text-slate-400">
-            Showing page {{ pagination.page }} of {{ pagination.pages }}
+    {% if pagination and pagination.pages > 1 %}
+    <div class="flex items-center justify-between mt-6 pb-10">
+        <p class="text-xs text-gray-500 dark:text-slate-400">
+            Page <span class="font-semibold text-gray-700 dark:text-slate-200">{{ pagination.page }}</span> of <span class="font-semibold text-gray-700 dark:text-slate-200">{{ pagination.pages }}</span>
         </p>
-        <nav class="flex gap-2">
-            {% if pagination.has_prev %}
-            <a href="{{ url_for('trades.trade_history', page=pagination.prev_num, stock=selected_stock, date_range=selected_range) }}" 
-               class="px-4 py-2 text-xs font-bold uppercase bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-700 transition">Previous</a>
+        <nav class="flex items-center gap-1">
+            {# First page #}
+            {% if pagination.page > 2 %}
+            <a href="{{ url_for('trades.trade_history', page=1, per_page=selected_per_page, stock=selected_stock, date_range=selected_range, market=selected_market, strategy_tag=selected_strategy) }}"
+               class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 transition">1</a>
+            {% if pagination.page > 3 %}
+            <span class="px-1 text-gray-400 dark:text-slate-600 text-xs">…</span>
             {% endif %}
-            
-            {% if pagination.has_next %}
-            <a href="{{ url_for('trades.trade_history', page=pagination.next_num, stock=selected_stock, date_range=selected_range) }}" 
-               class="px-4 py-2 text-xs font-bold uppercase bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition shadow-md shadow-indigo-200 dark:shadow-indigo-950/40">Next Page</a>
             {% endif %}
+
+            {# Surrounding pages #}
+            {% for p in range([1, pagination.page - 1] | max, [pagination.pages + 1, pagination.page + 2] | min) %}
+            <a href="{{ url_for('trades.trade_history', page=p, per_page=selected_per_page, stock=selected_stock, date_range=selected_range, market=selected_market, strategy_tag=selected_strategy) }}"
+               class="px-3 py-1.5 text-xs font-semibold rounded-lg transition
+                      {% if p == pagination.page %}bg-indigo-600 text-white shadow shadow-indigo-200 dark:shadow-indigo-900{% else %}bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700{% endif %}">
+                {{ p }}
+            </a>
+            {% endfor %}
+
+            {# Last page #}
+            {% if pagination.page < pagination.pages - 1 %}
+            {% if pagination.page < pagination.pages - 2 %}
+            <span class="px-1 text-gray-400 dark:text-slate-600 text-xs">…</span>
+            {% endif %}
+            <a href="{{ url_for('trades.trade_history', page=pagination.pages, per_page=selected_per_page, stock=selected_stock, date_range=selected_range, market=selected_market, strategy_tag=selected_strategy) }}"
+               class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 transition">{{ pagination.pages }}</a>
+            {% endif %}
+
+            {# Prev / Next arrows #}
+            <div class="flex gap-1 ml-2">
+                {% if pagination.has_prev %}
+                <a href="{{ url_for('trades.trade_history', page=pagination.prev_num, per_page=selected_per_page, stock=selected_stock, date_range=selected_range, market=selected_market, strategy_tag=selected_strategy) }}"
+                   class="px-3 py-1.5 text-xs font-bold rounded-lg bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-300 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 transition">← Prev</a>
+                {% endif %}
+                {% if pagination.has_next %}
+                <a href="{{ url_for('trades.trade_history', page=pagination.next_num, per_page=selected_per_page, stock=selected_stock, date_range=selected_range, market=selected_market, strategy_tag=selected_strategy) }}"
+                   class="px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition shadow shadow-indigo-200 dark:shadow-indigo-900">Next →</a>
+                {% endif %}
+            </div>
         </nav>
     </div>
     {% endif %}

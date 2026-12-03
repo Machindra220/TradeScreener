@@ -1,0 +1,718 @@
+{% extends 'base_authenticated.html' %}
+{% block title %}Pre-Market Checklist{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Pre-Market Checklist</h1>
+      <p id="today-date" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5"></p>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="save-status" class="text-xs text-slate-400 hidden">Saved ✓</span>
+      <button onclick="saveChecklist()"
+              class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-lg transition-colors shadow">
+        Save Day
+      </button>
+    </div>
+  </div>
+
+  <!-- Market Overview -->
+  <section>
+    <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">Market Overview</h2>
+    <div id="market-cards" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <!-- skeleton cards -->
+      {% for _ in range(6) %}
+      <div class="animate-pulse bg-slate-100 dark:bg-slate-800 rounded-xl h-28"></div>
+      {% endfor %}
+    </div>
+    <p id="market-error" class="hidden text-sm text-red-500 mt-2"></p>
+    <p id="market-ts" class="text-[11px] text-slate-400 mt-2 text-right"></p>
+  </section>
+
+  <!-- Macro Events -->
+  <section>
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-xs font-black uppercase tracking-widest text-slate-400">Today's Macro Events</h2>
+      <div class="flex items-center gap-2 flex-wrap justify-end">
+        <span class="text-xs text-slate-400 font-medium">Check:</span>
+        <a href="https://www.investing.com/economic-calendar/" target="_blank"
+           class="text-xs px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">
+          📅 Investing.com
+        </a>
+        <a href="https://www.moneycontrol.com/earnings-calendar" target="_blank"
+           class="text-xs px-2.5 py-1 rounded-full bg-orange-50 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 font-semibold hover:bg-orange-100 transition-colors">
+          🇮🇳 MC Earnings
+        </a>
+        <a href="https://www.nseindia.com/companies-listing/corporate-filings-actions" target="_blank"
+           class="text-xs px-2.5 py-1 rounded-full bg-orange-50 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 font-semibold hover:bg-orange-100 transition-colors">
+          🇮🇳 NSE Actions
+        </a>
+        <a href="https://www.rbi.org.in/scripts/Annualpolicy.aspx" target="_blank"
+           class="text-xs px-2.5 py-1 rounded-full bg-orange-50 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 font-semibold hover:bg-orange-100 transition-colors">
+          🏦 RBI MPC Calendar
+        </a>
+      </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
+      <!-- Event input -->
+      <div class="flex gap-2">
+        <input id="event-input" type="text" placeholder="e.g. RBI policy 2pm, CPI data, FOMC minutes..."
+               class="flex-1 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700
+                      rounded-lg px-3 py-2 text-slate-700 dark:text-slate-200 placeholder-slate-400
+                      focus:outline-none focus:ring-2 focus:ring-blue-500"
+               onkeydown="if(event.key==='Enter') addEvent()">
+        <button onclick="addEvent()"
+                class="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-lg transition-colors">
+          + Add
+        </button>
+      </div>
+      <!-- Event list -->
+      <ul id="event-list" class="space-y-1.5"></ul>
+      <p id="event-empty" class="text-xs text-slate-400 italic">No events added — check the calendars above and note anything high-impact.</p>
+    </div>
+  </section>
+
+  <!-- Two-column layout: Checklist + Bias/Notes -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+    <!-- Checklist -->
+    <section>
+      <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">Checklist</h2>
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-sm">
+
+        <!-- Auto-checks (set by market data) -->
+        <div class="px-4 py-3 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-slate-700 dark:text-slate-200">Nifty 50 above 50-day MA?</p>
+            <p class="text-xs text-slate-400">Trend filter — only add longs in uptrend</p>
+          </div>
+          <span id="auto-nifty50-50ma" class="text-lg">⏳</span>
+        </div>
+
+        <div class="px-4 py-3 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-slate-700 dark:text-slate-200">S&P 500 above 50-day MA?</p>
+            <p class="text-xs text-slate-400">US market environment</p>
+          </div>
+          <span id="auto-sp500-50ma" class="text-lg">⏳</span>
+        </div>
+
+        <div class="px-4 py-3 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-slate-700 dark:text-slate-200">India VIX below 15?</p>
+            <p class="text-xs text-slate-400">Low fear = safer to add positions</p>
+          </div>
+          <span id="auto-india-vix" class="text-lg">⏳</span>
+        </div>
+
+        <div class="px-4 py-3 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-slate-700 dark:text-slate-200">US VIX below 20?</p>
+            <p class="text-xs text-slate-400">Elevated fear = reduce US exposure</p>
+          </div>
+          <span id="auto-us-vix" class="text-lg">⏳</span>
+        </div>
+
+        <!-- Manual checks -->
+        {% set manual_checks = [
+          ("no_event",      "No major macro event today?",     "RBI policy, Fed, budget, earnings surprises"),
+          ("setups_intact", "Watchlist setups still valid?",   "Check your top 3 stocks haven't broken down"),
+          ("mental_state",  "In the right mental state?",      "Not tired, anxious, or revenge-trading"),
+          ("not_overexposed","Not already overexposed?",        "Position count and total risk within limits"),
+        ] %}
+        {% for key, label, hint in manual_checks %}
+        <label class="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+          <div>
+            <p class="text-sm font-medium text-slate-700 dark:text-slate-200">{{ label }}</p>
+            <p class="text-xs text-slate-400">{{ hint }}</p>
+          </div>
+          <input type="checkbox" id="chk-{{ key }}" onchange="onCheckChange()"
+                 class="w-5 h-5 rounded accent-blue-600 cursor-pointer flex-shrink-0">
+        </label>
+        {% endfor %}
+
+      </div>
+    </section>
+
+    <!-- Bias + Notes -->
+    <section class="flex flex-col gap-4">
+
+      <!-- Market Bias -->
+      <div>
+        <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">Market Bias Today</h2>
+        <div class="grid grid-cols-2 gap-2">
+          {% for bias, color in [
+            ('Bullish',  'bg-emerald-500 hover:bg-emerald-400'),
+            ('Neutral',  'bg-blue-500 hover:bg-blue-400'),
+            ('Cautious', 'bg-amber-500 hover:bg-amber-400'),
+            ('Avoid',    'bg-red-500 hover:bg-red-400'),
+          ] %}
+          <button id="bias-{{ bias|lower }}"
+                  onclick="selectBias('{{ bias }}')"
+                  class="bias-btn px-3 py-3 rounded-xl text-sm font-bold text-white transition-all opacity-40 {{ color }}">
+            {% if bias == 'Bullish' %}🟢{% elif bias == 'Neutral' %}🔵{% elif bias == 'Cautious' %}🟡{% else %}🔴{% endif %}
+            {{ bias }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Score meter -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Checklist Score</p>
+          <span id="score-label" class="text-sm font-bold text-slate-500">0 / 8</span>
+        </div>
+        <div class="h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="score-bar" class="h-full bg-blue-500 rounded-full transition-all duration-500" style="width:0%"></div>
+        </div>
+        <p id="score-advice" class="text-xs text-slate-400 mt-2">Complete the checklist above.</p>
+      </div>
+
+      <!-- Notes -->
+      <div>
+        <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Day Notes</h2>
+        <textarea id="day-note" onchange="onCheckChange()" oninput="onCheckChange()" rows="5"
+                  placeholder="Key observations, setups to watch, market theme, anything unusual..."
+                  class="w-full text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700
+                         rounded-xl px-4 py-3 text-slate-700 dark:text-slate-200 placeholder-slate-400
+                         focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none shadow-sm"></textarea>
+      </div>
+
+    </section>
+  </div>
+
+  <!-- Sector Strength -->
+  <section>
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-xs font-black uppercase tracking-widest text-slate-400">Sector Strength</h2>
+      <button onclick="loadSectors()" id="sector-refresh-btn"
+              class="text-xs px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700
+                     text-slate-600 dark:text-slate-300 rounded-lg font-semibold transition-colors">
+        ↻ Refresh
+      </button>
+    </div>
+    <p id="sector-error" class="hidden text-sm text-red-500 mb-2"></p>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- India Sectors -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
+          <span class="text-[10px] font-black uppercase tracking-widest text-orange-500">🇮🇳 India Sectors</span>
+          <span class="text-[9px] text-slate-400">(Nifty sector indices · score 0–5)</span>
+        </div>
+        <div id="ind-sector-table" class="divide-y divide-slate-50 dark:divide-slate-800">
+          <div class="px-4 py-6 text-center text-sm text-slate-400 animate-pulse">Loading sectors…</div>
+        </div>
+      </div>
+
+      <!-- US Sectors -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
+          <span class="text-[10px] font-black uppercase tracking-widest text-blue-500">🇺🇸 US Sectors</span>
+          <span class="text-[9px] text-slate-400">(SPDR ETFs · score 0–5)</span>
+        </div>
+        <div id="us-sector-table" class="divide-y divide-slate-50 dark:divide-slate-800">
+          <div class="px-4 py-6 text-center text-sm text-slate-400 animate-pulse">Loading sectors…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="flex flex-wrap gap-3 mt-3 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Strong (4–5): above both MAs, positive momentum, near 52w high</span>
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Moderate (2–3): mixed signals</span>
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-400 inline-block"></span> Weak (0–1): below MAs, negative momentum</span>
+    </div>
+  </section>
+
+  <!-- History -->
+  <section>
+    <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">Recent History (last 30 days)</h2>
+    <div id="history-list" class="space-y-2">
+      <p class="text-sm text-slate-400">Loading...</p>
+    </div>
+  </section>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Events ────────────────────────────────────────────────────────────────────
+let _events = [];
+
+function addEvent() {
+  const inp = document.getElementById('event-input');
+  const val = inp.value.trim();
+  if (!val) return;
+  _events.push(val);
+  inp.value = '';
+  renderEvents();
+  onCheckChange();
+}
+
+function removeEvent(idx) {
+  _events.splice(idx, 1);
+  renderEvents();
+  onCheckChange();
+}
+
+function renderEvents() {
+  const list  = document.getElementById('event-list');
+  const empty = document.getElementById('event-empty');
+  if (!_events.length) {
+    list.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  list.innerHTML = _events.map((ev, i) => `
+    <li class="flex items-center justify-between gap-2 bg-amber-50 dark:bg-amber-900/20
+               border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-1.5">
+      <span class="text-sm text-amber-800 dark:text-amber-300 font-medium">⚡ ${ev}</span>
+      <button onclick="removeEvent(${i})"
+              class="text-slate-400 hover:text-red-500 transition-colors text-xs font-bold flex-shrink-0">✕</button>
+    </li>`).join('');
+}
+
+const BIAS_COLORS = {
+  Bullish:  { bar: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400' },
+  Neutral:  { bar: 'bg-blue-500',    text: 'text-blue-600 dark:text-blue-400' },
+  Cautious: { bar: 'bg-amber-500',   text: 'text-amber-600 dark:text-amber-400' },
+  Avoid:    { bar: 'bg-red-500',     text: 'text-red-600 dark:text-red-400' },
+};
+
+const MANUAL_KEYS = ['no_event', 'setups_intact', 'mental_state', 'not_overexposed'];
+const AUTO_COUNT  = 4;  // nifty50_50ma, sp500_50ma, india_vix, us_vix
+let   _autoChecks = {}; // populated after market data loads
+let   _bias       = '';
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  const d = new Date();
+  document.getElementById('today-date').textContent =
+    d.toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  loadToday();
+  loadMarketData();
+  loadSectors();
+  loadHistory();
+});
+
+// ── Market Data ───────────────────────────────────────────────────────────────
+function loadMarketData() {
+  fetch('/api/pre-market/data')
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) {
+        document.getElementById('market-error').textContent = 'Failed to load market data: ' + data.error;
+        document.getElementById('market-error').classList.remove('hidden');
+        clearSkeletons();
+        return;
+      }
+      renderMarketCards(data);
+      setAutoChecks(data);
+      document.getElementById('market-ts').textContent =
+        'Fetched ' + new Date().toLocaleTimeString('en-IN');
+    })
+    .catch(() => {
+      document.getElementById('market-error').textContent = 'Network error fetching market data.';
+      document.getElementById('market-error').classList.remove('hidden');
+      clearSkeletons();
+    });
+}
+
+function clearSkeletons() {
+  document.getElementById('market-cards').innerHTML =
+    '<p class="text-sm text-slate-400 col-span-3">Market data unavailable.</p>';
+}
+
+const MARKET_TV = {
+  nifty50:   'NSE:NIFTY50',
+  banknifty: 'NSE:BANKNIFTY',
+  sp500:     'SP:SPX',
+  nasdaq:    'NASDAQ:COMP',
+  india_vix: 'NSE:INDIAVIX',
+  us_vix:    'CBOE:VIX',
+};
+
+function renderMarketCards(data) {
+  const order = ['nifty50', 'banknifty', 'sp500', 'nasdaq', 'india_vix', 'us_vix'];
+  const html = order.map(key => {
+    const d = data[key];
+    const tvSym = MARKET_TV[key] || '';
+    if (!d) return `<div class="bg-slate-100 dark:bg-slate-800 rounded-xl p-4 text-xs text-slate-400">${key} — no data</div>`;
+
+    const up      = d.pct_chg >= 0;
+    const chgCls  = up ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500';
+    const chgSign = up ? '+' : '';
+    const arrow   = up ? '▲' : '▼';
+
+    let signals = '';
+    if (!d.is_vix) {
+      const a20 = d.above_20ma, a50 = d.above_50ma;
+      const dot = (v, lbl) => v === null ? '' :
+        `<span class="${v ? 'text-emerald-500' : 'text-red-400'} font-bold">${v ? '●' : '○'}</span>
+         <span class="text-slate-400">${lbl}</span>`;
+      signals = `<div class="flex items-center gap-2 mt-1 text-[11px]">${dot(a20,'20MA')} ${dot(a50,'50MA')}</div>`;
+      if (d.pct_from_52h !== null) {
+        signals += `<p class="text-[11px] text-slate-400 mt-0.5">${d.pct_from_52h > -5 ? '📍' : ''} ${d.pct_from_52h}% from 52w high</p>`;
+      }
+    } else {
+      // VIX: green when low, red when high
+      const ind = key === 'india_vix';
+      const threshold = ind ? 15 : 20;
+      const safe = d.price < threshold;
+      signals = `<p class="text-[11px] mt-1 font-semibold ${safe ? 'text-emerald-500' : 'text-red-500'}">
+        ${safe ? '✓ Low fear' : '⚠ Elevated fear'} (threshold ${threshold})
+      </p>`;
+    }
+
+    const priceStr = d.is_vix ? d.price.toFixed(2) :
+      d.price >= 1000 ? d.price.toLocaleString('en-IN') : d.price.toFixed(2);
+
+    return `
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="flex items-start justify-between gap-1">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">${d.label}</span>
+            ${tvSym ? `<button onclick="copySectorSym('${tvSym}',this)" title="Copy ${tvSym} for TradingView"
+              class="text-[9px] font-mono text-slate-400 hover:text-blue-500 dark:hover:text-blue-400 transition-colors px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 leading-tight flex-shrink-0">${tvSym}</button>` : ''}
+          </div>
+          <span class="text-[11px] font-bold px-1.5 py-0.5 rounded flex-shrink-0
+            ${d.market === 'IND' ? 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400'
+                                 : 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'}"
+          >${d.market}</span>
+        </div>
+        <p class="text-xl font-black text-slate-900 dark:text-white mt-1">${priceStr}</p>
+        <p class="${chgCls} text-sm font-semibold">${arrow} ${chgSign}${d.pct_chg}%</p>
+        ${signals}
+      </div>`;
+  });
+  document.getElementById('market-cards').innerHTML = html.join('');
+}
+
+function setAutoChecks(data) {
+  const rules = {
+    'auto-nifty50-50ma': data.nifty50?.above_50ma,
+    'auto-sp500-50ma':   data.sp500?.above_50ma,
+    'auto-india-vix':    data.india_vix ? data.india_vix.price < 15 : null,
+    'auto-us-vix':       data.us_vix    ? data.us_vix.price < 20    : null,
+  };
+  _autoChecks = {};
+  for (const [id, val] of Object.entries(rules)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    if (val === null || val === undefined) {
+      el.textContent = '❓';
+      _autoChecks[id] = false;
+    } else if (val) {
+      el.textContent = '✅';
+      _autoChecks[id] = true;
+    } else {
+      el.textContent = '❌';
+      _autoChecks[id] = false;
+    }
+  }
+  updateScore();
+}
+
+// ── Checklist + Score ────────────────────────────────────────────────────────
+function onCheckChange() { updateScore(); }
+
+function updateScore() {
+  const autoPass  = Object.values(_autoChecks).filter(Boolean).length;
+  const manualPass = MANUAL_KEYS.filter(k => document.getElementById('chk-' + k)?.checked).length;
+  const total = autoPass + manualPass;
+  const max   = AUTO_COUNT + MANUAL_KEYS.length;
+  const pct   = Math.round(total / max * 100);
+
+  document.getElementById('score-label').textContent = `${total} / ${max}`;
+
+  const bar = document.getElementById('score-bar');
+  bar.style.width = pct + '%';
+  bar.className = bar.className.replace(/bg-\w+-500/,
+    pct >= 75 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-red-500');
+
+  const advice = document.getElementById('score-advice');
+  if (pct === 100) advice.textContent = '✅ All clear — optimal conditions to trade.';
+  else if (pct >= 75) advice.textContent = '🟡 Good conditions. Trade your A-setups only.';
+  else if (pct >= 50) advice.textContent = '⚠️ Mixed signals. Reduce size, stay selective.';
+  else advice.textContent = '🔴 Conditions unfavourable. Consider sitting out.';
+}
+
+// ── Bias ─────────────────────────────────────────────────────────────────────
+function selectBias(bias) {
+  _bias = bias;
+  document.querySelectorAll('.bias-btn').forEach(btn => btn.classList.add('opacity-40'));
+  const btn = document.getElementById('bias-' + bias.toLowerCase());
+  if (btn) btn.classList.remove('opacity-40');
+  onCheckChange();
+}
+
+// ── Save / Load ───────────────────────────────────────────────────────────────
+function saveChecklist() {
+  const checks = {};
+  MANUAL_KEYS.forEach(k => { checks[k] = document.getElementById('chk-' + k)?.checked || false; });
+  Object.entries(_autoChecks).forEach(([k, v]) => { checks[k] = v; });
+
+  fetch('/api/pre-market/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      checks,
+      bias:   _bias,
+      note:   document.getElementById('day-note').value,
+      events: _events,
+    })
+  })
+  .then(() => {
+    const el = document.getElementById('save-status');
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 2500);
+    loadHistory();
+  });
+}
+
+function loadToday() {
+  fetch('/api/pre-market/today')
+    .then(r => r.json())
+    .then(d => {
+      if (!d || !d.date) return;
+      // restore manual checks
+      MANUAL_KEYS.forEach(k => {
+        const el = document.getElementById('chk-' + k);
+        if (el && d.checks) el.checked = d.checks[k] || false;
+      });
+      // restore bias
+      if (d.bias) selectBias(d.bias);
+      // restore note
+      if (d.note) document.getElementById('day-note').value = d.note;
+      // restore events
+      if (Array.isArray(d.events) && d.events.length) {
+        _events = d.events;
+        renderEvents();
+      }
+      updateScore();
+    });
+}
+
+// ── Sector Strength ───────────────────────────────────────────────────────────
+function loadSectors() {
+  const btn = document.getElementById('sector-refresh-btn');
+  if (btn) btn.textContent = '…';
+  document.getElementById('ind-sector-table').innerHTML =
+    '<div class="px-4 py-6 text-center text-sm text-slate-400 animate-pulse">Loading…</div>';
+  document.getElementById('us-sector-table').innerHTML =
+    '<div class="px-4 py-6 text-center text-sm text-slate-400 animate-pulse">Loading…</div>';
+
+  fetch('/api/pre-market/sectors')
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) {
+        document.getElementById('sector-error').textContent = 'Sector data error: ' + data.error;
+        document.getElementById('sector-error').classList.remove('hidden');
+        document.getElementById('ind-sector-table').innerHTML = '';
+        document.getElementById('us-sector-table').innerHTML = '';
+        return;
+      }
+      renderSectorTable('ind-sector-table', data.ind || []);
+      renderSectorTable('us-sector-table',  data.us  || []);
+      if (btn) btn.textContent = '↻ Refresh';
+    })
+    .catch(() => {
+      document.getElementById('sector-error').textContent = 'Network error loading sectors.';
+      document.getElementById('sector-error').classList.remove('hidden');
+      if (btn) btn.textContent = '↻ Refresh';
+    });
+}
+
+// TradingView symbols for each sector (keyed by yfinance sym)
+const TV_SYMBOLS = {
+  // India sector indices
+  '^CNXIT':       'NSE:CNXIT',
+  '^NSEBANK':     'NSE:BANKNIFTY',
+  '^CNXAUTO':     'NSE:CNXAUTO',
+  '^CNXPHARMA':   'NSE:CNXPHARMA',
+  '^CNXFMCG':     'NSE:CNXFMCG',
+  '^CNXMETAL':    'NSE:CNXMETAL',
+  '^CNXREALTY':   'NSE:CNXREALTY',
+  '^CNXENERGY':   'NSE:CNXENERGY',
+  '^CNXINFRA':    'NSE:CNXINFRA',
+  '^CNXPSUBANK':  'NSE:CNXPSUBANK',
+  '^CNXFINANCE':  'NSE:CNXFINANCE',
+  '^CNXMEDIA':    'NSE:CNXMEDIA',
+  // US sector ETFs
+  'XLK':  'AMEX:XLK',
+  'XLF':  'AMEX:XLF',
+  'XLV':  'AMEX:XLV',
+  'XLE':  'AMEX:XLE',
+  'XLI':  'AMEX:XLI',
+  'XLC':  'AMEX:XLC',
+  'XLY':  'AMEX:XLY',
+  'XLP':  'AMEX:XLP',
+  'XLB':  'AMEX:XLB',
+  'XLRE': 'AMEX:XLRE',
+  'XLU':  'AMEX:XLU',
+};
+
+function copySectorSym(sym, btn) {
+  navigator.clipboard.writeText(sym).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✓';
+    btn.classList.add('text-emerald-500');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('text-emerald-500'); }, 1200);
+  }).catch(() => {});
+}
+
+function renderSectorTable(containerId, sectors) {
+  const el = document.getElementById(containerId);
+  if (!sectors.length) { el.innerHTML = '<div class="px-4 py-4 text-sm text-slate-400">No data.</div>'; return; }
+
+  el.innerHTML = sectors.map((s, rank) => {
+    const tvSym = TV_SYMBOLS[s.sym] || s.sym || '';
+    if (s.error) {
+      return `<div class="px-4 py-2.5 flex items-center justify-between gap-2">
+        <span class="text-sm font-semibold text-slate-500">${s.label}</span>
+        ${tvSym ? `<button onclick="copySectorSym('${tvSym}',this)" title="Copy TradingView symbol"
+          class="text-[9px] font-mono text-slate-400 hover:text-blue-500 transition-colors px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">${tvSym}</button>` : ''}
+      </div>`;
+    }
+
+    const score = s.score ?? 0;
+    // Score badge colour
+    const badgeCls = score >= 4 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+                   : score >= 2 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+                   :              'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400';
+    // Trend bar fill width
+    const barW   = Math.round(score / 5 * 100);
+    const barCls = score >= 4 ? 'bg-emerald-500' : score >= 2 ? 'bg-amber-400' : 'bg-red-400';
+
+    // MA dots
+    const dot = (v, lbl) => v === null || v === undefined ? '' :
+      `<span class="${v ? 'text-emerald-500' : 'text-red-400'} font-bold text-[10px]">${v ? '●' : '○'}</span>
+       <span class="text-slate-400 text-[10px]">${lbl}</span>`;
+
+    const up      = s.pct_chg >= 0;
+    const chgCls  = up ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500';
+    const chgSign = up ? '+' : '';
+
+    const roc21Str = s.roc21 !== null && s.roc21 !== undefined
+      ? `<span class="${s.roc21 >= 0 ? 'text-emerald-500' : 'text-red-400'} text-[10px] font-bold">${s.roc21 >= 0 ? '+' : ''}${s.roc21}% 21d</span>`
+      : '';
+
+    return `
+      <div class="px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+        <!-- Rank -->
+        <span class="text-[10px] font-black text-slate-300 dark:text-slate-600 w-4 text-right flex-shrink-0">${rank + 1}</span>
+        <!-- Label + bar -->
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-sm font-bold text-slate-700 dark:text-slate-200 truncate">${s.label}</span>
+              ${tvSym ? `<button onclick="copySectorSym('${tvSym}',this)" title="Copy ${tvSym} for TradingView"
+                class="text-[9px] font-mono text-slate-400 hover:text-blue-500 dark:hover:text-blue-400 transition-colors px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 flex-shrink-0 leading-tight">${tvSym}</button>` : ''}
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              ${roc21Str}
+              <span class="${chgCls} text-[11px] font-semibold">${chgSign}${s.pct_chg}%</span>
+            </div>
+          </div>
+          <!-- trend bar -->
+          <div class="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div class="${barCls} h-full rounded-full transition-all duration-500" style="width:${barW}%"></div>
+          </div>
+          <!-- MA dots -->
+          <div class="flex items-center gap-2 mt-1">
+            ${dot(s.above_20ma, '20MA')} ${dot(s.above_50ma, '50MA')}
+            ${s.pct_from_52h !== null && s.pct_from_52h !== undefined
+              ? `<span class="text-[10px] text-slate-400">${s.pct_from_52h}% from 52w high</span>` : ''}
+          </div>
+        </div>
+        <!-- Score badge -->
+        <span class="text-[11px] font-black px-2 py-1 rounded-lg flex-shrink-0 ${badgeCls}">${score}/5</span>
+      </div>`;
+  }).join('');
+}
+
+// ── History ───────────────────────────────────────────────────────────────────
+const CHECK_LABELS = {
+  // manual
+  'no_event':          'No major event today',
+  'setups_intact':     'Setups still intact',
+  'mental_state':      'Mental state ready',
+  'not_overexposed':   'Not overexposed',
+  // auto
+  'auto-nifty50-50ma': 'Nifty 50 above 50 MA',
+  'auto-sp500-50ma':   'S&P 500 above 50 MA',
+  'auto-india-vix':    'India VIX < 20',
+  'auto-us-vix':       'CBOE VIX < 20',
+};
+
+function loadHistory() {
+  fetch('/api/pre-market/history')
+    .then(r => r.json())
+    .then(rows => {
+      const el = document.getElementById('history-list');
+      if (!rows.length) { el.innerHTML = '<p class="text-sm text-slate-400">No history yet.</p>'; return; }
+
+      const BIAS_BADGE = {
+        Bullish:  'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
+        Neutral:  'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+        Cautious: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+        Avoid:    'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+      };
+
+      el.innerHTML = rows.map((r, i) => {
+        const badgeCls = BIAS_BADGE[r.bias] || 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
+        const checks = r.checks || {};
+        const passed = Object.values(checks).filter(Boolean).length;
+        const total  = Object.keys(checks).length || 8;
+        const dateStr = new Date(r.date).toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'});
+        const uid = `hist-expand-${i}`;
+
+        // build check rows for expand panel
+        const checkRows = Object.entries(checks).map(([k, v]) => {
+          const label = CHECK_LABELS[k] || k;
+          return `<span class="flex items-center gap-1.5 text-xs ${v ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-400 dark:text-red-400'}">
+            ${v ? '✅' : '❌'} ${label}
+          </span>`;
+        }).join('');
+
+        return `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+            <!-- summary row — click to toggle -->
+            <button onclick="toggleHistory('${uid}')"
+                    class="w-full px-4 py-3 flex flex-wrap sm:flex-nowrap items-center gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+              <span class="text-sm font-semibold text-slate-700 dark:text-slate-200 w-32 flex-shrink-0">${dateStr}</span>
+              ${r.bias ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full ${badgeCls}">${r.bias}</span>` : ''}
+              <span class="text-xs text-slate-400">${passed}/${total} checks</span>
+              ${r.note ? `<span class="text-xs text-slate-500 dark:text-slate-400 truncate flex-1 min-w-0">${r.note}</span>` : '<span class="flex-1"></span>'}
+              ${r.events && r.events.length ? `<span class="text-xs text-amber-600 dark:text-amber-400 flex-shrink-0">⚡ ${r.events.join(', ')}</span>` : ''}
+              <span id="${uid}-arrow" class="text-slate-400 text-xs flex-shrink-0 ml-auto">▼</span>
+            </button>
+            <!-- expand panel -->
+            <div id="${uid}" class="hidden border-t border-slate-100 dark:border-slate-800 px-4 py-3 space-y-3">
+              ${checkRows ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1">${checkRows}</div>` : ''}
+              ${r.note ? `<p class="text-xs text-slate-500 dark:text-slate-400"><span class="font-semibold text-slate-600 dark:text-slate-300">Note:</span> ${r.note}</p>` : ''}
+              ${r.events && r.events.length ? `<p class="text-xs text-amber-600 dark:text-amber-400"><span class="font-semibold">Events:</span> ${r.events.join(', ')}</p>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    });
+}
+
+function toggleHistory(uid) {
+  const panel = document.getElementById(uid);
+  const arrow = document.getElementById(uid + '-arrow');
+  const hidden = panel.classList.toggle('hidden');
+  arrow.textContent = hidden ? '▼' : '▲';
+}
+</script>
+{% endblock %}

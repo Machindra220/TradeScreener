@@ -173,6 +173,12 @@ def is_volar_candidate(symbol, index_df, stock_df):
         if 'Close' not in stock_df.columns or 'Close' not in index_df.columns:
             return None
 
+        # Volume liquidity filter — skip illiquid stocks (20-day avg vol < 100k)
+        if 'Volume' in stock_df.columns:
+            _avg_vol20 = float(stock_df['Volume'].tail(20).mean())
+            if _avg_vol20 < 100_000:
+                return None
+
         close = stock_df["Close"]
         high_52w = close[-252:].max()
         current_price = close.iloc[-1]
@@ -186,6 +192,25 @@ def is_volar_candidate(symbol, index_df, stock_df):
         rs_val = compute_relative_strength(close, index_df["Close"])
         performance = (close.iloc[-1] / close.iloc[0]) - 1
 
+        # RS Acceleration: short-term RS (21d) minus long-term RS (63d)
+        idx_close = index_df["Close"]
+        rs_accel = None
+        try:
+            if len(close) >= 63 and len(idx_close) >= 63:
+                cl = close.copy(); ic = idx_close.copy()
+                if getattr(cl.index, 'tz', None): cl.index = cl.index.tz_localize(None)
+                if getattr(ic.index, 'tz', None): ic.index = ic.index.tz_localize(None)
+                ic = ic.reindex(cl.index, method='ffill').dropna()
+                cl = cl.reindex(ic.index).dropna(); ic = ic.reindex(cl.index)
+                if len(cl) >= 63:
+                    rs21 = ((1 + (cl.iloc[-1]/cl.iloc[-21]-1)) / (1 + (ic.iloc[-1]/ic.iloc[-21]-1)) - 1) * 100
+                    rs63 = ((1 + (cl.iloc[-1]/cl.iloc[-63]-1)) / (1 + (ic.iloc[-1]/ic.iloc[-63]-1)) - 1) * 100
+                    rs_accel = round(rs21 - rs63, 2)
+        except Exception:
+            pass
+
+        ema_dist_pct = round((current_price / ema_200 - 1) * 100, 2) if ema_200 > 0 else None
+
         # NOTE: this used to be `... and volar_val and rs_val`, which treats
         # a legitimate 0.0 (e.g. a stock performing exactly in line with the
         # index) as falsy and silently drops it. `is not None` is the correct
@@ -198,7 +223,9 @@ def is_volar_candidate(symbol, index_df, stock_df):
                 "ema_200": round(ema_200, 2),
                 "volar": round(volar_val, 2),
                 "relative_strength": round(rs_val, 2),
-                "performance": round(performance * 100, 2)
+                "performance": round(performance * 100, 2),
+                "rs_accel":     rs_accel,
+                "ema_dist_pct": ema_dist_pct,
             }
     except Exception as e:
         print(f"Error screening {symbol}: {e}")
@@ -256,24 +283,28 @@ def screen_volar(symbols, index_df):
                 existing_history = {s['symbol']: {
                     'rs_h': s.get('rs_h', []),
                     'vol_h': s.get('vol_h', []),
-                    'perf_h': s.get('perf_h', [])
+                    'perf_h': s.get('perf_h', []),
+                    'rank_h': s.get('rank_h', []),
                 } for s in old_cache}
         except (json.JSONDecodeError, OSError):
             existing_history = {}
 
     def inject_trends(row):
         sym = row['symbol']
-        h = existing_history.get(sym, {'rs_h': [], 'vol_h': [], 'perf_h': []})
+        h = existing_history.get(sym, {'rs_h': [], 'vol_h': [], 'perf_h': [], 'rank_h': []})
         row['rs_h'] = (h['rs_h'] + [row['rs_percentile']])[-5:]
         row['vol_h'] = (h['vol_h'] + [row['volar']])[-5:]
         row['perf_h'] = (h['perf_h'] + [row['performance']])[-5:]
         row['rs_up'] = len(row['rs_h']) > 1 and all(x < y for x, y in zip(row['rs_h'], row['rs_h'][1:]))
+        row['_rank_h_prev'] = h.get('rank_h', [])
         return row
 
     df = df.apply(inject_trends, axis=1)
     df.sort_values(by="relative_strength", ascending=False, inplace=True)
     df.reset_index(drop=True, inplace=True)
     df["rank"] = df.index + 1
+    df["rank_h"] = df.apply(lambda r: (r['_rank_h_prev'] + [int(r['rank'])])[-5:], axis=1)
+    df.drop(columns=['_rank_h_prev'], inplace=True)
     return df.to_dict(orient="records"), fetch_report, price_data_asof
 
 
@@ -288,6 +319,9 @@ def _normalize_stock(s):
     s.setdefault('rank_status', 'stable')
     s.setdefault('symbol_clean', s.get('symbol', '').replace('.NS', ''))
     s.setdefault('is_consistent', False)
+    s.setdefault('rs_accel', None)
+    s.setdefault('ema_dist_pct', None)
+    s.setdefault('rank_h', [])
     return s
 
 
@@ -313,11 +347,15 @@ def run_scan(filepath, source_name):
         if ext in ('.xlsx', '.xls'):
             df_input = pd.read_excel(filepath)
         else:
-            df_input = pd.read_csv(filepath)
+            try:
+                df_input = pd.read_csv(filepath, encoding='utf-8-sig')
+            except UnicodeDecodeError:
+                df_input = pd.read_csv(filepath, encoding='latin-1')
     except Exception as e:
         _set_progress(active=False, stage="error", error=f"Could not read file: {e}")
         return
 
+    df_input.columns = [str(c).lstrip('﻿ï»¿').strip() for c in df_input.columns]
     col_map  = {c.lower(): c for c in df_input.columns}
     col_name = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
     if col_name is None:
@@ -808,10 +846,12 @@ def remove_favorite_india():
     if os.path.exists(fav_path):
         with open(fav_path, 'r') as f:
             favorites = json.load(f)
-        if symbol in favorites:
-            favorites.remove(symbol)
-            with open(fav_path, 'w') as f:
-                json.dump(favorites, f)
+        favorites = [
+            e for e in favorites
+            if (e if isinstance(e, str) else e.get('symbol')) != symbol
+        ]
+        with open(fav_path, 'w') as f:
+            json.dump(favorites, f)
     return {"status": "success"}
 
 

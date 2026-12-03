@@ -61,6 +61,7 @@ MARKET_CFG = {
     },
 }
 HISTORY_LIMIT = 5
+VCP_SOURCE_JSON = {m: os.path.join(UPLOAD_DIR, f'vcp_{m.lower()}_source.json') for m in ('IND', 'US')}
 
 # ── Progress ──────────────────────────────────────────────────────────────────
 _lock = threading.Lock()
@@ -76,25 +77,54 @@ def _get():
 
 # ── Symbol loader ─────────────────────────────────────────────────────────────
 
-def _load_symbols(market: str) -> list[dict]:
+def _active_source(market: str):
+    src_json = VCP_SOURCE_JSON[market]
+    if os.path.exists(src_json):
+        try:
+            with open(src_json, 'r') as f:
+                cfg = json.load(f)
+            fp = cfg.get('path', '')
+            if fp and os.path.exists(fp):
+                return fp, cfg.get('name', os.path.basename(fp)), False
+        except (json.JSONDecodeError, OSError):
+            pass
+    return MARKET_CFG[market]["default_csv"], MARKET_CFG[market]["default_label"], True
+
+
+def _symbols_from_path(path: str, market: str) -> list[dict]:
+    if path.lower().endswith(('.xlsx', '.xls')):
+        df = pd.read_excel(path)
+    else:
+        try:
+            df = pd.read_csv(path, encoding='utf-8-sig')
+        except UnicodeDecodeError:
+            df = pd.read_csv(path, encoding='latin-1')
+    df.columns = [str(c).lstrip('﻿ï»¿').strip() for c in df.columns]
     cfg  = MARKET_CFG[market]
-    path = cfg["default_csv"]
+    cols = {c.lower(): c for c in df.columns}
+    col  = next((cols[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in cols), None)
+    if col is None:
+        raise ValueError(f"File must have a Symbol or Ticker column. Found: {', '.join(df.columns.tolist())}")
+    sec_col = next((cols[k] for k in ('gics sector', 'sector', 'industry') if k in cols), None)
+    out, seen = [], set()
+    for _, row in df.iterrows():
+        raw = str(row[col]).strip().upper().replace('.NS', '').replace('.BSE', '').replace('.', '-')
+        if not raw or raw.startswith('$') or raw in ('SYMBOL', 'TICKER', 'N/A', 'NAN') or raw in seen:
+            continue
+        seen.add(raw)
+        sec = str(row[sec_col]).strip() if sec_col else 'Unknown'
+        out.append({'symbol': raw, 'yf_sym': f"{raw}{cfg['suffix']}", 'sector': sec})
+    if not out:
+        raise ValueError("No symbols found in file.")
+    return out
+
+
+def _load_symbols(market: str) -> list[dict]:
+    path = _active_source(market)[0]
     if not os.path.exists(path):
         return []
     try:
-        df   = pd.read_csv(path)
-        cols = {c.lower().strip(): c for c in df.columns}
-        col  = next((cols[k] for k in ('symbol','ticker','symbols') if k in cols), None)
-        if col is None: return []
-        sec_col = next((cols[k] for k in ('gics sector','sector','industry') if k in cols), None)
-        out = []
-        for _, row in df.iterrows():
-            raw = str(row[col]).strip().upper().replace('.NS','').replace('.BSE','').replace('.','-')
-            sec = str(row[sec_col]).strip() if sec_col else 'Unknown'
-            if raw and not raw.startswith('$') and raw not in ('SYMBOL','TICKER','N/A'):
-                yf_sym = f"{raw}{cfg['suffix']}"
-                out.append({'symbol': raw, 'yf_sym': yf_sym, 'sector': sec})
-        return out
+        return _symbols_from_path(path, market)
     except Exception as e:
         print(f"[VCP] load_symbols error: {e}")
         return []
@@ -192,6 +222,11 @@ def _is_vcp(df: pd.DataFrame, market: str) -> dict | None:
     price   = float(close.iloc[-1])
     hi52    = float(high_s.tail(252).max())
     lo52    = float(low_s.tail(252).min())
+
+    # ── Volume liquidity filter ───────────────────────────────────────────────
+    avg_vol_20 = float(vol.tail(20).mean())
+    if avg_vol_20 < 50_000:
+        return None
 
     # ── A: Trend template (≥5 of 6) ──────────────────────────────────────────
     ma50  = close.rolling(50).mean()
@@ -337,13 +372,13 @@ def _is_vcp(df: pd.DataFrame, market: str) -> dict | None:
 
 # ── Background scan ───────────────────────────────────────────────────────────
 
-def run_scan(market: str):
+def run_scan(market: str, custom_tickers: list | None = None):
     cfg   = MARKET_CFG[market]
     cache = ind_cache if market == "IND" else us_cache
 
     _set(active=True, market=market, processed=0, total=0, stage="loading", error=None)
 
-    tickers = _load_symbols(market)
+    tickers = custom_tickers if custom_tickers else _load_symbols(market)
     if not tickers:
         _set(active=False, stage="error", error=f"Could not load symbols for {market}")
         return
@@ -495,6 +530,146 @@ def vcp_process():
         t = threading.Thread(target=run_scan, args=(market,), daemon=True)
         t.start()
     return redirect(url_for("vcp.vcp_view", market=market, scanning=1))
+
+
+@vcp_bp.route("/india", methods=["GET"])
+def vcp_ind_view():
+    data    = _load_results("IND")
+    history = _load_history("IND")
+    prog    = _get()
+    _, active_name, is_default = _active_source("IND")
+    return render_template("vcp_ind.html",
+        is_default_source = is_default,
+        active_file       = None if is_default else active_name,
+        default_label     = MARKET_CFG["IND"]["default_label"],
+        stocks          = data.get("stocks", []),
+        last_time       = data.get("time"),
+        scanned_count   = data.get("scanned_count", 0),
+        passed_count    = data.get("passed_count", 0),
+        price_data_asof = data.get("price_data_asof"),
+        cache_hits      = data.get("cache_hits", 0),
+        yf_fetches      = data.get("yf_fetches", 0),
+        history         = history,
+        market          = "IND",
+        currency        = MARKET_CFG["IND"]["currency"],
+        is_scanning     = prog["active"] and prog["market"] == "IND",
+        scan_error      = prog.get("error") if not prog["active"] else None,
+        restored        = request.args.get("restored") == "1",
+    )
+
+
+@vcp_bp.route("/us", methods=["GET"])
+def vcp_us_view():
+    data    = _load_results("US")
+    history = _load_history("US")
+    prog    = _get()
+    _, active_name, is_default = _active_source("US")
+    return render_template("vcp_us.html",
+        is_default_source = is_default,
+        active_file       = None if is_default else active_name,
+        default_label     = MARKET_CFG["US"]["default_label"],
+        stocks          = data.get("stocks", []),
+        last_time       = data.get("time"),
+        scanned_count   = data.get("scanned_count", 0),
+        passed_count    = data.get("passed_count", 0),
+        price_data_asof = data.get("price_data_asof"),
+        cache_hits      = data.get("cache_hits", 0),
+        yf_fetches      = data.get("yf_fetches", 0),
+        history         = history,
+        market          = "US",
+        currency        = MARKET_CFG["US"]["currency"],
+        is_scanning     = prog["active"] and prog["market"] == "US",
+        scan_error      = prog.get("error") if not prog["active"] else None,
+        restored        = request.args.get("restored") == "1",
+    )
+
+
+def _start_scan_from_request(market: str, view_endpoint: str):
+    if _get()["active"]:
+        return redirect(url_for(view_endpoint, scanning=1))
+
+    file = request.files.get("file")
+    if file and file.filename:
+        filename = secure_filename(file.filename)
+        ext      = os.path.splitext(filename)[1].lower()
+        saved    = os.path.join(UPLOAD_DIR, f"uploaded_vcp_{market.lower()}_tickers{ext}")
+        file.save(saved)
+        with open(VCP_SOURCE_JSON[market], 'w') as f:
+            json.dump({'path': saved, 'name': filename}, f)
+        path, name = saved, filename
+    elif request.form.get("use_default") == "1":
+        path, name = MARKET_CFG[market]["default_csv"], MARKET_CFG[market]["default_label"]
+    else:
+        path, name, _ = _active_source(market)
+
+    try:
+        if not os.path.exists(path):
+            raise FileNotFoundError(path)
+        tickers = _symbols_from_path(path, market)
+    except Exception as e:
+        _set(active=False, market=market, stage="error", error=f"Could not read {name}: {e}")
+        return redirect(url_for(view_endpoint))
+
+    threading.Thread(target=run_scan, args=(market, tickers), daemon=True).start()
+    return redirect(url_for(view_endpoint, scanning=1))
+
+
+def _clear_source(market: str):
+    try:
+        if os.path.exists(VCP_SOURCE_JSON[market]):
+            os.remove(VCP_SOURCE_JSON[market])
+    except OSError:
+        pass
+
+
+@vcp_bp.route("/process-ind", methods=["POST"])
+def vcp_process_ind():
+    return _start_scan_from_request("IND", "vcp.vcp_ind_view")
+
+
+@vcp_bp.route("/india/clear-source", methods=["POST"])
+def vcp_ind_clear_source():
+    _clear_source("IND")
+    return redirect(url_for("vcp.vcp_ind_view"))
+
+
+@vcp_bp.route("/process-us", methods=["POST"])
+def vcp_process_us():
+    return _start_scan_from_request("US", "vcp.vcp_us_view")
+
+
+@vcp_bp.route("/us/clear-source", methods=["POST"])
+def vcp_us_clear_source():
+    _clear_source("US")
+    return redirect(url_for("vcp.vcp_us_view"))
+
+
+@vcp_bp.route("/restore-ind/<snapshot_file>", methods=["POST"])
+def vcp_restore_ind(snapshot_file):
+    safe      = os.path.basename(snapshot_file)
+    snap_path = os.path.join(SNAP_DIR, safe)
+    if not os.path.exists(snap_path):
+        return redirect(url_for("vcp.vcp_ind_view"))
+    try:
+        with open(snap_path) as f: payload = json.load(f)
+        with open(MARKET_CFG["IND"]["results_json"], 'w') as f: json.dump(payload, f)
+    except Exception:
+        pass
+    return redirect(url_for("vcp.vcp_ind_view", restored=1))
+
+
+@vcp_bp.route("/restore-us/<snapshot_file>", methods=["POST"])
+def vcp_restore_us(snapshot_file):
+    safe      = os.path.basename(snapshot_file)
+    snap_path = os.path.join(SNAP_DIR, safe)
+    if not os.path.exists(snap_path):
+        return redirect(url_for("vcp.vcp_us_view"))
+    try:
+        with open(snap_path) as f: payload = json.load(f)
+        with open(MARKET_CFG["US"]["results_json"], 'w') as f: json.dump(payload, f)
+    except Exception:
+        pass
+    return redirect(url_for("vcp.vcp_us_view", restored=1))
 
 
 @vcp_bp.route("/progress")

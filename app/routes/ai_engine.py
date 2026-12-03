@@ -1,34 +1,28 @@
 """
 ai_engine.py — Autonomous Market Intelligence Engine
-
-Key fixes vs original:
-  - CSRF: token sent in JSON body (body_csrf_token) so Flask-WTF validates it
-  - Market toggle: user sends market='IND'|'US'; .NS suffix only applied for IND
-  - Cache: uses ind_cache / us_cache instead of raw yf.Ticker().history()
-  - Model: gemini-2.5-flash (was gemini-2.0-flash despite the comment)
-  - Currency: ₹ for IND, $ for US
-  - Error handling: specific except blocks instead of one broad catch
-  - Prompt: asks AI to return primary_ticker WITHOUT any suffix (clean symbol)
-  - Portfolio context: action derived from directional_impact (unchanged logic)
+Uses OpenAI GPT-4o-mini for structured news analysis.
 """
 
 import os
 import json
 from datetime import datetime
+from dotenv import load_dotenv
+
+load_dotenv(override=True)
 
 from flask import Blueprint, render_template, jsonify, request
-from google import genai
-from google.genai import types
+from openai import OpenAI
+from app.extensions import csrf
 
 from app.services.market_data_cache import ind_cache, us_cache, latest_bar_date
 
 ai_engine_bp = Blueprint("ai_engine", __name__)
 
 # ── Constants ────────────────────────────────────────────────────────────────
-GEMINI_MODEL    = "gemini-2.5-flash"   # was gemini-2.0-flash despite the comment
-IND_BENCHMARK   = "^CRSLDX"
-US_BENCHMARK    = "^GSPC"
-PRICE_LOOKBACK  = 10                   # days for cache fetch (only need last 2 bars)
+OPENAI_MODEL  = "gpt-4o-mini"
+IND_BENCHMARK = "^CRSLDX"
+US_BENCHMARK  = "^GSPC"
+PRICE_LOOKBACK = 10
 
 
 # ── Dashboard route ──────────────────────────────────────────────────────────
@@ -41,14 +35,6 @@ def ai_engine_dashboard():
 # ── Helper: fetch last price from shared cache ───────────────────────────────
 
 def _get_price_from_cache(ticker: str, market: str) -> dict:
-    """
-    Fetch the two most recent closing prices from the shared SQLite cache.
-    Uses ind_cache for IND market, us_cache for US — no direct yfinance calls
-    per request (Memory #13).
-
-    Returns a dict with current_price, day_change, mapped_symbol, currency.
-    Returns an error dict on failure (never raises).
-    """
     cache  = ind_cache if market == "IND" else us_cache
     symbol = f"{ticker}.NS" if market == "IND" and not ticker.endswith(".NS") else ticker
 
@@ -61,16 +47,16 @@ def _get_price_from_cache(ticker: str, market: str) -> dict:
         if df is None or df.empty or "Close" not in df.columns:
             return {"mapped_symbol": symbol, "status": "No price data in cache — run a screener first to populate it"}
 
-        close       = df["Close"].dropna()
+        close = df["Close"].dropna()
         if len(close) < 1:
             return {"mapped_symbol": symbol, "status": "Insufficient price history"}
 
-        last_price  = round(float(close.iloc[-1]), 2)
-        prev_price  = round(float(close.iloc[-2]), 2) if len(close) > 1 else last_price
-        pct_change  = round(((last_price - prev_price) / prev_price) * 100, 2) if prev_price else 0.0
-        currency    = "₹" if market == "IND" else "$"
-        sign        = "+" if pct_change > 0 else ""
-        asof        = latest_bar_date(price_data)
+        last_price = round(float(close.iloc[-1]), 2)
+        prev_price = round(float(close.iloc[-2]), 2) if len(close) > 1 else last_price
+        pct_change = round(((last_price - prev_price) / prev_price) * 100, 2) if prev_price else 0.0
+        currency   = "₹" if market == "IND" else "$"
+        sign       = "+" if pct_change > 0 else ""
+        asof       = latest_bar_date(price_data)
 
         return {
             "mapped_symbol": symbol,
@@ -84,20 +70,18 @@ def _get_price_from_cache(ticker: str, market: str) -> dict:
         return {"mapped_symbol": ticker, "status": f"Cache lookup failed: {str(e)}"}
 
 
-# ── Gemini analysis ──────────────────────────────────────────────────────────
+# ── OpenAI analysis ──────────────────────────────────────────────────────────
 
-def _call_gemini(raw_news: str, market: str, api_key: str) -> dict:
-    """
-    Call Gemini to extract structured fields from raw news text.
-    Returns parsed JSON dict from the model.
-    Raises ValueError on bad JSON, RuntimeError on API failure.
-    """
+def _call_openai(raw_news: str, market: str, api_key: str) -> dict:
     market_ctx = "Indian NSE/BSE" if market == "IND" else "US NYSE/NASDAQ"
-    client     = genai.Client(api_key=api_key)
+    client = OpenAI(api_key=api_key)
 
-    prompt = f"""You are a financial news analysis engine specialising in {market_ctx} markets.
-Analyse the following news snippet and extract structured information.
-Return ONLY a valid raw JSON object — no Markdown, no backticks, no extra text.
+    system_prompt = (
+        f"You are a financial news analysis engine specialising in {market_ctx} markets. "
+        "Return ONLY valid raw JSON — no Markdown, no backticks, no extra text."
+    )
+
+    user_prompt = f"""Analyse the following news snippet and extract structured information.
 
 News: "{raw_news}"
 
@@ -114,43 +98,47 @@ Return this exact JSON structure:
 }}"""
 
     try:
-        response = client.models.generate_content(
-            model  = GEMINI_MODEL,
-            contents = prompt,
-            config   = types.GenerateContentConfig(
-                response_mime_type = "application/json"
-            )
+        response = client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user",   "content": user_prompt},
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.1,
+            max_tokens=512,
         )
     except Exception as e:
-        raise RuntimeError(f"Gemini API error: {e}") from e
+        raise RuntimeError(f"OpenAI API error: {e}") from e
 
+    raw_text = response.choices[0].message.content
     try:
-        return json.loads(response.text)
+        return json.loads(raw_text)
     except json.JSONDecodeError as e:
-        raise ValueError(f"Gemini returned invalid JSON: {e}. Raw: {response.text[:200]}") from e
+        raise ValueError(f"OpenAI returned invalid JSON: {e}. Raw: {raw_text[:200]}") from e
 
 
 # ── Fallback mock (no API key) ───────────────────────────────────────────────
 
 def _mock_response(market: str) -> dict:
     return {
-        "status":           "warning",
-        "note":             "GEMINI_API_KEY not set. Displaying demonstration data.",
-        "entity_target":    ["TITAN (NSE)", "NeuralGrid (Unlisted)"],
-        "sector":           "Technology / AI Infrastructure",
-        "event_type":       "M&A Acquisition",
+        "status":             "warning",
+        "note":               "OPENAI_API_KEY not set. Add it to your .env file. Displaying demonstration data.",
+        "entity_target":      ["TITAN (NSE)", "NeuralGrid (Unlisted)"],
+        "sector":             "Technology / AI Infrastructure",
+        "event_type":         "M&A Acquisition",
         "directional_impact": "+0.65 Bullish",
-        "time_horizon":     "Medium-Term Quarterly",
-        "confidence_score": "94%",
-        "reasoning":        "Acquisition of AI infrastructure expands cloud capabilities — historically re-rated positively by markets.",
-        "realtime_market_data": {"note": "Set GEMINI_API_KEY to fetch live data"},
+        "time_horizon":       "Medium-Term Quarterly",
+        "confidence_score":   "94%",
+        "reasoning":          "Acquisition of AI infrastructure expands cloud capabilities — historically re-rated positively by markets.",
+        "realtime_market_data": {"note": "Set OPENAI_API_KEY to fetch live data"},
         "portfolio_context": {
-            "action":           "ALLOCATE_BUY_ZONE",
-            "risk_check":       "PASSED",
-            "note":             "Demo mode — connect to real portfolio data for live exposure figures",
+            "action":     "ALLOCATE_BUY_ZONE",
+            "risk_check": "PASSED",
+            "note":       "Demo mode — connect to real portfolio data for live exposure figures",
         },
         "meta": {
-            "model":     GEMINI_MODEL,
+            "model":     OPENAI_MODEL,
             "market":    market,
             "processed": datetime.now().strftime("%d-%b-%Y %H:%M:%S"),
         }
@@ -160,13 +148,8 @@ def _mock_response(market: str) -> dict:
 # ── Main API endpoint ────────────────────────────────────────────────────────
 
 @ai_engine_bp.route("/api/v1/analyze-news", methods=["POST"])
+@csrf.exempt
 def analyze_news():
-    """
-    POST body (JSON):
-      news   : str   — raw news text
-      market : str   — 'IND' or 'US' (default 'IND')
-      csrf_token : str — Flask-WTF CSRF token
-    """
     try:
         payload  = request.get_json(silent=True) or {}
         raw_news = payload.get("news", "").strip()
@@ -178,15 +161,14 @@ def analyze_news():
         if not raw_news:
             return jsonify({"status": "error", "message": "No news text provided."}), 400
 
-        gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        openai_api_key = os.getenv("OPENAI_API_KEY", "").strip()
 
-        # ── No API key → return demonstration data ────────────────────────
-        if not gemini_api_key:
+        if not openai_api_key:
             return jsonify(_mock_response(market))
 
-        # ── Gemini analysis ───────────────────────────────────────────────
+        # ── OpenAI analysis ───────────────────────────────────────────────
         try:
-            parsed = _call_gemini(raw_news, market, gemini_api_key)
+            parsed = _call_openai(raw_news, market, openai_api_key)
         except (ValueError, RuntimeError) as e:
             return jsonify({"status": "error", "message": str(e)}), 502
 
@@ -222,7 +204,7 @@ def analyze_news():
                 "note":       "Connect to live portfolio data for real exposure figures",
             },
             "meta": {
-                "model":     GEMINI_MODEL,
+                "model":     OPENAI_MODEL,
                 "market":    market,
                 "processed": datetime.now().strftime("%d-%b-%Y %H:%M:%S"),
             }
@@ -231,5 +213,4 @@ def analyze_news():
         return jsonify(result)
 
     except Exception as e:
-        # Broad catch only at the outermost layer — specific errors handled above
         return jsonify({"status": "error", "message": f"Unexpected error: {str(e)}"}), 500

@@ -1,4 +1,4 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
 {% block title %}Momentum Entry Scanner{% endblock %}
 {% block content %}
 <style>
@@ -20,6 +20,8 @@
             <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🎯 Momentum Entry Scanner</h2>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2 gap-y-1">
                 <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_time|default('N/A') }}</span></span>
+                <span class="text-gray-300 dark:text-slate-700">|</span>
+                <span>Source: {{ source_name|default('None') }}</span>
                 {% if benchmark_label %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Benchmark: <span class="text-indigo-400">{{ benchmark_label }}</span></span>{% endif %}
                 {% if price_data_asof %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Price Data As Of: <span class="text-emerald-400">{{ price_data_asof }}</span></span>{% endif %}
                 {% if cache_hits is not none %}<span class="text-gray-300 dark:text-slate-700">|</span><span>💾 <span class="text-emerald-400">{{ cache_hits }} hits</span> · <span class="{% if yf_fetches > 0 %}text-amber-400{% else %}text-gray-400{% endif %}">{{ yf_fetches }} fresh</span></span>{% endif %}
@@ -64,22 +66,31 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" id="useDefault" name="use_default" value="0">
             <div class="flex-1 min-w-0">
-                <div id="dropzone" class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2.5 cursor-pointer hover:border-indigo-400 transition bg-gray-50/60 dark:bg-slate-800/40" onclick="document.getElementById('fileInput').click()">
-                    <input type="file" id="fileInput" name="file" accept=".csv,.xlsx,.xls" class="hidden">
-                    <span class="text-base shrink-0">📁</span>
-                    <span id="dzEmpty" class="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase">Drag &amp; Drop CSV / XLSX or click to browse</span>
-                    <span id="dzFilled" class="hidden items-center gap-2 flex-1 min-w-0">
-                        <span id="dzName" class="text-[10px] font-black text-blue-700 dark:text-blue-300 truncate"></span>
-                        <button type="button" onclick="clearDz(event)" class="ml-1 w-4 h-4 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 text-xs font-black">✕</button>
-                    </span>
-                </div>
-                <div class="mt-1.5 text-[9px] flex flex-wrap items-center gap-2">
+                <label id="csvDropZone" for="csvFileInput"
+                       class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl px-3 py-2.5 cursor-pointer transition group bg-gray-50/60 dark:bg-slate-800/40">
+                    <span class="text-base leading-none shrink-0">📁</span>
+                    <span class="text-[10px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">Choose CSV / XLSX</span>
+                    <span class="text-[10px] text-gray-400 dark:text-slate-500 hidden lg:inline shrink-0">or drag &amp; drop</span>
+                    <span id="fileNameDisplay" class="ml-auto text-[9px] font-bold text-gray-400 dark:text-slate-500 italic truncate">No file chosen — will use Nifty 500 default</span>
+                    <input type="file" id="csvFileInput" name="file" accept=".csv,.xlsx,.xls" class="hidden">
+                </label>
+
+                <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[9px]">
                     {% if is_default_source %}
-                    <span class="font-bold text-blue-500 uppercase">📊 Source: {{ default_label }}</span>
+                    <span class="font-bold text-blue-500 dark:text-blue-400 uppercase">📊 Source: {{ default_label }}</span>
                     {% else %}
                     <span class="font-bold text-green-600 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
-                    <button type="button" onclick="document.getElementById('useDefault').value='1';document.getElementById('scanForm').requestSubmit();" class="px-2 py-0.5 rounded-full border border-blue-200 text-blue-600 font-black uppercase hover:bg-blue-50 transition text-[9px]">📊 Use Default</button>
-                    <button type="button" onclick="if(confirm('Clear?'))document.getElementById('clearSrcForm').submit();" class="px-2 py-0.5 rounded-full border border-red-200 text-red-500 font-black uppercase hover:bg-red-50 transition text-[9px]">✕ Clear</button>
+                    <button type="button"
+                            onclick="document.getElementById('useDefault').value='1'; document.getElementById('scanForm').requestSubmit();"
+                            class="px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 font-black uppercase hover:bg-blue-50 dark:hover:bg-blue-500/10 transition"
+                            title="Run this scan against the built-in Nifty 500 default without clearing your pinned file">
+                        📊 Use Default
+                    </button>
+                    <button type="button"
+                            onclick="if(confirm('Clear uploaded file? Next scan will use Nifty 500 default.')) document.getElementById('clearSrcForm').submit();"
+                            class="px-2 py-0.5 rounded-full border border-red-200 dark:border-red-500/30 text-red-500 dark:text-red-400 font-black uppercase hover:bg-red-50 dark:hover:bg-red-500/10 transition">
+                        ✕ Clear
+                    </button>
                     {% endif %}
                 </div>
             </div>
@@ -106,7 +117,7 @@
     <!-- Results table -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-x-auto mb-8">
         <table id="scanTable" class="min-w-full text-left text-xs">
-            <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10">
+            <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
                     <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" data-sort="rank" data-type="num">Rank <span class="sort-arrow">▲</span></th>
                     <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400" data-sort="rdiff" data-type="num">Δ <span class="sort-arrow"></span></th>
@@ -120,9 +131,9 @@
                     <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Signal / Action</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
+            <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
                 {% for s in stocks %}
-                <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors"
+                <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20"
                     data-sym="{{ s.symbol|lower }}" data-rank="{{ s.rank }}"
                     data-rdiff="{{ s.rank_diff if s.rank_status != 'new' else 9999 }}"
                     data-rspct="{{ s.rs_percentile|default(0) }}" data-volratio="{{ s.max_vol_ratio|default(s.vol_ratio) }}"
@@ -142,7 +153,7 @@
                         {% else %}<span class="text-gray-300 dark:text-slate-600">— 0</span>{% endif %}
                     </td>
                     <td class="px-5 py-4 font-black text-indigo-700 dark:text-indigo-300">
-                        {{ s.symbol }}
+                        <a href="/analytics-chart-ind?symbol={{ s.symbol }}.NS" target="_blank" class="hover:underline hover:text-indigo-500 dark:hover:text-indigo-300 transition-colors">{{ s.symbol }}</a>
                         <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" class="p-1 text-slate-400 hover:text-indigo-600 rounded transition-colors" title="Copy">
                             <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                         </button>
@@ -159,7 +170,7 @@
                             {% endfor %}
                         </div>
                     </td>
-                    <td class="px-5 py-4 text-center font-black tabular-nums {% if s.max_vol_ratio|default(s.vol_ratio) >= 4 %}text-red-600 dark:text-red-400{% elif s.max_vol_ratio|default(s.vol_ratio) >= 3 %}text-amber-600 dark:text-amber-300{% else %}text-indigo-600 dark:text-indigo-300{% endif %}">
+                    <td class="px-5 py-4 text-center font-black tabular-nums {% if s.max_vol_ratio|default(s.vol_ratio) >= 4 %}text-emerald-600 dark:text-emerald-400{% elif s.max_vol_ratio|default(s.vol_ratio) >= 3 %}text-amber-600 dark:text-amber-300{% else %}text-indigo-600 dark:text-indigo-300{% endif %}">
                         {{ s.max_vol_ratio|default(s.vol_ratio) }}×
                     </td>
                     <td class="px-5 py-4 text-right tabular-nums font-bold {% if s.roc_21d >= 10 %}text-green-600 dark:text-emerald-400{% elif s.roc_21d >= 5 %}text-gray-700 dark:text-slate-200{% else %}text-gray-500 dark:text-slate-400{% endif %}">{{ s.roc_21d }}</td>
@@ -194,7 +205,7 @@
     <!-- Scan History -->
     <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
         <p class="px-4 py-2.5 text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest border-b border-gray-50 dark:border-slate-800">🕒 Last 5 Scans ({{ history|length }})</p>
-        <div class="divide-y divide-gray-50 dark:divide-slate-800">
+        <div class="divide-y divide-gray-200 dark:divide-slate-800">
             {% for entry in history %}
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[10px]">
                 <span class="font-black text-blue-500 dark:text-blue-400 uppercase whitespace-nowrap w-[130px] shrink-0">{{ entry.time }}</span>
@@ -206,7 +217,7 @@
                 {% if entry.snapshot_file %}
                 <form method="POST" action="{{ url_for('momentum_scan.restore_momentum_scanner', snapshot_file=entry.snapshot_file) }}" class="ml-auto shrink-0">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" onclick="return confirm('Restore this scan?');" class="text-[9px] font-black uppercase text-indigo-500 hover:text-white hover:bg-indigo-600 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-500/30 transition">↺ Restore</button>
+                    <button type="submit" onclick="return confirm('Restore this scan?');" class="inline-flex items-center gap-1 text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 tracking-wider transition whitespace-nowrap">🔄 Restore</button>
                 </form>
                 {% endif %}
             </div>
@@ -270,14 +281,38 @@ document.getElementById('scanForm').addEventListener('submit',function(e){
 });
 {% if is_scanning %}setScanning(true);pollProgress();{% endif %}
 
-// Dropzone
-const fi=document.getElementById('fileInput'),dz=document.getElementById('dropzone');
-const dze=document.getElementById('dzEmpty'),dzf=document.getElementById('dzFilled'),dzn=document.getElementById('dzName');
-fi.addEventListener('change',()=>{if(fi.files.length){dzn.textContent=fi.files[0].name;dze.classList.add('hidden');dzf.classList.remove('hidden');dzf.classList.add('flex');}});
-function clearDz(e){e.stopPropagation();fi.value='';dzf.classList.add('hidden');dzf.classList.remove('flex');dze.classList.remove('hidden');}
-['dragenter','dragover'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.add('border-indigo-400');}));
-['dragleave','drop'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.remove('border-indigo-400');}));
-dz.addEventListener('drop',e=>{const f=e.dataTransfer.files;if(f.length){fi.files=f;dzn.textContent=f[0].name;dze.classList.add('hidden');dzf.classList.remove('hidden');dzf.classList.add('flex');}});
+function updateFileName(input) {
+    const display = document.getElementById('fileNameDisplay');
+    if (input.files.length > 0) {
+        display.textContent = input.files[0].name;
+        display.classList.remove('italic', 'text-gray-400', 'dark:text-slate-500');
+        display.classList.add('text-blue-600', 'font-bold');
+    } else {
+        display.textContent = 'No file chosen — will use Nifty 500 default';
+        display.classList.add('italic', 'text-gray-400', 'dark:text-slate-500');
+        display.classList.remove('text-blue-600', 'font-bold');
+    }
+}
+
+(function setupCsvDropZone() {
+    const zone  = document.getElementById('csvDropZone');
+    const input = document.getElementById('csvFileInput');
+    if (!zone || !input) return;
+    input.addEventListener('change', () => updateFileName(input));
+    ['dragover', 'dragleave', 'drop'].forEach(evt => {
+        zone.addEventListener(evt, e => e.preventDefault());
+    });
+    zone.addEventListener('dragover', () => zone.classList.add('border-blue-400'));
+    zone.addEventListener('dragleave', () => zone.classList.remove('border-blue-400'));
+    zone.addEventListener('drop', e => {
+        zone.classList.remove('border-blue-400');
+        const dt = e.dataTransfer;
+        if (dt && dt.files && dt.files.length) {
+            input.files = dt.files;
+            updateFileName(input);
+        }
+    });
+})();
 
 // Sort
 let ck='rank',cd=1;

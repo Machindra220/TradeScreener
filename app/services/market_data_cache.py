@@ -35,7 +35,7 @@ DESIGN PRINCIPLES
   (not just at import). If the .db file is deleted while the app runs, the
   next call transparently rebuilds an empty-but-valid database and re-fetches
   from yfinance — the app never crashes with "no such table".
-- Daily backup before the first refresh of each calendar day (last 5 kept).
+- Weekly backup once per ISO calendar week (last 3 kept). Data accumulates in the live DB every day — no daily copies.
 - progress_callback(index, total, symbol) wired through get_price_history_bulk
   so the caller's progress bar moves during the fetch, not after it.
 """
@@ -58,7 +58,7 @@ from zoneinfo import ZoneInfo   # stdlib ≥ 3.9; no pip install needed
 _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 DATA_DIR   = os.path.join(_PROJECT_ROOT, 'data', 'market_cache')
 BACKUP_DIR = os.path.join(DATA_DIR, 'backups')
-BACKUP_LIMIT = 5
+BACKUP_LIMIT = 3   # keep last 3 weekly backups per DB
 INTRADAY_MAX_DAYS = 729  # Yahoo hard-cap for intraday history
 
 # ── Market close times (timezone-aware) ─────────────────────────────────────
@@ -139,24 +139,41 @@ class MarketCache:
     # ------------------------------------------------------------------
 
     def backup_if_needed(self):
-        today = date.today().isoformat()
-        tag   = f"{os.path.splitext(os.path.basename(self.db_path))[0]}_{today}"
-        marker = os.path.join(BACKUP_DIR, f".backed_up_{tag}")
+        """
+        Create a weekly backup of the DB — once per ISO calendar week (Monday–Sunday).
+        The live DB is never replaced; data accumulates in it every day as usual.
+        Only one backup is made per week regardless of how many scans run that week.
+        Old backups beyond BACKUP_LIMIT are pruned automatically.
+        """
+        today     = date.today()
+        iso_year, iso_week, _ = today.isocalendar()
+        stem      = os.path.splitext(os.path.basename(self.db_path))[0]
+        week_tag  = f"{stem}_{iso_year}W{iso_week:02d}"
+        marker    = os.path.join(BACKUP_DIR, f".backed_up_{week_tag}")
         if os.path.exists(marker):
-            return
+            return   # already backed up this week
         if os.path.exists(self.db_path):
-            shutil.copy2(self.db_path, os.path.join(BACKUP_DIR, f"{tag}.db"))
+            shutil.copy2(self.db_path, os.path.join(BACKUP_DIR, f"{week_tag}.db"))
             self._prune_backups()
         open(marker, 'w').close()
+        # Also clean up any old daily-format marker files left from the previous scheme
+        for fn in os.listdir(BACKUP_DIR):
+            if fn.startswith(f".backed_up_{stem}_") and not ("W" in fn):
+                try: os.remove(os.path.join(BACKUP_DIR, fn))
+                except OSError: pass
 
     def _prune_backups(self):
         stem = os.path.splitext(os.path.basename(self.db_path))[0]
-        files = sorted(
+        db_files = sorted(
             (f for f in os.listdir(BACKUP_DIR) if f.startswith(stem) and f.endswith('.db')),
             reverse=True
         )
-        for old in files[BACKUP_LIMIT:]:
-            try: os.remove(os.path.join(BACKUP_DIR, old))
+        for old_db in db_files[BACKUP_LIMIT:]:
+            try: os.remove(os.path.join(BACKUP_DIR, old_db))
+            except OSError: pass
+            # Remove matching marker file if it exists
+            marker = os.path.join(BACKUP_DIR, f".backed_up_{old_db[:-3]}")
+            try: os.remove(marker)
             except OSError: pass
 
     def restore_latest_backup(self):
@@ -424,12 +441,14 @@ class MarketCache:
             existing_last_date = meta[0] if meta else None
             attempt, done = 0, False
 
+            did_fetch = False
             while attempt <= max_retries and not done:
                 try:
                     fresh = self._fetch_from_yfinance(symbol, interval, existing_last_date)
                     if fresh is not None and not fresh.empty:
                         self._store(symbol, interval, fresh)
                         report["fetched"] += 1
+                        did_fetch = True
                     else:
                         report["from_cache"] += 1
                     done = True
@@ -443,7 +462,9 @@ class MarketCache:
                         time.sleep(base_delay * attempt + random.uniform(0, 0.3))
 
             results[symbol] = self._read_cached(symbol, interval, lookback_days)
-            time.sleep(0.15)  # pacing — avoids per-minute throttle across a large universe
+            # Only pace after a real network fetch — cache hits need no delay
+            if did_fetch:
+                time.sleep(0.15)
 
         if progress_callback:
             progress_callback(total, total, "")
@@ -521,6 +542,34 @@ class MarketCache:
                           if os.path.exists(self.db_path) else 0,
         }
 
+    def get_latest_prices(self, symbols):
+        """Return {symbol: latest_close} for each symbol in the list.
+
+        Looks up the most recent '1d' close in the cache — no network call.
+        Symbols not found in the cache are omitted from the result dict.
+        For IND market, tries both bare symbol and symbol + '.NS' suffix so
+        callers don't need to know which format is stored.
+        """
+        if not symbols:
+            return {}
+        result = {}
+        with self._get_conn() as conn:
+            for sym in symbols:
+                candidates = [sym]
+                if self.market == "IND" and not sym.endswith(".NS"):
+                    candidates.append(sym + ".NS")
+                for candidate in candidates:
+                    row = conn.execute(
+                        "SELECT close FROM price_history "
+                        "WHERE symbol = ? AND interval = '1d' "
+                        "ORDER BY date DESC LIMIT 1",
+                        (candidate,)
+                    ).fetchone()
+                    if row:
+                        result[sym] = round(row[0], 2)
+                        break
+        return result
+
 
 # ---------------------------------------------------------------------------
 # Pre-built market instances
@@ -559,3 +608,8 @@ def restore_latest_backup():
 
 def cache_stats():
     return ind_cache.cache_stats()
+
+def get_latest_prices(symbols, market="IND"):
+    """Return {symbol: latest_close} from the appropriate cache (no network call)."""
+    cache = us_cache if market.upper() == "US" else ind_cache
+    return cache.get_latest_prices(symbols)

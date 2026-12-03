@@ -1,9 +1,10 @@
 import os
 import json
 import threading
+import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta
-from flask import Blueprint, render_template, request, session, jsonify, redirect, url_for
+from flask import Blueprint, render_template, request, jsonify, redirect, url_for
 
 from app.services.market_data_cache import ind_cache, latest_bar_date  # shared IND SQLite cache
 
@@ -21,6 +22,7 @@ os.makedirs(SNAPSHOT_DIR, exist_ok=True)
 
 RESULTS_JSON = os.path.join(UPLOAD_FOLDER, 'volar_results_ind_adaptive.json')
 HISTORY_JSON = os.path.join(UPLOAD_FOLDER, 'scan_history_ind_adaptive.json')
+LAST_CSV_CONFIG = os.path.join(UPLOAD_FOLDER, 'last_csv_path.json')
 
 # How many past scans to keep browsable/restorable
 HISTORY_LIMIT = 5
@@ -50,6 +52,39 @@ REQUIRED_NUMERIC_FIELDS = ['rs_3m', 'rs_6m', 'volar_3m', 'volar_6m']
 # whose DataFrames arrive as MultiIndex (the common case from yf.download)
 # crash silently on stock_df['Close'] and are skipped entirely.
 # ---------------------------------------------------------------------------
+
+def _get_active_source():
+    """Returns (filepath, display_name, is_default)."""
+    if os.path.exists(LAST_CSV_CONFIG):
+        try:
+            with open(LAST_CSV_CONFIG, 'r') as f:
+                cfg = json.load(f)
+            fp   = cfg.get('path', '')
+            name = cfg.get('name', os.path.basename(fp))
+            if fp and os.path.exists(fp):
+                return fp, name, False
+        except (json.JSONDecodeError, OSError):
+            pass
+    return DEFAULT_ADP_CSV, DEFAULT_ADP_LABEL, True
+
+
+def read_symbols_file(filepath):
+    ext = os.path.splitext(filepath)[1].lower()
+    if ext in ('.xlsx', '.xls'):
+        df = pd.read_excel(filepath)
+    else:
+        try:
+            df = pd.read_csv(filepath, encoding='utf-8-sig')
+        except UnicodeDecodeError:
+            df = pd.read_csv(filepath, encoding='latin-1')
+    df.columns = [str(c).lstrip('﻿ï»¿').strip() for c in df.columns]
+    col_map = {c.lower(): c for c in df.columns}
+    found = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
+    if found is None:
+        raise ValueError(f"File must have a Symbol or Ticker column. Found: {', '.join(df.columns.tolist())}")
+    symbols = [str(s).strip().upper().replace('.NS', '') for s in df[found].dropna().unique()]
+    return [s for s in symbols if s]
+
 
 def _normalise_df(df, sym=None):
     if df is None or df.empty:
@@ -203,6 +238,58 @@ def is_volar_adaptive_ind(symbol, idx_close, stock_df):
         rs_6m = round((1 + perf_6m) / (1 + idx_perf_6m) - 1, 4) if (1 + idx_perf_6m) != 0 else None
         volar_6m = compute_volar(close.iloc[-LB_6M:])
 
+        # RS slope: linear regression of RS line (stock/benchmark ratio) over 15 days.
+        # Normalized by mean RS so the slope is comparable across stocks.
+        # Positive = RS line trending up; negative = trending down.
+        LB_SLOPE = 15
+        rs_slope = 0.0
+        if len(close) >= LB_SLOPE:
+            rs_line = close.iloc[-LB_SLOPE:].values / idx_aligned.iloc[-LB_SLOPE:].values
+            x       = np.arange(LB_SLOPE, dtype=float)
+            slope_raw = np.polyfit(x, rs_line, 1)[0]
+            mean_rs   = rs_line.mean()
+            rs_slope  = round(float(slope_raw / mean_rs * 100), 4) if mean_rs > 0 else 0.0
+
+        # RS trend signals — intra-scan 2-point comparisons (supplementary to slope)
+        # rs_rising_1m : RS today vs 20 trading days ago (used for "🔥 Slope ↑ & 1M Rising" chip)
+        rs_rising_2w = rs_slope > 0   # kept for Weinstein preset compatibility
+        rs_rising_1m = False
+        if len(close) >= LB_3M + 20:
+            curr_20d_ago    = close.iloc[-20]
+            start_3m_20d    = close.iloc[-(LB_3M + 20)]
+            idx_20d_ago     = idx_aligned.iloc[-20]
+            idx_start_20d   = idx_aligned.iloc[-(LB_3M + 20)]
+            if float(idx_start_20d) > 0 and float(idx_20d_ago) > 0:
+                p_now  = (curr                 / float(start_3m))    - 1
+                ip_now = (idx_curr              / float(idx_start_3m)) - 1
+                rs_now_v = (1 + p_now) / (1 + ip_now) - 1 if (1 + ip_now) != 0 else None
+                p_20d  = (float(curr_20d_ago)   / float(start_3m_20d))   - 1
+                ip_20d = (float(idx_20d_ago)    / float(idx_start_20d))  - 1
+                rs_20d = (1 + p_20d) / (1 + ip_20d) - 1 if (1 + ip_20d) != 0 else None
+                if rs_now_v is not None and rs_20d is not None:
+                    rs_rising_1m = rs_now_v > rs_20d
+
+        # RVOL: today's volume vs 20-day avg
+        # vol_expanding: avg of last 10 days > avg of prior 10 days (Weinstein volume trend)
+        rvol = 0.0
+        vol_expanding = False
+        if 'Volume' in stock_df.columns:
+            vol_series = stock_df['Volume'].dropna()
+            if len(vol_series) >= 21:
+                avg_vol = float(vol_series.iloc[-21:-1].mean())
+                today_vol = float(vol_series.iloc[-1])
+                rvol = round(today_vol / avg_vol, 2) if avg_vol > 0 else 0.0
+            if len(vol_series) >= 20:
+                avg_vol_recent = float(vol_series.iloc[-10:].mean())
+                avg_vol_prior  = float(vol_series.iloc[-20:-10].mean())
+                vol_expanding = avg_vol_prior > 0 and avg_vol_recent > avg_vol_prior
+
+        # Close-to-High %: buying pressure at close
+        close_to_high_pct = 0.0
+        if 'High' in stock_df.columns:
+            day_high = float(stock_df['High'].iloc[-1])
+            close_to_high_pct = round((float(curr) / day_high) * 100, 1) if day_high > 0 else 0.0
+
         result = {
             "symbol": symbol.replace(".NS", ""),
             "price": round(float(curr), 2),
@@ -212,6 +299,12 @@ def is_volar_adaptive_ind(symbol, idx_close, stock_df):
             "rs_6m": rs_6m,
             "volar_6m": volar_6m,
             "perf_6m": round(perf_6m * 100, 2),
+            "rvol": rvol,
+            "rs_slope": rs_slope,
+            "rs_rising_2w": rs_rising_2w,
+            "rs_rising_1m": rs_rising_1m,
+            "vol_expanding": vol_expanding,
+            "close_to_high_pct": close_to_high_pct,
         }
 
         # Any stock that still comes out with a NaN/None in a required field
@@ -257,6 +350,13 @@ def _normalize_stock(s):
     s.setdefault('rs3_bars', [])
     s.setdefault('rs6_bars', [])
     s.setdefault('rank_delta', None)
+    s.setdefault('rvol', 0.0)
+    s.setdefault('rs_slope', 0.0)
+    s.setdefault('rs_rising_2w', False)
+    s.setdefault('rs_rising_1m', False)
+    s.setdefault('vol_expanding', False)
+    s.setdefault('close_to_high_pct', 0.0)
+    s.setdefault('nd_score', 0.0)
     return s
 
 
@@ -335,6 +435,15 @@ def run_scan(symbols, source_name):
         df['rs3_pct'] = df['rs_3m'].rank(pct=True).mul(100).round(0).fillna(0).astype(int)
         df['rs6_pct'] = df['rs_6m'].rank(pct=True).mul(100).round(0).fillna(0).astype(int)
 
+        # Custom ND Score (0–100) for Volar screener:
+        # Uses VOLAR 3M instead of 52W gap, and weights RS %tile + RVOL + VOLAR
+        rvol_cap   = df['rvol'].clip(upper=4.0)
+        volar_norm = df['volar_3m'].clip(lower=0, upper=10) / 10  # normalize 0-10 scale to 0-1
+        rs_score   = df['rs3_pct'] * 0.35          # 35 pts — RS momentum
+        rvol_score = (rvol_cap / 4.0) * 35         # 35 pts — institutional conviction
+        volar_score = volar_norm * 30              # 30 pts — quality of move (VOLAR)
+        df['nd_score'] = (rs_score + rvol_score + volar_score).round(1).clip(upper=100)
+
         # --- TREND TRACKING LOGIC ---
         # Sort by 3M RS ratio (strongest relative performers first) and assign
         # rank BEFORE injecting history, since rank_delta needs the rank that
@@ -366,8 +475,11 @@ def run_scan(symbols, source_name):
             row['vol_h']  = (h['vol_h']  + [row['volar_3m']])[-5:]
             row['perf_h'] = (h['perf_h'] + [row['perf_3m']])[-5:]
             row['rank_h'] = (h.get('rank_h', []) + [row['rank']])[-5:]
-            row['rs3_up'] = len(row['rs3_h']) > 1 and all(x < y for x, y in zip(row['rs3_h'], row['rs3_h'][1:]))
-            row['rs6_up'] = len(row['rs6_h']) > 1 and all(x < y for x, y in zip(row['rs6_h'], row['rs6_h'][1:]))
+            # Rising = latest scan's percentile strictly improved vs the previous scan.
+            # Uses > (not >=) so that same-day re-scans (identical percentile ranks)
+            # don't mark every stock as rising. Only the most-recent pair is checked.
+            row['rs3_up'] = len(row['rs3_h']) >= 2 and row['rs3_h'][-1] > row['rs3_h'][-2]
+            row['rs6_up'] = len(row['rs6_h']) >= 2 and row['rs6_h'][-1] > row['rs6_h'][-2]
             # Single-scan rank movement vs the immediately preceding scan only
             # (not a 5-scan streak) — a faster, noisier "mover" signal meant to
             # complement rs3_up/rs6_up, not replace them. Positive = moved up
@@ -441,6 +553,11 @@ def run_scan(symbols, source_name):
     _set_progress(active=False, stage="done", current_symbol="")
 
 
+@volar_ind_adaptive_bp.route("/adaptive-screener-guide")
+def adaptive_screener_guide():
+    return render_template("adaptive_screener_guide_view.html")
+
+
 @volar_ind_adaptive_bp.route("/volar-ind-adaptive", methods=["GET", "POST"])
 def volar_ind_process():
     if request.method == "POST":
@@ -458,47 +575,25 @@ def volar_ind_process():
             save_filename = f"uploaded_adaptive_ind_tickers{ext}"
             filepath      = os.path.join(UPLOAD_FOLDER, save_filename)
             file.save(filepath)
-            session['last_uploaded_csv_ind'] = filepath
-            session['last_filename_ind'] = filename
-            session.modified = True
-
-        if use_default:
-            # Explicit default chosen — bypass session-pinned file
-            saved_path  = DEFAULT_ADP_CSV
-            source_name = DEFAULT_ADP_LABEL
-            # Also clear session pin so subsequent runs also use default
-            session.pop('last_uploaded_csv_ind', None)
-            session.pop('last_filename_ind', None)
-            session.modified = True
+            with open(LAST_CSV_CONFIG, 'w') as f:
+                json.dump({'path': filepath, 'name': filename}, f)
+            source_path, source_name = filepath, filename
+        elif use_default:
+            source_path, source_name = DEFAULT_ADP_CSV, DEFAULT_ADP_LABEL
         else:
-            saved_path  = session.get('last_uploaded_csv_ind')
-            source_name = session.get('last_filename_ind', 'Unknown')
+            source_path, source_name, _ = _get_active_source()
 
-        if not saved_path or not os.path.exists(saved_path):
+        if not source_path or not os.path.exists(source_path):
             err = (f"Default file not found: {DEFAULT_ADP_CSV}. "
-                   f"Please place nifty_500.csv in data/ or upload a custom file.")
+                   f"Please place nifty_500.csv in the data/ folder or upload a custom CSV.")
             _set_progress(active=False, stage="error", error=err)
             return redirect(url_for('volar_ind_adaptive_bp.volar_ind_process'))
 
-        ext_saved = os.path.splitext(saved_path)[1].lower()
         try:
-            if ext_saved in ('.xlsx', '.xls'):
-                df_input = pd.read_excel(saved_path)
-            else:
-                df_input = pd.read_csv(saved_path)
+            symbols = read_symbols_file(source_path)
         except Exception as e:
             _set_progress(active=False, stage="error", error=f"Could not read file: {e}")
             return redirect(url_for('volar_ind_adaptive_bp.volar_ind_process'))
-
-        col_map  = {c.lower(): c for c in df_input.columns}
-        col_name = next((col_map[k] for k in ('symbol', 'ticker', 'symbols', 'tickers') if k in col_map), None)
-        if col_name is None:
-            _set_progress(active=False, stage="error",
-                          error=f"File must have a Symbol or Ticker column. Found: {', '.join(df_input.columns.tolist())}")
-            return redirect(url_for('volar_ind_adaptive_bp.volar_ind_process'))
-
-        raw_symbols = (str(s).strip().upper() for s in df_input[col_name].dropna().unique())
-        symbols = [s.replace('.NS', '') for s in raw_symbols if str(s).strip()]
 
         thread = threading.Thread(target=run_scan, args=(symbols, source_name), daemon=True)
         thread.start()
@@ -533,8 +628,8 @@ def volar_ind_process():
     progress = _get_progress()
     is_scanning = progress["active"] or request.args.get('scanning') == '1'
 
-    active_file      = session.get('last_filename_ind')
-    is_default_source = not bool(active_file)
+    _, active_source_name, is_default_source = _get_active_source()
+    active_file = None if is_default_source else active_source_name
 
     return render_template(
         "stage2_adaptive_volar_ind_scr.html",
@@ -562,10 +657,12 @@ def volar_ind_process():
 
 @volar_ind_adaptive_bp.route("/volar-ind-adaptive/clear-source", methods=["POST"])
 def volar_ind_clear_source():
-    """Remove the pinned CSV from session so the next scan uses Nifty 500 default."""
-    session.pop('last_uploaded_csv_ind', None)
-    session.pop('last_filename_ind', None)
-    session.modified = True
+    """Remove the pinned CSV so the next scan uses Nifty 500 default."""
+    try:
+        if os.path.exists(LAST_CSV_CONFIG):
+            os.remove(LAST_CSV_CONFIG)
+    except OSError:
+        pass
     return redirect(url_for('volar_ind_adaptive_bp.volar_ind_process'))
 
 

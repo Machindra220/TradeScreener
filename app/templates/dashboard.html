@@ -1,4 +1,4 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 
@@ -10,14 +10,69 @@
         </h2>
         
         <div class="flex flex-wrap justify-left gap-4 mt-6">
-            <div class="bg-white dark:bg-slate-900 px-6 py-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
-                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Open Trades</p>
+            <!-- Open Trades -->
+            <div class="bg-white dark:bg-slate-900 px-6 py-4 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm dark:shadow-none">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-500 mb-1">Open Trades</p>
                 <p class="text-xl font-black text-gray-900 dark:text-white">{{ open_trade_count }}</p>
             </div>
-            <div class="bg-white dark:bg-slate-900 px-6 py-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
-                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Total Invested (Open)</p>
-                <p class="text-xl font-black text-emerald-600 dark:text-emerald-400">₹{{ "%.2f"|format(total_invested) }}</p>
+
+            {% if has_ind_trades %}
+            <!-- INR Cards — orange-accented left border -->
+            <div class="bg-white dark:bg-slate-900 px-6 py-4 rounded-2xl border border-orange-200 dark:border-orange-800/50 border-l-4 border-l-orange-400 shadow-sm dark:shadow-none">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-500 mb-1">Invested <span class="text-orange-500">₹</span></p>
+                <p class="text-xl font-black text-gray-900 dark:text-white">₹{{ "%.2f"|format(total_invested_ind) }}</p>
             </div>
+            <div class="bg-white dark:bg-slate-900 px-6 py-4 rounded-2xl border border-orange-200 dark:border-orange-800/50 border-l-4 border-l-orange-400 shadow-sm dark:shadow-none">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-500 mb-1">Unrealized P&L <span class="text-orange-500">₹</span></p>
+                {% if has_live_prices_ind %}
+                    <p class="text-xl font-black {% if total_unrealized_pnl_ind >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-red-500 dark:text-red-400{% endif %}">
+                        {% if total_unrealized_pnl_ind >= 0 %}+{% endif %}₹{{ "%.2f"|format(total_unrealized_pnl_ind) }}
+                    </p>
+                {% else %}
+                    <p class="text-xl font-black text-gray-400 dark:text-slate-500">—</p>
+                    <p class="text-[10px] text-gray-400 dark:text-slate-500 mt-0.5">No live prices</p>
+                {% endif %}
+            </div>
+            <div class="bg-white dark:bg-slate-900 px-6 py-4 rounded-2xl border border-orange-200 dark:border-orange-800/50 border-l-4 border-l-orange-400 shadow-sm dark:shadow-none">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-500 mb-1">P&L % <span class="text-orange-500">₹</span></p>
+                {% if has_live_prices_ind %}
+                    <p class="text-xl font-black {% if total_pnl_pct_ind >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-red-500 dark:text-red-400{% endif %}">
+                        {% if total_pnl_pct_ind >= 0 %}+{% endif %}{{ "%.2f"|format(total_pnl_pct_ind) }}%
+                    </p>
+                {% else %}
+                    <p class="text-xl font-black text-gray-400 dark:text-slate-500">—</p>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if has_us_trades %}
+            <!-- USD Cards — blue-accented left border -->
+            <div class="bg-white dark:bg-slate-900 px-6 py-4 rounded-2xl border border-blue-200 dark:border-blue-800/50 border-l-4 border-l-blue-500 shadow-sm dark:shadow-none">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-500 mb-1">Invested <span class="text-blue-500">$</span></p>
+                <p class="text-xl font-black text-gray-900 dark:text-white">${{ "%.2f"|format(total_invested_us) }}</p>
+            </div>
+            <div class="bg-white dark:bg-slate-900 px-6 py-4 rounded-2xl border border-blue-200 dark:border-blue-800/50 border-l-4 border-l-blue-500 shadow-sm dark:shadow-none">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-500 mb-1">Unrealized P&L <span class="text-blue-500">$</span></p>
+                {% if has_live_prices_us %}
+                    <p class="text-xl font-black {% if total_unrealized_pnl_us >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-red-500 dark:text-red-400{% endif %}">
+                        {% if total_unrealized_pnl_us >= 0 %}+{% endif %}${{ "%.2f"|format(total_unrealized_pnl_us) }}
+                    </p>
+                {% else %}
+                    <p class="text-xl font-black text-gray-400 dark:text-slate-500">—</p>
+                    <p class="text-[10px] text-gray-400 dark:text-slate-500 mt-0.5">No live prices</p>
+                {% endif %}
+            </div>
+            <div class="bg-white dark:bg-slate-900 px-6 py-4 rounded-2xl border border-blue-200 dark:border-blue-800/50 border-l-4 border-l-blue-500 shadow-sm dark:shadow-none">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-500 mb-1">P&L % <span class="text-blue-500">$</span></p>
+                {% if has_live_prices_us %}
+                    <p class="text-xl font-black {% if total_pnl_pct_us >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-red-500 dark:text-red-400{% endif %}">
+                        {% if total_pnl_pct_us >= 0 %}+{% endif %}{{ "%.2f"|format(total_pnl_pct_us) }}%
+                    </p>
+                {% else %}
+                    <p class="text-xl font-black text-gray-400 dark:text-slate-500">—</p>
+                {% endif %}
+            </div>
+            {% endif %}
         </div>
     </div>
 
@@ -37,20 +92,78 @@
           <span class="mr-2 text-sm">+</span> Add New Trade
         </a>
 
-        <form method="get" action="{{ url_for('trades.dashboard') }}" class="flex items-center gap-2">
-            <select name="strategy_tag"
-                    class="px-4 py-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-gray-900 dark:text-slate-100 rounded-xl text-xs font-bold outline-none cursor-pointer">
-                <option value="">All Strategies</option>
-                {% for opt in ["Top-Performers", "VCP", "Delivery Surge", "Earnings", "Breakout", "No Strategy"] %}
-                    <option value="{{ opt }}">{{ opt }}</option>
-                {% endfor %}
-            </select>
-            <button type="submit" class="p-2.5 bg-gray-900 dark:bg-slate-700 text-white rounded-xl hover:bg-black dark:hover:bg-slate-600 transition shadow-md">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L14 13.414V19a1 1 0 01-.447.894l-4 2.5A1 1 0 019 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
-                </svg>
+        <div class="flex items-center gap-2 flex-wrap">
+            <form method="get" action="{{ url_for('trades.dashboard') }}" class="flex items-center gap-2">
+                <select name="market"
+                        onchange="this.form.submit()"
+                        class="px-4 py-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-gray-900 dark:text-slate-100 rounded-xl text-xs font-bold outline-none cursor-pointer">
+                    <option value="">All Markets</option>
+                    <option value="India" {% if market_filter == 'India' %}selected{% endif %}>🇮🇳 India</option>
+                    <option value="US" {% if market_filter == 'US' %}selected{% endif %}>🇺🇸 US</option>
+                </select>
+                <select name="strategy_tag"
+                        class="px-4 py-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-gray-900 dark:text-slate-100 rounded-xl text-xs font-bold outline-none cursor-pointer">
+                    <option value="">All Strategies</option>
+                    {% for s in strategies %}
+                        <option value="{{ s.name }}" {% if strategy_filter == s.name %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="p-2.5 bg-gray-900 dark:bg-slate-700 text-white rounded-xl hover:bg-black dark:hover:bg-slate-600 transition shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L14 13.414V19a1 1 0 01-.447.894l-4 2.5A1 1 0 019 21v-7.586L3.293 6.707A1 1 0 013 6V4z" />
+                    </svg>
+                </button>
+            </form>
+            <!-- Manage Strategies Button -->
+            <button onclick="document.getElementById('strategiesModal').classList.remove('hidden')"
+                    class="px-4 py-2 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition">
+                ⚙ Manage Strategies
             </button>
-        </form>
+        </div>
+
+        <!-- Strategies Modal -->
+        <div id="strategiesModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-2xl w-full max-w-md mx-4 p-6">
+                <div class="flex items-center justify-between mb-5">
+                    <h3 class="text-sm font-black uppercase tracking-widest text-indigo-700 dark:text-indigo-300">Manage Strategies</h3>
+                    <button onclick="document.getElementById('strategiesModal').classList.add('hidden')"
+                            class="text-gray-400 hover:text-gray-700 dark:hover:text-white text-lg font-bold leading-none">✕</button>
+                </div>
+
+                <!-- Add New Strategy -->
+                <form method="POST" action="{{ url_for('trades.add_strategy') }}" class="flex gap-2 mb-5">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="text" name="strategy_name" placeholder="New strategy name…"
+                           required maxlength="50"
+                           class="flex-1 px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button type="submit"
+                            class="px-4 py-2 bg-indigo-600 text-white text-xs font-black rounded-xl hover:bg-indigo-700 transition">
+                        + Add
+                    </button>
+                </form>
+
+                <!-- Existing Strategies List -->
+                {% if strategies %}
+                    <ul class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                        {% for s in strategies %}
+                        <li class="flex items-center justify-between bg-gray-50 dark:bg-slate-800 px-3 py-2 rounded-xl">
+                            <span class="text-xs font-bold text-gray-800 dark:text-slate-200">{{ s.name }}</span>
+                            <form method="POST" action="{{ url_for('trades.delete_strategy', strategy_id=s.id) }}"
+                                  onsubmit="return confirm('Remove strategy: ' + {{ s.name | tojson }} + '?')">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit"
+                                        class="text-red-500 hover:text-red-700 dark:hover:text-red-400 text-xs font-bold px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 transition">
+                                    Remove
+                                </button>
+                            </form>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-xs text-gray-400 dark:text-slate-500 italic text-center py-4">No strategies yet. Add one above.</p>
+                {% endif %}
+            </div>
+        </div>
     </div>
 
     <!-- 📊 Trades Table -->
@@ -58,21 +171,40 @@
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
         <div class="overflow-x-auto">
           <table class="min-w-full text-left text-xs">
-            <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
+            <thead class="bg-slate-200 dark:bg-slate-800 border-b-2 border-slate-300 dark:border-slate-700 text-gray-700 dark:text-slate-300 font-black uppercase text-[10px] tracking-widest">
               <tr>
-                <th class="px-6 py-4">Stock<br><span class="text-[9px] font-normal text-gray-400">Strategy</span></th>
-                <th class="px-6 py-4">Qty</th>
-                <th class="px-6 py-4 text-center">Avg Price<br><span class="text-[9px] font-normal text-gray-400">Entry Date</span></th>
-                <th class="px-6 py-4">Exited Qty</th>
-                <th class="px-6 py-4">Invested</th>
-                <th class="px-6 py-4">Realized PnL</th>
-                <th class="px-6 py-4">Note</th>
-                <th class="px-6 py-4">Actions</th>
+                <th class="px-6 py-3.5 text-left font-black uppercase text-gray-800 dark:text-slate-200">
+                  Stock<br><span class="text-[9px] font-semibold text-gray-500 dark:text-slate-400 normal-case tracking-normal">Strategy</span>
+                </th>
+                <th class="px-6 py-3.5 text-left font-black uppercase text-gray-800 dark:text-slate-200" title="Open quantity held">
+                  Qty
+                </th>
+                <th class="px-6 py-3.5 text-center font-black uppercase text-gray-800 dark:text-slate-200" title="Average buy price / Entry date">
+                  Avg Px<br><span class="text-[9px] font-semibold text-gray-500 dark:text-slate-400 normal-case tracking-normal">Entry</span>
+                </th>
+                <th class="px-6 py-3.5 text-left font-black uppercase text-gray-800 dark:text-slate-200" title="Quantity already sold / exited">
+                  Exit Qty
+                </th>
+                <th class="px-6 py-3.5 text-left font-black uppercase text-gray-800 dark:text-slate-200" title="Total capital deployed (qty × avg price)">
+                  Invested
+                </th>
+                <th class="px-6 py-3.5 text-left font-black uppercase text-gray-800 dark:text-slate-200" title="Unrealized P&L based on latest price">
+                  Unr. P&L
+                </th>
+                <th class="px-6 py-3.5 text-center font-black uppercase text-gray-800 dark:text-slate-200" title="Number of calendar days since entry">
+                  Days
+                </th>
+                <th class="px-6 py-3.5 text-left font-black uppercase text-gray-800 dark:text-slate-200" title="Trade setup note">
+                  Note
+                </th>
+                <th class="px-6 py-3.5 text-left font-black uppercase text-gray-800 dark:text-slate-200">
+                  Actions
+                </th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
+            <tbody class="divide-y divide-gray-200 dark:divide-slate-700 text-gray-800 dark:text-slate-200">
               {% for trade in trades %}
-              <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors">
+              <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-slate-50/60 dark:even:bg-slate-800/20">
                 <!-- 📌 Trade Status Badge + Stock Name -->
                 <td class="px-6 py-4">
                   <div class="flex items-center gap-2">
@@ -95,15 +227,27 @@
                 
                 <!-- 💰 Entry Details -->
                 <td class="px-6 py-4 text-center font-bold text-gray-900 dark:text-slate-100">
-                  ₹{{ trade.avg_entry_price }}
+                  {{ trade.currency }}{{ trade.avg_entry_price }}
                   <div class="text-[10px] text-gray-400 dark:text-slate-500 font-medium">
                     {{ trade.entry_date }}
                   </div>
                 </td>
 
                 <td class="px-6 py-4 font-mono text-gray-500 dark:text-slate-400">{{ trade.exited_quantity }}</td>
-                <td class="px-6 py-4 font-bold">₹{{ trade.total_invested }}</td>
-                <td class="px-6 py-4 font-black {% if trade.realized_pnl >= 0 %}text-green-600 dark:text-emerald-400{% else %}text-red-500 dark:text-red-400{% endif %}">₹{{ trade.realized_pnl }}</td>
+                <td class="px-6 py-4 font-bold">{{ trade.currency }}{{ trade.total_invested }}</td>
+                <td class="px-6 py-4 font-black">
+                  {% if trade.unrealized_pnl is not none %}
+                    <span class="{% if trade.unrealized_pnl >= 0 %}text-green-600 dark:text-emerald-400{% else %}text-red-500 dark:text-red-400{% endif %}">
+                      {% if trade.unrealized_pnl >= 0 %}+{% endif %}{{ trade.currency }}{{ "%.2f"|format(trade.unrealized_pnl) }}
+                    </span>
+                    <div class="text-[10px] font-medium {% if trade.unrealized_pnl_pct >= 0 %}text-green-500 dark:text-emerald-500{% else %}text-red-400{% endif %}">
+                      {% if trade.unrealized_pnl_pct >= 0 %}+{% endif %}{{ "%.2f"|format(trade.unrealized_pnl_pct) }}%
+                    </div>
+                  {% else %}
+                    <span class="text-gray-400 dark:text-slate-500 font-normal text-xs">—</span>
+                  {% endif %}
+                </td>
+                <td class="px-6 py-4 text-center font-mono text-gray-700 dark:text-slate-300">{{ trade.days_held }}</td>
                 <td class="px-6 py-4 text-gray-500 dark:text-slate-400 italic max-w-xs truncate">{{ trade.note }}</td>
 
                 <!-- 🛠️ Action Buttons -->

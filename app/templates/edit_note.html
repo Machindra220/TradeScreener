@@ -2,94 +2,132 @@
 {% block title %}✏️ Edit Note{% endblock %}
 {% block content %}
 
-<!-- Dark Mode Style Overrides for Quill Editor -->
+<link href="{{ url_for('static', filename='css/vendor/quill.snow.css') }}" rel="stylesheet">
+<script src="{{ url_for('static', filename='js/vendor/quill.min.js') }}"></script>
+
 <style>
-  .dark .ql-toolbar.ql-snow {
-    background-color: #1e293b;
-    border-color: #334155 !important;
-    border-top-left-radius: 0.75rem;
-    border-top-right-radius: 0.75rem;
-  }
-  .dark .ql-container.ql-snow {
-    background-color: #0f172a;
-    border-color: #334155 !important;
-    color: #f1f5f9;
-    border-bottom-left-radius: 0.75rem;
-    border-bottom-right-radius: 0.75rem;
-  }
-  .dark .ql-stroke {
-    stroke: #94a3b8 !important;
-  }
-  .dark .ql-fill {
-    fill: #94a3b8 !important;
-  }
-  .dark .ql-picker {
-    color: #94a3b8 !important;
-  }
-  .dark .ql-picker-options {
-    background-color: #1e293b !important;
-    border-color: #334155 !important;
-  }
+  .dark .ql-toolbar.ql-snow { background:#1e293b; border-color:#334155!important; border-radius:.75rem .75rem 0 0; }
+  .dark .ql-container.ql-snow { background:#0f172a; border-color:#334155!important; color:#f1f5f9; border-radius:0 0 .75rem .75rem; }
+  .dark .ql-stroke { stroke:#94a3b8!important; }
+  .dark .ql-fill  { fill:#94a3b8!important; }
+  .dark .ql-picker { color:#94a3b8!important; }
+  .dark .ql-picker-options { background:#1e293b!important; border-color:#334155!important; }
+  /* Lightbox */
+  #lightbox { display:none; position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:9999; align-items:center; justify-content:center; }
+  #lightbox.open { display:flex; }
+  #lightbox img { max-width:90vw; max-height:90vh; border-radius:.75rem; box-shadow:0 25px 60px rgba(0,0,0,.6); }
+  #lightbox-close { position:absolute; top:1rem; right:1.5rem; color:#fff; font-size:2rem; cursor:pointer; line-height:1; }
 </style>
 
-<div class="max-w-4xl mx-auto px-4 py-8">
-  <!-- 🧭 Page Heading -->
-  <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight mb-6">
-    ✏️ Edit Note – {{ note.date }}
-  </h2>
+<div class="max-w-3xl mx-auto px-4 py-6">
+  <!-- Header -->
+  <div class="flex items-center justify-between mb-5">
+    <h2 class="text-xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">
+      ✏️ Edit Note
+    </h2>
+    <a href="{{ url_for('notes.notes_page') }}"
+       class="px-3 py-1.5 text-xs font-bold border border-gray-300 dark:border-slate-700 rounded-xl text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition">
+      ← Back
+    </a>
+  </div>
 
-  <!-- 🔔 Flash Messages -->
+  <!-- Flash messages -->
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for category, message in messages %}
-      <div class="mb-4 px-4 py-3 rounded-xl bg-blue-100 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300 text-xs font-bold">
-        {{ message }}
-      </div>
+      <div class="mb-4 px-4 py-3 rounded-xl
+        {% if category == 'error' %}bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300
+        {% else %}bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300{% endif %}
+        text-xs font-bold">{{ message }}</div>
     {% endfor %}
   {% endwith %}
 
-  <!-- 📝 Edit Note Form -->
+  <!-- Edit form -->
   <form method="POST"
         action="{{ url_for('notes.edit_note', id=note.id) }}"
-        class="max-w-2xl bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none space-y-4">
+        enctype="multipart/form-data"
+        onsubmit="syncEditor()"
+        class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm space-y-4">
 
-    <!-- 🔐 CSRF Protection -->
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-    <!-- 📅 Date Input -->
+    <!-- Date -->
     <div>
-      <label for="date" class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Date</label>
-      <input type="date"
-             name="date"
-             id="date"
-             value="{{ note.date.isoformat() }}"
-             required
+      <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Date</label>
+      <input type="date" name="date" value="{{ note.date.isoformat() }}" required
              class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold" />
     </div>
 
-    <!-- 📝 Summary Input -->
+    <!-- Title -->
     <div>
-      <label for="summary" class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Summary</label>
-      <input type="text"
-             name="summary"
-             id="summary"
-             value="{{ note.summary }}"
-             required
+      <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Title</label>
+      <input type="text" name="summary" value="{{ note.summary }}" required
              class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs" />
     </div>
 
-    <!-- 🧾 Rich Text Editor -->
+    <!-- Type + Tags -->
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Type</label>
+        <select name="note_type" class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl text-xs">
+          {% for t in ['General','Strategy','Observation','Setup'] %}
+            <option value="{{ t }}" {% if note.note_type == t %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Tags (comma-sep)</label>
+        <input type="text" name="tag" value="{{ note.tag or '' }}" placeholder="e.g. VCP, breakout"
+               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl text-xs" />
+      </div>
+    </div>
+
+    <!-- Content editor -->
     <div>
-      <label for="content" class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Content</label>
-      <div id="editor" class="border border-gray-300 dark:border-slate-700 rounded-xl" style="height: 300px;">
+      <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Content</label>
+      <div id="editor" class="border border-gray-300 dark:border-slate-700 rounded-xl" style="height:280px;">
         {{ note.content | safe }}
       </div>
       <input type="hidden" name="content" id="content">
     </div>
 
-    <!-- ✅ Action Buttons -->
-    <div class="flex gap-4 pt-2">
+    <!-- Existing images -->
+    {% if note.images %}
+    <div>
+      <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-2">Attached Images</label>
+      <div class="flex flex-wrap gap-3">
+        {% for img in note.images %}
+          {% set img_path = 'uploads/notes/' ~ img.filename if '/' not in img.filename else 'uploads/' ~ img.filename %}
+          <div class="relative group" id="img-wrap-{{ img.id }}">
+            <img src="{{ url_for('static', filename=img_path) }}"
+                 alt="{{ img.original_filename or img.filename }}"
+                 title="{{ img.original_filename or img.filename }}"
+                 onclick="openLightbox(this.src)"
+                 class="w-20 h-20 object-cover rounded-xl border border-gray-200 dark:border-slate-700 cursor-zoom-in hover:opacity-80 transition">
+            <button type="button"
+                    onclick="deleteImage({{ img.id }}, '{{ csrf_token }}')"
+                    class="absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-full w-5 h-5 text-[10px] font-bold flex items-center justify-center hover:bg-red-700 transition opacity-0 group-hover:opacity-100">
+              ×
+            </button>
+            {% if img.original_filename %}
+              <div class="text-[9px] text-gray-400 dark:text-slate-600 mt-0.5 truncate max-w-[80px]" title="{{ img.original_filename }}">{{ img.original_filename }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Upload more images -->
+    <div>
+      <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Add More Screenshots</label>
+      <input type="file" name="images" multiple accept="image/*"
+             class="w-full text-xs text-gray-500 dark:text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-indigo-50 dark:file:bg-indigo-500/10 file:text-indigo-700 dark:file:text-indigo-300 border border-gray-300 dark:border-slate-700 rounded-xl p-1" />
+    </div>
+
+    <!-- Save / Cancel -->
+    <div class="flex gap-3 pt-2 border-t border-gray-100 dark:border-slate-800">
       <button type="submit"
-              class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold uppercase hover:bg-indigo-700 transition shadow-md shadow-indigo-200 dark:shadow-indigo-950/40">
+              class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold uppercase hover:bg-indigo-700 transition shadow-md">
         💾 Save Changes
       </button>
       <a href="{{ url_for('notes.notes_page') }}"
@@ -100,29 +138,57 @@
   </form>
 </div>
 
-<!-- 🧠 Quill Editor Setup -->
+<!-- Lightbox -->
+<div id="lightbox" onclick="closeLightbox()">
+  <span id="lightbox-close" onclick="closeLightbox()">×</span>
+  <img id="lightbox-img" src="" alt="">
+</div>
+
 <script>
   var quill = new Quill('#editor', {
     theme: 'snow',
-    placeholder: 'Write your note...',
+    placeholder: 'Write your note…',
     modules: {
       toolbar: [
-        [{ 'header': [1, 2, 3, false] }],
+        [{ header: [1, 2, 3, false] }],
         ['bold', 'italic', 'underline', 'strike'],
-        [{ 'color': [] }, { 'background': [] }],
-        [{ 'list': 'ordered' }, { 'list': 'bullet' }],
-        [{ 'align': [] }],
+        [{ color: [] }, { background: [] }],
+        [{ list: 'ordered' }, { list: 'bullet' }],
+        [{ align: [] }],
         ['blockquote', 'code-block'],
-        ['link', 'image'],
+        ['link'],
         ['clean']
       ]
     }
   });
 
-  // Sync Quill content to hidden input before form submit
-  document.querySelector('form').onsubmit = function () {
-    document.querySelector('#content').value = quill.root.innerHTML;
-  };
+  function syncEditor() {
+    document.getElementById('content').value = quill.root.innerHTML;
+    return true;
+  }
+
+  function openLightbox(src) {
+    document.getElementById('lightbox-img').src = src;
+    document.getElementById('lightbox').classList.add('open');
+  }
+  function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+  async function deleteImage(imgId, csrfToken) {
+    if (!confirm('Remove this image?')) return;
+    const resp = await fetch(`/notes/image/delete/${imgId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `csrf_token=${encodeURIComponent(csrfToken)}`
+    });
+    const data = await resp.json();
+    if (data.success) {
+      const el = document.getElementById(`img-wrap-${imgId}`);
+      if (el) el.remove();
+    } else {
+      alert('Could not delete image: ' + (data.error || 'Unknown error'));
+    }
+  }
 </script>
 
 {% endblock %}

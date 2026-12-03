@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Candlestick Pattern Guide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --card: #1c2130;
+  --border: #21262d;
+  --border2: #30363d;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --bull: #3fb950;
+  --bull-dim: rgba(63,185,80,0.15);
+  --bear: #f85149;
+  --bear-dim: rgba(248,81,73,0.15);
+  --neutral: #d29922;
+  --neutral-dim: rgba(210,153,34,0.15);
+  --cont: #58a6ff;
+  --cont-dim: rgba(88,166,255,0.15);
+  --candle-bull: #3fb950;
+  --candle-bear: #f85149;
+  --candle-wick: #6e7681;
+  --candle-doji: #8b949e;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+/* ── PAGE HEADER ── */
+.page-header {
+  background: linear-gradient(180deg, #0d1117 0%, #131922 100%);
+  border-bottom: 1px solid var(--border2);
+  padding: 36px 32px 28px;
+}
+
+.header-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--cont);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header-eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 20px; height: 1px;
+  background: var(--cont);
+  opacity: 0.6;
+}
+
+h1 {
+  font-size: clamp(22px, 3.5vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.header-desc {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 10px;
+  max-width: 56ch;
+}
+
+.legend {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+}
+.legend-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+}
+
+/* ── MAIN CONTENT ── */
+.content {
+  padding: 32px;
+  max-width: 1400px;
+}
+
+/* ── SECTION ── */
+.section { margin-bottom: 44px; }
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.section-stripe {
+  width: 3px; height: 18px;
+  border-radius: 2px;
+}
+.section-stripe.bull { background: var(--bull); }
+.section-stripe.bear { background: var(--bear); }
+.section-stripe.neutral { background: var(--neutral); }
+
+.section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.section-title.bull { color: var(--bull); }
+.section-title.bear { color: var(--bear); }
+.section-title.neutral { color: var(--neutral); }
+
+.section-count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  margin-left: auto;
+}
+
+/* ── GRID ── */
+.pattern-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+/* ── CARD ── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.card:hover {
+  border-color: var(--border2);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+
+.card-visual {
+  background: #0a0e14;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 12px;
+  min-height: 100px;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+.card-visual svg {
+  display: block;
+}
+
+.card-body {
+  padding: 14px 15px 15px;
+}
+
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.pattern-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+.badge.bull { background: var(--bull-dim); color: var(--bull); }
+.badge.bear { background: var(--bear-dim); color: var(--bear); }
+.badge.neutral { background: var(--neutral-dim); color: var(--neutral); }
+.badge.cont { background: var(--cont-dim); color: var(--cont); }
+
+.bars-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.info-table {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.info-row {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  gap: 8px;
+  align-items: start;
+  min-height: 18px;
+}
+.info-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+.info-val {
+  font-size: 11.5px;
+  color: #c9d1d9;
+  line-height: 1.4;
+}
+.info-val.g { color: var(--bull); }
+.info-val.r { color: var(--bear); }
+.info-val.y { color: var(--neutral); }
+
+/* Divider */
+.info-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+}
+
+/* Responsive */
+@media (max-width: 700px) {
+  .page-header { padding: 24px 16px 20px; }
+  .content { padding: 20px 16px; }
+  .pattern-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card-body { padding: 11px 12px 13px; }
+  .pattern-name { font-size: 12px; }
+  .info-label { font-size: 8px; }
+  .info-val { font-size: 11px; }
+}
+@media (max-width: 440px) {
+  .pattern-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div class="header-eyebrow">Trading Screener</div>
+  <h1>Candlestick Pattern Guide</h1>
+  <p class="header-desc">Every pattern detected by the screener — when to enter, where to stop, what to target.</p>
+  <div class="legend">
+    <div class="legend-item"><span class="legend-dot" style="background:#3fb950"></span>Bullish Reversal</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#f85149"></span>Bearish Reversal</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#d29922"></span>Neutral</div>
+    <div class="legend-item"><span class="legend-dot" style="background:#58a6ff"></span>Continuation</div>
+  </div>
+</div>
+
+<div class="content">
+
+<!-- ══════════════════════════════════════
+     BULLISH PATTERNS
+══════════════════════════════════════ -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-stripe bull"></div>
+    <span class="section-title bull">Bullish Patterns</span>
+    <span class="section-count">11 patterns</span>
+  </div>
+
+  <div class="pattern-grid">
+
+    <!-- HAMMER -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 80 90" width="80" height="90">
+          <line x1="40" y1="22" x2="40" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="33" y="22" width="14" height="12" rx="1" fill="#3fb950"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Hammer</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">1 candle · Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Long lower wick (2× body) at support — sellers rejected</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above hammer's high next candle</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below hammer low</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Downtrend or key support · High volume on hammer day</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INVERTED HAMMER -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 80 90" width="80" height="90">
+          <line x1="40" y1="14" x2="40" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="33" y="62" width="14" height="12" rx="1" fill="#3fb950"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Inverted Hammer</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">1 candle · Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Long upper wick after downtrend — buyers attempted rally</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on next candle's open if it closes green</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below inverted hammer low</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Needs next-candle confirmation · Must appear at bottom</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BULLISH ENGULFING -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 140 90" width="140" height="90">
+          <!-- C1 red small -->
+          <line x1="45" y1="30" x2="45" y2="70" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="38" y="34" width="14" height="26" rx="1" fill="#f85149"/>
+          <!-- C2 green large -->
+          <line x1="95" y1="16" x2="95" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="88" y="20" width="14" height="52" rx="1" fill="#3fb950"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Bullish Engulfing</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">2 candles · Strong Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Green candle fully engulfs prior red body — bulls takeover</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy at open of 3rd candle or on close of engulfing candle</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below engulfing candle low</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">At support or after a pullback · Higher volume on green day</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BULLISH HARAMI -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 140 90" width="140" height="90">
+          <!-- C1 large red -->
+          <line x1="45" y1="12" x2="45" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="38" y="16" width="14" height="56" rx="1" fill="#f85149"/>
+          <!-- C2 small green inside -->
+          <line x1="95" y1="30" x2="95" y2="62" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="88" y="34" width="14" height="20" rx="1" fill="#3fb950"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Bullish Harami</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">2 candles · Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Small green candle inside large red body — selling slowing</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on 3rd candle confirmation (green close)</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below large red candle low</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Weaker signal — wait for confirmation · Better at support</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PIERCING LINE -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 140 95" width="140" height="95">
+          <!-- C1 large red -->
+          <line x1="45" y1="12" x2="45" y2="80" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="38" y="16" width="14" height="58" rx="1" fill="#f85149"/>
+          <!-- midpoint marker -->
+          <line x1="38" y1="45" x2="52" y2="45" stroke="#6e7681" stroke-width="0.8" stroke-dasharray="2,2"/>
+          <!-- C2 green: opens below c1 close, closes above midpoint -->
+          <line x1="95" y1="30" x2="95" y2="88" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="88" y="34" width="14" height="48" rx="1" fill="#3fb950"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Piercing Line</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">2 candles · Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Green opens below red close, rallies past its midpoint</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on close of green candle or next-day open</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below green candle low</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Stronger if green closes above 50% of red body</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MORNING STAR -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 200 95" width="200" height="95">
+          <!-- C1 large red -->
+          <line x1="32" y1="12" x2="32" y2="72" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="25" y="16" width="14" height="50" rx="1" fill="#f85149"/>
+          <!-- C2 small doji (gapped down) -->
+          <line x1="100" y1="66" x2="100" y2="82" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="93" y="70" width="14" height="6" rx="1" fill="#8b949e"/>
+          <!-- C3 large green -->
+          <line x1="168" y1="20" x2="168" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="161" y="24" width="14" height="46" rx="1" fill="#3fb950"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Morning Star</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">3 candles · Strong Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Red → Doji/small → Green closing above red's midpoint</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on close of 3rd candle (green)</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below middle candle low</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">One of the strongest reversal signals · Gaps add conviction</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- THREE WHITE SOLDIERS -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 200 95" width="200" height="95">
+          <line x1="32" y1="52" x2="32" y2="80" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="25" y="56" width="14" height="20" rx="1" fill="#3fb950"/>
+          <line x1="100" y1="32" x2="100" y2="60" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="93" y="36" width="14" height="20" rx="1" fill="#3fb950"/>
+          <line x1="168" y1="12" x2="168" y2="40" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="161" y="16" width="14" height="20" rx="1" fill="#3fb950"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Three White Soldiers</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">3 candles · Strong Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">3 consecutive green candles, each closing progressively higher</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on close of 3rd candle or on a minor pullback</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below 1st soldier's low</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Small wicks, good body size · Don't chase if extended</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MARUBOZU BULLISH -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 80 90" width="80" height="90">
+          <!-- No wicks, full green body -->
+          <rect x="33" y="14" width="14" height="62" rx="1" fill="#3fb950"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Marubozu Bullish</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">1 candle · Strong Momentum</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Full green candle, no wicks — buyers in complete control all day</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above high or on small next-day pullback</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below Marubozu open (bottom of candle)</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Volume surge confirms · Strongest if breaking key resistance</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BULL FLAG -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 280 95" width="280" height="95">
+          <!-- Flagpole: 3 rising green candles -->
+          <line x1="28" y1="62" x2="28" y2="82" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="21" y="66" width="14" height="12" rx="1" fill="#3fb950"/>
+          <line x1="78" y1="40" x2="78" y2="60" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="71" y="44" width="14" height="12" rx="1" fill="#3fb950"/>
+          <line x1="128" y1="18" x2="128" y2="38" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="121" y="22" width="14" height="12" rx="1" fill="#3fb950"/>
+          <!-- Flag: 3 small declining red candles -->
+          <line x1="178" y1="22" x2="178" y2="40" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="171" y="25" width="14" height="10" rx="1" fill="#f85149"/>
+          <line x1="216" y1="27" x2="216" y2="46" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="209" y="30" width="14" height="10" rx="1" fill="#f85149"/>
+          <line x1="254" y1="32" x2="254" y2="50" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="247" y="35" width="14" height="10" rx="1" fill="#f85149"/>
+          <!-- Flag channel lines -->
+          <line x1="162" y1="22" x2="268" y2="32" stroke="#58a6ff" stroke-width="0.8" stroke-dasharray="3,3" opacity="0.5"/>
+          <line x1="162" y1="34" x2="268" y2="44" stroke="#58a6ff" stroke-width="0.8" stroke-dasharray="3,3" opacity="0.5"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Bull Flag</div>
+          <div class="badge cont">Continuation</div>
+        </div>
+        <div class="bars-label">5–10 candles · Continuation</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Sharp rally (pole) followed by orderly low-volume pullback (flag)</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above flag's upper trendline on volume</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below flag low or lower channel line</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Volume drops during flag, surges on breakout · Tight flag = best</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INSIDE BAR -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 140 95" width="140" height="95">
+          <!-- Mother bar (large green) -->
+          <line x1="45" y1="12" x2="45" y2="80" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="38" y="16" width="14" height="58" rx="1" fill="#3fb950"/>
+          <!-- Inside bar (small, within range) -->
+          <line x1="95" y1="26" x2="95" y2="68" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="88" y="30" width="14" height="30" rx="1" fill="#3fb950"/>
+          <!-- Range lines -->
+          <line x1="38" y1="16" x2="102" y2="16" stroke="#3fb950" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.4"/>
+          <line x1="38" y1="74" x2="102" y2="74" stroke="#3fb950" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.4"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Inside Bar</div>
+          <div class="badge cont">Continuation</div>
+        </div>
+        <div class="bars-label">2 candles · Continuation / Setup</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">2nd candle's high/low fully within 1st candle's range — compression</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above mother bar high</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below inside bar low</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">In uptrend — continuation. At key level — reversal possible</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POCKET PIVOT -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 240 100" width="240" height="100">
+          <!-- Candles -->
+          <line x1="32" y1="30" x2="32" y2="55" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="25" y="34" width="14" height="14" rx="1" fill="#f85149"/>
+          <line x1="82" y1="25" x2="82" y2="50" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="75" y="28" width="14" height="14" rx="1" fill="#3fb950"/>
+          <line x1="132" y1="28" x2="132" y2="52" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="125" y="32" width="14" height="14" rx="1" fill="#f85149"/>
+          <!-- Pocket Pivot candle (big green, high volume) -->
+          <line x1="195" y1="10" x2="195" y2="45" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="188" y="14" width="14" height="26" rx="1" fill="#3fb950"/>
+          <!-- Star marker above pocket pivot -->
+          <text x="195" y="8" text-anchor="middle" font-size="9" fill="#3fb950">▲</text>
+          <!-- Volume bars -->
+          <rect x="25" y="68" width="14" height="10" rx="1" fill="#f85149" opacity="0.6"/>
+          <rect x="75" y="64" width="14" height="14" rx="1" fill="#3fb950" opacity="0.6"/>
+          <rect x="125" y="68" width="14" height="10" rx="1" fill="#f85149" opacity="0.6"/>
+          <!-- Pocket Pivot volume (much larger) -->
+          <rect x="188" y="52" width="14" height="26" rx="1" fill="#3fb950"/>
+          <!-- Volume label -->
+          <text x="195" y="96" text-anchor="middle" font-size="8" fill="#3fb950" font-family="monospace">VOL ↑</text>
+          <!-- Avg volume line -->
+          <line x1="18" y1="72" x2="210" y2="72" stroke="#6e7681" stroke-width="0.8" stroke-dasharray="3,3" opacity="0.5"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Pocket Pivot</div>
+          <div class="badge cont">Continuation</div>
+        </div>
+        <div class="bars-label">1 key candle + volume · Breakout</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Up day with volume exceeding any down-day volume in prior 10 days</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on close or early next morning near pivot day's close</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below 10-day or 21-day EMA</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Must be in Stage 2 uptrend · Best near 10/21 EMA support</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /bullish grid -->
+</div><!-- /bullish section -->
+
+
+<!-- ══════════════════════════════════════
+     BEARISH PATTERNS
+══════════════════════════════════════ -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-stripe bear"></div>
+    <span class="section-title bear">Bearish Patterns</span>
+    <span class="section-count">7 patterns</span>
+  </div>
+
+  <div class="pattern-grid">
+
+    <!-- SHOOTING STAR -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 80 90" width="80" height="90">
+          <line x1="40" y1="14" x2="40" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="33" y="62" width="14" height="12" rx="1" fill="#f85149"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Shooting Star</div>
+          <div class="badge bear">Bearish</div>
+        </div>
+        <div class="bars-label">1 candle · Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Long upper wick after uptrend — bulls rejected at highs</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short/exit on next red candle confirmation</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above shooting star high</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">At resistance or after a rally · Upper wick ≥ 2× body</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEARISH ENGULFING -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 140 90" width="140" height="90">
+          <!-- C1 green small -->
+          <line x1="45" y1="30" x2="45" y2="70" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="38" y="34" width="14" height="26" rx="1" fill="#3fb950"/>
+          <!-- C2 red large -->
+          <line x1="95" y1="16" x2="95" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="88" y="20" width="14" height="52" rx="1" fill="#f85149"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Bearish Engulfing</div>
+          <div class="badge bear">Bearish</div>
+        </div>
+        <div class="bars-label">2 candles · Strong Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Red candle fully engulfs prior green body — bears take control</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short at open of 3rd candle or on close of engulfing candle</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above engulfing candle high</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">At resistance after a rally · Exit longs immediately</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEARISH HARAMI -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 140 90" width="140" height="90">
+          <!-- C1 large green -->
+          <line x1="45" y1="12" x2="45" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="38" y="16" width="14" height="56" rx="1" fill="#3fb950"/>
+          <!-- C2 small red inside -->
+          <line x1="95" y1="30" x2="95" y2="62" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="88" y="34" width="14" height="20" rx="1" fill="#f85149"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Bearish Harami</div>
+          <div class="badge bear">Bearish</div>
+        </div>
+        <div class="bars-label">2 candles · Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Small red candle inside large green body — momentum fading</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short on 3rd candle confirmation (red close)</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above large green candle high</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Weaker signal — needs confirmation · Best at resistance</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DARK CLOUD COVER -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 140 95" width="140" height="95">
+          <!-- C1 large green -->
+          <line x1="45" y1="12" x2="45" y2="80" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="38" y="16" width="14" height="58" rx="1" fill="#3fb950"/>
+          <!-- midpoint dashed -->
+          <line x1="38" y1="45" x2="52" y2="45" stroke="#6e7681" stroke-width="0.8" stroke-dasharray="2,2"/>
+          <!-- C2 red: opens above c1 close, closes below midpoint -->
+          <line x1="95" y1="8" x2="95" y2="58" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="88" y="12" width="14" height="40" rx="1" fill="#f85149"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Dark Cloud Cover</div>
+          <div class="badge bear">Bearish</div>
+        </div>
+        <div class="bars-label">2 candles · Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Red opens above green close, closes below green's midpoint</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short on close of red candle or next-day open</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above red candle high (the gap)</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">More bearish if red closes below 50% of green body</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EVENING STAR -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 200 95" width="200" height="95">
+          <!-- C1 large green -->
+          <line x1="32" y1="28" x2="32" y2="80" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="25" y="32" width="14" height="42" rx="1" fill="#3fb950"/>
+          <!-- C2 small (gapped up) -->
+          <line x1="100" y1="14" x2="100" y2="28" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="93" y="17" width="14" height="8" rx="1" fill="#8b949e"/>
+          <!-- C3 large red -->
+          <line x1="168" y1="24" x2="168" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="161" y="28" width="14" height="44" rx="1" fill="#f85149"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Evening Star</div>
+          <div class="badge bear">Bearish</div>
+        </div>
+        <div class="bars-label">3 candles · Strong Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Green → Doji/small → Red closing below green's midpoint</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short on close of 3rd red candle</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above middle candle high</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Mirror of Morning Star · Exit longs / take profits at top</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- THREE BLACK CROWS -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 200 95" width="200" height="95">
+          <line x1="32" y1="18" x2="32" y2="46" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="25" y="22" width="14" height="20" rx="1" fill="#f85149"/>
+          <line x1="100" y1="36" x2="100" y2="64" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="93" y="40" width="14" height="20" rx="1" fill="#f85149"/>
+          <line x1="168" y1="54" x2="168" y2="82" stroke="#6e7681" stroke-width="1.5"/>
+          <rect x="161" y="58" width="14" height="20" rx="1" fill="#f85149"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Three Black Crows</div>
+          <div class="badge bear">Bearish</div>
+        </div>
+        <div class="bars-label">3 candles · Strong Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">3 consecutive red candles, each closing progressively lower</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short on close of 3rd crow or next-day open</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above 1st crow's high</span></div>
+          <div class="info-row"><span class="info-val" style="grid-column:1/-1; color:var(--muted); font-size:11px;">Strong sell signal — exit or hedge existing longs</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MARUBOZU BEARISH -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 80 90" width="80" height="90">
+          <rect x="33" y="14" width="14" height="62" rx="1" fill="#f85149"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Marubozu Bearish</div>
+          <div class="badge bear">Bearish</div>
+        </div>
+        <div class="bars-label">1 candle · Strong Momentum</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Full red candle, no wicks — sellers in complete control all day</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short below close or on next-day bounce failure</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above Marubozu open (top of candle)</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Volume surge confirms · Exit all longs · Breaking key support</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /bearish grid -->
+</div><!-- /bearish section -->
+
+
+<!-- ══════════════════════════════════════
+     NEUTRAL PATTERNS
+══════════════════════════════════════ -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-stripe neutral"></div>
+    <span class="section-title neutral">Neutral / Indecision Patterns</span>
+    <span class="section-count">2 patterns</span>
+  </div>
+
+  <div class="pattern-grid">
+
+    <!-- DOJI -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 80 90" width="80" height="90">
+          <line x1="40" y1="12" x2="40" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <!-- Very thin body (open ≈ close) -->
+          <rect x="33" y="42" width="14" height="4" rx="1" fill="#8b949e"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Doji</div>
+          <div class="badge neutral">Neutral</div>
+        </div>
+        <div class="bars-label">1 candle · Indecision</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Open ≈ Close — bulls and bears at equilibrium, battle undecided</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val y">Wait — Doji alone is not an entry. Need next candle direction</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Below/above Doji range depending on direction confirmed</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">At support (bullish if next green) · At resistance (bearish if next red)</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SPINNING TOP -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 80 90" width="80" height="90">
+          <line x1="40" y1="12" x2="40" y2="78" stroke="#6e7681" stroke-width="1.5"/>
+          <!-- Small body in the middle -->
+          <rect x="33" y="37" width="14" height="16" rx="1" fill="#d29922"/>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Spinning Top</div>
+          <div class="badge neutral">Neutral</div>
+        </div>
+        <div class="bars-label">1 candle · Indecision</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Small body with long equal wicks — neither side winning the session</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val y">No entry on Spinning Top alone — wait for next candle's direction</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Outside the full candle range once confirmed</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">In trend = potential pause/reversal · Alone = no actionable signal</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /neutral grid -->
+</div><!-- /neutral section -->
+
+<!-- ══════════════════════════════════════
+     TECHNICAL CHART PATTERNS
+══════════════════════════════════════ -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-stripe" style="background:#a78bfa;"></div>
+    <span class="section-title" style="color:#a78bfa;">Technical Chart Patterns</span>
+    <span class="section-count">5 must-master setups</span>
+  </div>
+
+  <!-- Intro note -->
+  <p style="font-size:12px; color:var(--muted); margin-bottom:18px; max-width:72ch; line-height:1.6;">
+    These are multi-week structures visible on daily charts. Master these 5 and you will cover 80% of high-quality swing trade setups.
+  </p>
+
+  <div class="pattern-grid">
+
+    <!-- CUP & HANDLE -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 280 90" width="280" height="90">
+          <!-- Resistance / pivot line -->
+          <line x1="8" y1="22" x2="272" y2="22" stroke="#6366f1" stroke-width="0.9" stroke-dasharray="4,3" opacity="0.6"/>
+          <!-- Cup shape (smooth curve) -->
+          <path d="M 8,22 C 45,22 65,76 140,78 C 215,76 222,22 232,22"
+                fill="none" stroke="#e6edf3" stroke-width="2" stroke-linejoin="round"/>
+          <!-- Handle drift -->
+          <polyline points="232,22 242,34 250,27" fill="none" stroke="#e6edf3" stroke-width="2"/>
+          <!-- Breakout (green) -->
+          <polyline points="250,27 260,14 270,6" fill="none" stroke="#3fb950" stroke-width="2.2"/>
+          <!-- Arrowhead -->
+          <polygon points="270,6 263,10 266,16" fill="#3fb950"/>
+          <!-- Labels -->
+          <text x="140" y="88" text-anchor="middle" font-size="8" fill="#6e7681" font-family="monospace">CUP</text>
+          <text x="244" y="45" text-anchor="middle" font-size="8" fill="#6e7681" font-family="monospace">HDL</text>
+          <text x="265" y="12" font-size="8" fill="#3fb950" font-family="monospace">BO</text>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Cup &amp; Handle</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">6–65 weeks · Most powerful base</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">U-shaped consolidation (cup) + small pullback (handle) = coiled spring</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above the pivot (right rim of cup = handle high)</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below handle low (ideally 7–8% max risk)</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Volume dries up in handle · Cup depth 15–35% · RS line at highs before BO</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FALLING WEDGE -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 240 90" width="240" height="90">
+          <!-- Upper descending trendline -->
+          <line x1="8" y1="16" x2="188" y2="50" stroke="#6366f1" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <!-- Lower descending trendline (less steep = converging) -->
+          <line x1="8" y1="40" x2="188" y2="62" stroke="#6366f1" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <!-- Price oscillating inside wedge -->
+          <polyline points="8,16 30,40 58,28 88,50 115,36 148,54 178,44"
+                    fill="none" stroke="#e6edf3" stroke-width="1.8" stroke-linejoin="round"/>
+          <!-- Breakout upward (green) -->
+          <polyline points="178,44 196,28 215,14" fill="none" stroke="#3fb950" stroke-width="2.2"/>
+          <!-- Arrowhead -->
+          <polygon points="215,14 208,20 212,26" fill="#3fb950"/>
+          <!-- Wedge tip label -->
+          <text x="186" y="60" font-size="8" fill="#6e7681" font-family="monospace">TIP</text>
+          <text x="218" y="12" font-size="8" fill="#3fb950" font-family="monospace">BO↑</text>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Falling Wedge</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">3–8 weeks · Reversal / Continuation</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Converging downward trendlines — selling pressure exhausting</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above upper trendline on volume expansion</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below the last swing low inside the wedge</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Volume shrinks as wedge narrows · Bullish if after a downtrend OR pullback in uptrend</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ASCENDING TRIANGLE -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 240 90" width="240" height="90">
+          <!-- Flat resistance -->
+          <line x1="8" y1="22" x2="228" y2="22" stroke="#6366f1" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <!-- Rising support -->
+          <line x1="8" y1="78" x2="192" y2="28" stroke="#6366f1" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <!-- Price bouncing between (zigzag rising floor, flat ceiling) -->
+          <polyline points="8,78 32,22 58,54 84,22 108,42 132,22 155,34 172,22 186,28"
+                    fill="none" stroke="#e6edf3" stroke-width="1.8" stroke-linejoin="round"/>
+          <!-- Breakout (green) -->
+          <polyline points="192,22 205,12 220,5" fill="none" stroke="#3fb950" stroke-width="2.2"/>
+          <polygon points="220,5 213,10 216,17" fill="#3fb950"/>
+          <!-- Labels -->
+          <text x="10" y="18" font-size="8" fill="#6e7681" font-family="monospace">RESISTANCE</text>
+          <text x="224" y="8" font-size="8" fill="#3fb950" font-family="monospace">BO</text>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Ascending Triangle</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">4–12 weeks · Continuation Breakout</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Flat resistance + rising lows = buyers absorbing supply at a level</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above flat resistance — the cleaner the line, the better</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below last higher low (the rising support line)</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">3+ touches of resistance · Volume shrinks then explodes on breakout</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOUBLE BOTTOM (W Pattern) -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 240 90" width="240" height="90">
+          <!-- Neckline -->
+          <line x1="8" y1="34" x2="220" y2="34" stroke="#6366f1" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <!-- W price shape -->
+          <polyline points="8,20 42,72 78,34 115,72 165,14"
+                    fill="none" stroke="#e6edf3" stroke-width="2" stroke-linejoin="round"/>
+          <!-- Bottom 1 dot -->
+          <circle cx="42" cy="72" r="3.5" fill="#f85149"/>
+          <!-- Bottom 2 dot -->
+          <circle cx="115" cy="72" r="3.5" fill="#f85149"/>
+          <!-- Breakout (green) above neckline -->
+          <polyline points="165,14 180,8 195,4" fill="none" stroke="#3fb950" stroke-width="2.2"/>
+          <polygon points="195,4 188,8 190,15" fill="#3fb950"/>
+          <!-- Labels -->
+          <text x="42" y="82" text-anchor="middle" font-size="8" fill="#f85149" font-family="monospace">B1</text>
+          <text x="115" y="82" text-anchor="middle" font-size="8" fill="#f85149" font-family="monospace">B2</text>
+          <text x="10" y="30" font-size="8" fill="#6e7681" font-family="monospace">NECK</text>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Double Bottom (W)</div>
+          <div class="badge bull">Bullish</div>
+        </div>
+        <div class="bars-label">4–16 weeks · Reversal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Two equal lows — price tested support twice, buyers defended both times</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above the neckline (peak between two bottoms)</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below either bottom low</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">B2 volume lower than B1 · 2nd bottom slightly higher = stronger signal</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RISING WEDGE (Bearish) -->
+    <div class="card">
+      <div class="card-visual">
+        <svg viewBox="0 0 240 90" width="240" height="90">
+          <!-- Upper rising trendline (steeper) -->
+          <line x1="8" y1="60" x2="188" y2="22" stroke="#f85149" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <!-- Lower rising trendline (less steep) -->
+          <line x1="8" y1="74" x2="188" y2="50" stroke="#f85149" stroke-width="1" stroke-dasharray="4,3" opacity="0.7"/>
+          <!-- Price oscillating inside wedge (rising but converging) -->
+          <polyline points="8,60 28,74 55,54 82,65 108,46 136,58 162,40 182,50"
+                    fill="none" stroke="#e6edf3" stroke-width="1.8" stroke-linejoin="round"/>
+          <!-- Breakdown downward (red) -->
+          <polyline points="188,50 202,65 218,78" fill="none" stroke="#f85149" stroke-width="2.2"/>
+          <!-- Arrowhead down -->
+          <polygon points="218,78 210,72 215,66" fill="#f85149"/>
+          <!-- Labels -->
+          <text x="186" y="22" font-size="8" fill="#6e7681" font-family="monospace">TIP</text>
+          <text x="220" y="84" font-size="8" fill="#f85149" font-family="monospace">BD↓</text>
+        </svg>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="pattern-name">Rising Wedge</div>
+          <div class="badge bear">Bearish</div>
+        </div>
+        <div class="bars-label">3–8 weeks · Warning / Exit Signal</div>
+        <div class="info-table">
+          <div class="info-row"><span class="info-label">Signal</span><span class="info-val">Both trendlines rising but converging — buying momentum weakening</span></div>
+          <div class="info-divider"></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short / exit longs on breakdown below lower trendline</span></div>
+          <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above last swing high inside the wedge</span></div>
+          <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Volume declining on up swings = distribution · Exit longs before breakdown</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /chart pattern grid -->
+</div><!-- /chart pattern section -->
+
+<!-- Footer -->
+<div style="text-align:center; padding: 20px 0 10px; color:var(--muted); font-size:11px; font-family:'JetBrains Mono',monospace; letter-spacing:0.05em; border-top:1px solid var(--border);">
+  TRADING SCREENER APP · CANDLESTICK PATTERN REFERENCE · FOR EDUCATIONAL PURPOSES ONLY
+</div>
+
+</div><!-- /content -->
+</body>
+</html>

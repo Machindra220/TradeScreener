@@ -1,4 +1,5 @@
-{% extends "base_authenticated.html" %}
+﻿{% extends "base_authenticated.html" %}
+{% block title %}Sector Analysis{% endblock %}
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
   <div class="flex justify-between items-center mb-6">
@@ -36,20 +37,20 @@
   {% if sectors %}
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
       <table class="min-w-full text-left text-xs">
-        <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase">
+        <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase">
           <tr>
-            <th class="px-6 py-4">#</th>
-            <th class="px-6 py-4">Sector</th>
-            <th class="px-6 py-4">Price</th>
-            <th class="px-6 py-4">30W MA</th>
-            <th class="px-6 py-4">Rel Strength</th>
-            <th class="px-6 py-4">Tag</th>
-            <th class="px-6 py-4">Top Stocks</th>
+            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">#</th>
+            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Sector</th>
+            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Price</th>
+            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">30W MA</th>
+            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Rel Strength</th>
+            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Tag</th>
+            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Top Stocks</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-50 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
+        <tbody class="divide-y divide-gray-200 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
           {% for s in sectors %}
-          <tr class="hover:bg-indigo-50/30 dark:hover:bg-indigo-500/10 transition-colors">
+          <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20">
             <td class="px-6 py-4 font-bold text-gray-400 dark:text-slate-500">{{ s.serial }}</td>
             <td class="px-6 py-4 font-black text-indigo-700 dark:text-indigo-300">{{ s.sector }}</td>
             <td class="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">{{ s.price }}</td>

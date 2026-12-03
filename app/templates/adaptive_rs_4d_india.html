@@ -1,0 +1,434 @@
+﻿{% extends 'base_authenticated.html' %}
+{% block title %}Adaptive RS 4D — India{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+
+  <!-- Header -->
+  <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
+    <div>
+      <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🇮🇳 RS Consecutive Gains — NSE India</h2>
+      <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase tracking-widest flex flex-wrap gap-x-2 gap-y-1">
+        <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_time|default('N/A') }}</span></span>
+        {% if source_name %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Source: <span class="text-blue-600 dark:text-blue-400 font-black">{{ source_name }}</span></span>{% endif %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Benchmark: <span class="text-indigo-500 dark:text-indigo-300">^NSEI</span></span>
+        {% if price_data_asof is defined and price_data_asof %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Price Data As Of: <span class="text-emerald-500 dark:text-emerald-300">{{ price_data_asof }}</span></span>
+        {% endif %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>💾 <span class="text-emerald-500">{{ cache_hits|default(0) }} hits</span> · <span class="{{ 'text-amber-500' if yf_fetches else 'text-gray-400 dark:text-slate-600' }}">{{ yf_fetches|default(0) }} fetched</span></span>
+        {% if scanned_count is defined and scanned_count %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Scanned {{ scanned_count }} → <span class="font-black text-emerald-500">{{ stocks|length }} passed</span>
+          {% if excluded_count %}<span class="text-amber-500 dark:text-amber-400">({{ excluded_count }} excluded: below streak or data gaps)</span>{% endif %}
+        </span>
+        {% endif %}
+      </p>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <span class="px-4 py-2.5 rounded-xl text-[10px] font-black uppercase border bg-indigo-600 text-white border-indigo-600 shadow-md">🇮🇳 India</span>
+      <a href="{{ url_for('adaptive_4d.adaptive_4d_us_view') }}"
+         class="px-4 py-2.5 rounded-xl text-[10px] font-black uppercase border bg-white dark:bg-slate-800 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 transition">
+        🇺🇸 US
+      </a>
+      <a href="/adaptive-screener-guide"
+         class="bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 px-4 py-2.5 rounded-xl text-[10px] font-black hover:bg-indigo-600 hover:text-white transition shadow-sm uppercase shrink-0 flex items-center gap-1.5"
+         title="Open the Adaptive Volar &amp; RS 4D screener reference guide">
+        <span>📖</span> Guide
+      </a>
+    </div>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}{% for cat, msg in messages %}
+      <div class="mb-4 px-4 py-3 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300 text-xs font-bold">{{ msg }}</div>
+    {% endfor %}{% endif %}
+  {% endwith %}
+
+  <!-- Scan controls -->
+  <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mb-6">
+    <form id="scan-form" method="POST" enctype="multipart/form-data"
+          action="{{ url_for('adaptive_4d.adaptive_4d_india_view') }}" class="flex flex-row items-center gap-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <!-- Source select: compact badges -->
+      <div class="flex gap-2 items-center shrink-0">
+        <select name="source_key" class="px-3 py-2 bg-white dark:bg-slate-800 text-gray-800 dark:text-slate-200 border border-gray-300 dark:border-slate-700 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+          {% for opt in source_options %}
+            <option value="{{ opt.key }}">{{ opt.label }}{% if opt.count %} ({{ opt.count }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Dropzone: flex-1 -->
+      <div class="flex-1 min-w-0">
+        <label id="dropzone" for="csv-file-input"
+             class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2.5 cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-500 transition bg-gray-50/60 dark:bg-slate-800/40">
+          <input id="csv-file-input" type="file" name="file" accept=".csv,.xlsx,.xls" class="hidden">
+          <span class="text-base leading-none shrink-0">📁</span>
+          <span id="dropzone-empty" class="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase">
+            Drag &amp; Drop CSV / XLSX or click to browse
+          </span>
+          <span id="dropzone-filled" class="hidden items-center gap-2 flex-1 min-w-0">
+            <span id="dropzone-filename" class="text-[10px] font-black text-indigo-700 dark:text-indigo-300 truncate"></span>
+            <span id="dropzone-filesize" class="text-[9px] text-gray-400 dark:text-slate-500 shrink-0"></span>
+            <button type="button" onclick="clearDropzone(event)"
+                    class="ml-1 w-4 h-4 flex items-center justify-center rounded-full text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10 text-xs font-black transition shrink-0">✕</button>
+          </span>
+        </label>
+        <!-- Active source row -->
+        <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[9px]">
+          {% if active_file %}
+          <span class="font-bold text-emerald-600 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
+          {% else %}
+          <span class="font-bold text-indigo-500 dark:text-indigo-400 uppercase">📊 Source: Default (NSE India)</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Scan button -->
+      <button id="scan-submit-btn" type="submit"
+              class="shrink-0 bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-black text-xs uppercase hover:bg-indigo-700 shadow-lg transition relative overflow-hidden disabled:opacity-90 disabled:cursor-not-allowed">
+        <span id="scan-btn-fill" class="absolute inset-0 w-0 bg-black/20 transition-all duration-300 ease-out"></span>
+        <span id="btn-label" class="relative z-10">Run NSE Scan</span>
+      </button>
+    </form>
+
+    <div id="progress-bar-wrap" class="mt-3 hidden">
+      <div class="text-[9px] font-bold text-indigo-500 uppercase mb-1" id="progress-msg">Starting…</div>
+      <div class="w-full bg-gray-100 dark:bg-slate-800 rounded-full h-1.5">
+        <div id="progress-bar" class="h-1.5 bg-indigo-500 rounded-full transition-all duration-300" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter chips -->
+  <div class="flex flex-wrap items-center gap-2 mb-4">
+    <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider">Filter:</span>
+    <button class="filter-pill px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition" data-active="true" data-filter="all" onclick="applyFilter('all',this)">All</button>
+    <button class="filter-pill px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition" data-active="false" data-filter="streak5" onclick="applyFilter('streak5',this)">🔥 Streak ≥ 5d</button>
+    <button class="filter-pill px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition" data-active="false" data-filter="streak7" onclick="applyFilter('streak7',this)">🚀 Streak ≥ 7d</button>
+    <button class="filter-pill px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition" data-active="false" data-filter="rs90" onclick="applyFilter('rs90',this)">⭐ RS ≥ 90th</button>
+    <button class="filter-pill px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition" data-active="false" data-filter="rs70" onclick="applyFilter('rs70',this)">📈 RS ≥ 70th</button>
+    <button class="filter-pill px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition" data-active="false" data-filter="rising" onclick="applyFilter('rising',this)">↗ RS Rising</button>
+    <button class="filter-pill px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition" data-active="false" data-filter="perf3m" onclick="applyFilter('perf3m',this)">💹 3M Perf &gt; 10%</button>
+    <button class="filter-pill px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 transition" data-active="false" data-filter="elite" onclick="applyFilter('elite',this)">🥇 Elite (Streak≥5 + RS≥80)</button>
+    <button class="filter-pill px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 transition" data-active="false" data-filter="ndscore" onclick="applyFilter('ndscore',this)">🎯 ND Score ≥ 60</button>
+    <button class="filter-pill px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 transition" data-active="false" data-filter="weinstein" onclick="applyFilter('weinstein',this)" title="Weinstein Stage 2: RS Slope positive + volume expanding (last 10d avg > prior 10d avg) + RVOL ≥ 1×">📈 Weinstein: RS Slope ↑ + Vol Expanding</button>
+    <span class="text-[9px] text-gray-400 dark:text-slate-500 font-bold ml-1">Showing <span id="visibleCount"></span></span>
+  </div>
+
+  <!-- Results table -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
+    <table class="w-full text-left text-xs" id="rs4dTable">
+      <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
+        <tr>
+          <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-500 w-12 text-center">#</th>
+          <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-500 cursor-pointer hover:text-white select-none" onclick="sortTable('symbol')">Symbol <span class="sort-arrow" data-col="symbol"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-500 text-right cursor-pointer hover:text-white select-none" onclick="sortTable('price')">Price (₹) <span class="sort-arrow" data-col="price"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-orange-500 text-center cursor-pointer hover:text-orange-300 select-none" onclick="sortTable('streak')">RS Streak <span class="sort-arrow" data-col="streak"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-blue-500 text-center cursor-pointer hover:text-blue-300 select-none" onclick="sortTable('rs3m')">RS %tile 3M <span class="sort-arrow" data-col="rs3m"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-500 text-right cursor-pointer hover:text-white select-none" onclick="sortTable('perf3m')">Perf 3M <span class="sort-arrow" data-col="perf3m"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-500 text-right cursor-pointer hover:text-white select-none" onclick="sortTable('perf6m')">Perf 6M <span class="sort-arrow" data-col="perf6m"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-emerald-500 text-center cursor-pointer hover:text-emerald-300 select-none" onclick="sortTable('rvol')" title="Today's volume ÷ 20-day avg volume">RVOL <span class="sort-arrow" data-col="rvol"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-sky-500 text-center cursor-pointer hover:text-sky-300 select-none" onclick="sortTable('cth')" title="Close as % of today's High — higher = buyers in control at close">C/H% <span class="sort-arrow" data-col="cth"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-violet-400 text-center cursor-pointer hover:text-violet-200 select-none" onclick="sortTable('dist52w')" title="% below 52-week high — lower = closer to breakout">52W Gap <span class="sort-arrow" data-col="dist52w"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-amber-400 text-center cursor-pointer hover:text-amber-200 select-none" onclick="sortTable('ndscore')" title="Next-Day Score: composite of RS streak, RVOL, Close/High %, 52W proximity">ND Score <span class="sort-arrow" data-col="ndscore"></span></th>
+          <th class="px-3 py-3 font-bold uppercase text-teal-500 text-center cursor-pointer hover:text-teal-300 select-none" onclick="sortTable('rsslope')" title="RS Slope: normalized linear regression slope of RS line over 15 days. Positive = RS trending up.">RS Slope <span class="sort-arrow" data-col="rsslope"></span></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
+        {% for stock in stocks %}
+        <tr class="stock-row hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20"
+            data-symbol="{{ stock.symbol }}"
+            data-price="{{ stock.price }}"
+            data-streak="{{ stock.rs_streak }}"
+            data-rs3m="{{ stock.rs_pct_3m }}"
+            data-perf3m="{{ stock.perf_3m }}"
+            data-perf6m="{{ stock.perf_6m }}"
+            data-rising="{{ 'true' if stock.rs3_up else 'false' }}"
+            data-rvol="{{ stock.rvol|default(0) }}"
+            data-cth="{{ stock.close_to_high_pct|default(0) }}"
+            data-dist52w="{{ stock.dist_52w_high_pct|default(0) }}"
+            data-ndscore="{{ stock.nd_score|default(0) }}"
+            data-rsslope="{{ stock.rs_slope|default(0) }}"
+            data-volexp="{{ '1' if stock.vol_expanding else '0' }}">
+          <td class="px-3 py-3 font-bold text-gray-300 dark:text-slate-600 text-center">{{ stock.rank|int }}</td>
+          <td class="px-3 py-3 font-black text-indigo-700 dark:text-indigo-300">
+            <div class="flex items-center gap-1">
+              <a href="/analytics-chart-ind?symbol={{ stock.symbol }}.NS" target="_blank" class="hover:underline">{{ stock.symbol }}</a>
+              <button type="button" onclick="copyTicker(this, '{{ stock.symbol }}')" class="copy-ticker-btn p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors" title="Copy Ticker">
+                <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+              </button>
+              <button type="button" onclick="addToFavorites(this, '{{ stock.symbol }}', {{ stock.price }})"
+                      class="p-1 text-slate-400 hover:text-amber-500 rounded transition-colors" title="Add to India Watchlist">
+                <svg class="w-3.5 h-3.5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"></path></svg>
+              </button>
+            </div>
+          </td>
+          <td class="px-3 py-3 font-bold text-gray-900 dark:text-slate-100 text-right tabular-nums">₹{{ "{:,.2f}".format(stock.price) }}</td>
+          <td class="px-3 py-3 text-center">
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black
+              {% if stock.rs_streak >= 7 %}bg-emerald-500 text-white
+              {% elif stock.rs_streak >= 5 %}bg-green-400 text-green-900
+              {% elif stock.rs_streak >= 3 %}bg-amber-400 text-amber-900
+              {% else %}bg-gray-100 dark:bg-slate-800 text-gray-500{% endif %}">
+              🔥 {{ stock.rs_streak }}d
+            </span>
+          </td>
+          <td class="px-3 py-3 text-center">
+            <span class="inline-block px-2.5 py-1 rounded-full text-[10px] font-black
+              {% if stock.rs_pct_3m >= 70 and stock.rs3_up %}bg-emerald-500 text-white
+              {% elif stock.rs_pct_3m >= 70 %}bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300
+              {% else %}text-gray-400 dark:text-slate-500{% endif %}">
+              {{ stock.rs_pct_3m }}th
+            </span>
+            <div class="text-[7px] font-mono text-gray-400 dark:text-slate-600 mt-0.5">
+              {% for v in stock.rs3_h %}{{ v }}{% if not loop.last %}→{% endif %}{% endfor %}
+            </div>
+          </td>
+          <td class="px-3 py-3 text-right font-bold tabular-nums {% if stock.perf_3m > 0 %}text-green-600 dark:text-green-400{% else %}text-red-500 dark:text-red-400{% endif %}">{{ stock.perf_3m }}%</td>
+          <td class="px-3 py-3 text-right font-bold tabular-nums {% if stock.perf_6m > 0 %}text-green-700 dark:text-green-500{% else %}text-red-600 dark:text-red-400{% endif %}">{{ stock.perf_6m }}%</td>
+
+          {# RVOL #}
+          <td class="px-3 py-3 text-center font-black tabular-nums">
+            {% set rv = stock.rvol|default(0)|float %}
+            <span class="inline-block px-2 py-0.5 rounded text-[10px]
+              {% if rv >= 2.0 %}bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300
+              {% else %}text-gray-400 dark:text-slate-500{% endif %}">
+              {{ "%.2f"|format(rv) }}×
+            </span>
+          </td>
+
+          {# Close-to-High % #}
+          <td class="px-3 py-3 text-center font-black tabular-nums">
+            {% set cth = stock.close_to_high_pct|default(0)|float %}
+            <span class="inline-block px-2 py-0.5 rounded text-[10px]
+              {% if cth >= 98 %}bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300
+              {% else %}text-gray-400 dark:text-slate-500{% endif %}">
+              {{ cth }}%
+            </span>
+          </td>
+
+          {# 52W Gap #}
+          <td class="px-3 py-3 text-center font-black tabular-nums">
+            {% set d52 = stock.dist_52w_high_pct|default(0)|float %}
+            <span class="inline-block px-2 py-0.5 rounded text-[10px]
+              {% if d52 <= 3 %}bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300
+              {% else %}text-gray-400 dark:text-slate-500{% endif %}">
+              -{{ d52 }}%
+            </span>
+          </td>
+
+          {# Next-Day Score #}
+          <td class="px-3 py-3 text-center font-black tabular-nums">
+            {% set nds = stock.nd_score|default(0)|float %}
+            <span class="inline-flex items-center justify-center w-10 h-6 rounded-lg text-[10px]
+              {% if nds >= 70 %}bg-emerald-500 text-white
+              {% elif nds >= 50 %}bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300
+              {% else %}text-gray-400 dark:text-slate-500{% endif %}">
+              {{ nds }}
+            </span>
+          </td>
+
+          {# RS Slope #}
+          <td class="px-3 py-3 text-center font-black tabular-nums">
+            {% set rss = stock.rs_slope|default(0)|float %}
+            <span class="inline-block px-2 py-0.5 rounded text-[10px]
+              {% if rss > 0 %}text-emerald-600 dark:text-emerald-400
+              {% else %}text-gray-400 dark:text-slate-500{% endif %}">
+              {{ "%.4f"|format(rss) }}
+            </span>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="12" class="px-6 py-16 text-center text-gray-400 dark:text-slate-600 italic">No results yet — select a universe source and click Run NSE Scan.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if stocks %}
+  <p class="text-[9px] text-gray-400 dark:text-slate-600 text-center mb-6">
+    {{ stocks|length }} stocks with {{ min_streak }}+ consecutive RS ratio gains &nbsp;·&nbsp; sorted longest streak first
+  </p>
+  {% endif %}
+
+  <!-- Scan History — compact one-line strip with restore -->
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
+    <p class="px-4 py-2.5 text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest border-b border-gray-50 dark:border-slate-800">
+      🕒 Scan History ({{ history|length }})
+    </p>
+    <div class="divide-y divide-gray-200 dark:divide-slate-800">
+      {% for entry in history %}
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-[10px]">
+        <span class="font-black text-blue-500 dark:text-blue-400 uppercase whitespace-nowrap w-[130px] shrink-0">{{ entry.time }}</span>
+        <span class="font-bold text-gray-700 dark:text-slate-300 truncate flex-1 min-w-[100px]">{{ entry.source|default('—') }}</span>
+        <span class="font-black text-gray-800 dark:text-slate-200 whitespace-nowrap">{{ entry.count }} found</span>
+        <form method="POST" action="{{ url_for('adaptive_4d.restore_adaptive_4d_snapshot', snapshot_id=entry.snapshot_id, market='INDIA') }}" class="ml-auto shrink-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" onclick="return confirm('Restore results from this scan? This replaces what is currently displayed.');"
+                  class="text-[9px] font-black uppercase text-indigo-500 hover:text-white hover:bg-indigo-600 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-500/30 transition">↺ Restore</button>
+        </form>
+      </div>
+      {% endfor %}
+      {% if not history %}
+      <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No scans yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<script>
+let _activeFilter = 'all';
+function applyFilter(filter, btn) {
+  _activeFilter = filter;
+  document.querySelectorAll('.filter-pill').forEach(p => { p.dataset.active = 'false'; });
+  if (btn) btn.dataset.active = 'true';
+  applyVisibility();
+}
+/* data-active CSS hook */
+document.head.insertAdjacentHTML('beforeend', '<style>.filter-pill[data-active="true"]{background:#4f46e5!important;color:#fff!important;border-color:#4f46e5!important}</style>');
+function applyVisibility() {
+  const rows = document.querySelectorAll('.stock-row');
+  let visible = 0;
+  rows.forEach(row => {
+    const streak  = parseInt(row.dataset.streak) || 0;
+    const rs3m    = parseInt(row.dataset.rs3m)   || 0;
+    const perf3m  = parseFloat(row.dataset.perf3m) || 0;
+    const rising  = row.dataset.rising === 'true';
+    const ndscore = parseFloat(row.dataset.ndscore) || 0;
+    let show = true;
+    if      (_activeFilter === 'streak5')  show = streak >= 5;
+    else if (_activeFilter === 'streak7')  show = streak >= 7;
+    else if (_activeFilter === 'rs90')     show = rs3m >= 90;
+    else if (_activeFilter === 'rs70')     show = rs3m >= 70;
+    else if (_activeFilter === 'rising')   show = rising;
+    else if (_activeFilter === 'perf3m')   show = perf3m > 10;
+    else if (_activeFilter === 'elite')    show = streak >= 5 && rs3m >= 80;
+    else if (_activeFilter === 'ndscore')   show = ndscore >= 60;
+    else if (_activeFilter === 'weinstein') {
+      const rsslope = parseFloat(row.dataset.rsslope) || 0;
+      const rvol    = parseFloat(row.dataset.rvol)    || 0;
+      show = rsslope > 0 && row.dataset.volexp === '1' && rvol >= 1;
+    }
+    row.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+  const el = document.getElementById('visibleCount');
+  const total = document.querySelectorAll('.stock-row').length;
+  if (el) el.textContent = `${visible} / ${total}`;
+}
+const _sortDir = {};
+function sortTable(col) {
+  _sortDir[col] = !_sortDir[col];
+  const asc = _sortDir[col];
+  const tbody = document.querySelector('#rs4dTable tbody');
+  const rows  = Array.from(tbody.querySelectorAll('.stock-row'));
+  rows.sort((a, b) => {
+    if (col === 'symbol') return asc ? a.dataset.symbol.localeCompare(b.dataset.symbol) : b.dataset.symbol.localeCompare(a.dataset.symbol);
+    const map = { price:'price', streak:'streak', rs3m:'rs3m', perf3m:'perf3m', perf6m:'perf6m', rvol:'rvol', cth:'cth', dist52w:'dist52w', ndscore:'ndscore', rsslope:'rsslope' };
+    const av = parseFloat(a.dataset[map[col]]) || 0, bv = parseFloat(b.dataset[map[col]]) || 0;
+    return asc ? av - bv : bv - av;
+  });
+  document.querySelectorAll('.sort-arrow').forEach(el => el.textContent = '');
+  const arrow = document.querySelector(`.sort-arrow[data-col="${col}"]`);
+  if (arrow) arrow.textContent = asc ? ' ↑' : ' ↓';
+  rows.forEach(r => tbody.appendChild(r));
+  let n = 1; tbody.querySelectorAll('.stock-row').forEach(r => { const c = r.querySelector('td:first-child'); if (c) c.textContent = n++; });
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const rows = document.querySelectorAll('.stock-row');
+  const el = document.getElementById('visibleCount');
+  if (el && rows.length) el.textContent = `${rows.length} / ${rows.length}`;
+});
+function copyTicker(btn, symbol) {
+  navigator.clipboard.writeText(symbol).then(() => {
+    btn.classList.add('text-emerald-500');
+    setTimeout(() => btn.classList.remove('text-emerald-500'), 600);
+  }).catch(() => {});
+}
+
+function addToFavorites(btn, symbol, price) {
+  const fd = new FormData();
+  fd.append('symbol', symbol);
+  fd.append('added_price', price);
+  fd.append('csrf_token', '{{ csrf_token }}');
+  fetch('/add-favorite-india', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(d => {
+      if (d.status === 'success') {
+        btn.classList.add('text-amber-500');
+        btn.querySelector('svg').setAttribute('fill', 'currentColor');
+        btn.title = 'Added to India Watchlist';
+      }
+    }).catch(() => {});
+}
+// ---------- Dropzone ----------
+const fileInput = document.getElementById('csv-file-input');
+const dropzone  = document.getElementById('dropzone');
+const dzEmpty   = document.getElementById('dropzone-empty');
+const dzFilled  = document.getElementById('dropzone-filled');
+const dzName    = document.getElementById('dropzone-filename');
+const dzSize    = document.getElementById('dropzone-filesize');
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+function showFile(file) {
+  dzName.textContent = file.name;
+  dzSize.textContent = formatBytes(file.size);
+  dzEmpty.classList.add('hidden');
+  dzFilled.classList.remove('hidden');
+  dzFilled.classList.add('flex');
+}
+function clearDropzone(evt) {
+  evt.stopPropagation();
+  fileInput.value = '';
+  dzFilled.classList.add('hidden');
+  dzFilled.classList.remove('flex');
+  dzEmpty.classList.remove('hidden');
+}
+fileInput.addEventListener('change', () => { if (fileInput.files.length) showFile(fileInput.files[0]); });
+['dragenter', 'dragover'].forEach(evt => {
+  dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add('border-indigo-400', 'dark:border-indigo-500'); });
+});
+['dragleave', 'drop'].forEach(evt => {
+  dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.remove('border-indigo-400', 'dark:border-indigo-500'); });
+});
+dropzone.addEventListener('drop', (e) => {
+  const files = e.dataTransfer.files;
+  if (files.length) { fileInput.files = files; showFile(files[0]); }
+});
+
+// ---------- Form submit + progress ----------
+const form = document.getElementById('scan-form');
+const wrap = document.getElementById('progress-bar-wrap');
+const bar  = document.getElementById('progress-bar');
+const msgEl  = document.getElementById('progress-msg');
+const btnLbl = document.getElementById('btn-label');
+let poller = null;
+form.addEventListener('submit', function(e) {
+  e.preventDefault();
+  btnLbl.textContent = 'Running…';
+  wrap.classList.remove('hidden');
+  bar.style.width = '5%';
+  const fd = new FormData(form);
+  fetch(form.action, { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(d => { if (d.status === 'started' || d.status === 'already_running') poller = setInterval(pollProgress, 1800); })
+    .catch(() => { btnLbl.textContent = 'Error — retry'; });
+});
+function pollProgress() {
+  fetch("{{ url_for('adaptive_4d.adaptive_4d_progress') }}").then(r => r.json()).then(d => {
+    bar.style.width = Math.min(d.pct || 0, 100) + '%';
+    msgEl.textContent = d.msg || '…';
+    if (!d.running) { clearInterval(poller); location.reload(); }
+  });
+}
+</script>
+{% endblock %}

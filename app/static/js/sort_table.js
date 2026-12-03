@@ -47,7 +47,11 @@ function applyMultiSort() {
 
   const tbody = document.querySelector("tbody");
   tbody.innerHTML = "";
-  rows.forEach(row => tbody.appendChild(row));
+  rows.forEach((row, i) => {
+    tbody.appendChild(row);
+    const rankCell = row.querySelector('[data-key="rank"]');
+    if (rankCell) rankCell.textContent = i + 1;
+  });
 }
 
 function highlightSortedColumns() {
@@ -77,14 +81,17 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Here is  Stage 2 Screener button scripts
-document.getElementById("screenerForm").addEventListener("submit", function(e) {
-  const btn = document.getElementById("runButton");
-  const spinner = document.getElementById("spinner");
+const _screenerForm = document.getElementById("screenerForm");
+if (_screenerForm) {
+  _screenerForm.addEventListener("submit", function(e) {
+    const btn = document.getElementById("runButton");
+    const spinner = document.getElementById("spinner");
 
-  btn.disabled = true;
-  btn.textContent = "Processing...";
-  spinner.classList.remove("hidden");
-});
+    btn.disabled = true;
+    btn.textContent = "Processing...";
+    spinner.classList.remove("hidden");
+  });
+}
 
 window.addEventListener("load", function() {
   const el = document.getElementById("summaryMessage");
