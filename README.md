@@ -149,6 +149,28 @@ python wsgi.py
 
 The app starts at `http://localhost:5006`. Open that URL in your browser.
 
+**Desktop app mode (pywebview window):**
+
+```powershell
+python launcher.py
+```
+
+Opens the app as a native desktop window without a browser.
+
+---
+
+## Build Windows Desktop App (.exe)
+
+Requires PyInstaller (already in `requirements.txt`):
+
+```powershell
+pyinstaller trading_screener.spec
+```
+
+The bundled `.exe` is output to `dist/TradingScreener/`. Run `TradingScreener.exe` to launch the app as a standalone desktop application — no Python or browser required.
+
+> **Note:** `dist/` and `build/` are gitignored. Rebuild the `.exe` locally after each update.
+
 ---
 
 ## Project Structure
