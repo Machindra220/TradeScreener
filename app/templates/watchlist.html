@@ -13,7 +13,7 @@
   <!-- Header -->
   <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
     <div>
-      <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">📋 Manual Watchlist</h2>
+      <h2 class="ts-page-title">📋 Manual Watchlist</h2>
       <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase">Track specific stocks · Live price growth</p>
     </div>
   </div>
@@ -39,14 +39,14 @@
       <div class="lg:col-span-1">
         <label class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Symbol *</label>
         <input type="text" name="stock_name" required placeholder="e.g. RELIANCE"
-               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold uppercase" />
+               class="ts-input w-full" />
       </div>
 
       <!-- Market -->
       <div>
         <label class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Market *</label>
         <select name="market"
-                class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold">
+                class="ts-input w-full">
           <option value="India">🇮🇳 India</option>
           <option value="US">🇺🇸 US</option>
         </select>
@@ -57,27 +57,27 @@
         <label class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Added Price</label>
         <input type="number" step="0.01" name="added_price" placeholder="Optional" min="0.01"
                onwheel="this.blur()"
-               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold" />
+               class="ts-input w-full" />
       </div>
 
       <!-- Date -->
       <div>
         <label class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Date</label>
         <input type="date" name="date_added" id="date_added"
-               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs" />
+               class="ts-input w-full" />
       </div>
 
       <!-- Notes -->
       <div class="lg:col-span-1">
         <label class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Notes</label>
         <input type="text" name="notes" placeholder="Setup / catalyst..."
-               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs" />
+               class="ts-input w-full" />
       </div>
 
       <!-- Submit -->
       <div>
         <button type="submit"
-                class="w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs uppercase transition shadow-sm">
+                class="ts-btn ts-btn-primary w-full">
           ➕ Add
         </button>
       </div>
@@ -116,7 +116,7 @@
 
   <!-- Table -->
   <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
-    <div class="overflow-x-auto">
+    <div class="ts-table-wrap">
       <table id="wlTable" class="min-w-full text-left text-xs">
         <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
           <tr>
@@ -211,7 +211,7 @@
           </tr>
           {% else %}
           <tr>
-            <td colspan="9" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
+            <td colspan="9" class="ts-empty">
               No stocks in your watchlist yet. Add one above.
             </td>
           </tr>

@@ -15,7 +15,7 @@
     <!-- Header -->
     <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">📊 Position Tracker</h2>
+            <h2 class="ts-page-title">📊 Position Tracker</h2>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase">
                 Live metrics refreshed from price cache · Close a position to log it to the Trade Journal
                 {% if last_refreshed %} · Last refreshed: <span class="text-blue-400">{{ last_refreshed }}</span>{% endif %}
@@ -109,7 +109,7 @@
                     </td>
                     <td class="px-5 py-4 text-center">
                         <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black
-                             {% if p.rs_percentile >= 80 %}bg-indigo-600 text-white{% elif p.rs_percentile >= 60 %}bg-indigo-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300{% else %}bg-gray-100 dark:bg-slate-800 text-gray-500{% endif %}">
+                             {% if p.rs_percentile >= 90 %}ts-rs ts-rs-90{% elif p.rs_percentile >= 80 %}ts-rs ts-rs-80{% elif p.rs_percentile >= 70 %}ts-rs ts-rs-70{% else %}ts-rs ts-rs-lo{% endif %}">
                             {{ p.rs_percentile }}
                         </span>
                         {% if p.entry_rs_pct %}
@@ -164,7 +164,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="12" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
+                    <td colspan="12" class="ts-empty">
                         No open positions. Add one from the <a href="{{ url_for('momentum_scan.momentum_scanner_process') }}" class="text-indigo-500 hover:underline">Momentum Scanner</a> or the form below.
                     </td>
                 </tr>
@@ -192,17 +192,17 @@
             <div>
                 <label class="block text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mb-1">{{ label }}</label>
                 <input type="{{ type_ }}" name="{{ name }}" {% if step %}step="{{ step }}"{% endif %} {% if required %}required{% endif %}
-                       class="w-full px-3 py-2 text-xs rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                       class="ts-input w-full"
                        {% if name == 'entry_date' %}value="{{ now_date }}"{% endif %}>
             </div>
             {% endfor %}
             <div class="md:col-span-2">
                 <label class="block text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mb-1">Notes</label>
                 <input type="text" name="notes" placeholder="Setup reason, screener source…"
-                       class="w-full px-3 py-2 text-xs rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                       class="ts-input w-full">
             </div>
             <div class="md:col-span-2 flex items-end">
-                <button type="submit" class="w-full bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40">
+                <button type="submit" class="ts-btn ts-btn-primary w-full">
                     ➕ Add Position
                 </button>
             </div>
@@ -245,11 +245,11 @@
                 <div>
                     <label class="block text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mb-1">Exit Price (₹)</label>
                     <input type="number" name="exit_price" id="closePrice" step="0.05" required
-                           class="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                           class="ts-input w-full">
                 </div>
                 <div>
                     <label class="block text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mb-1">Exit Reason</label>
-                    <select name="exit_reason" class="w-full px-3 py-2 text-xs rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                    <select name="exit_reason" class="ts-input w-full">
                         <option>Target 1 reached (2R) — partial book</option>
                         <option>Target 2 reached (4R) — full book</option>
                         <option>Distribution signal — 2+ days</option>

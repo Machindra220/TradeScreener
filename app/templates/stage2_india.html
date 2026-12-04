@@ -6,12 +6,6 @@
     #runScanBtn { position: relative; overflow: hidden; }
     #runScanBtnFill { position: absolute; inset: 0; width: 0%; background: rgba(0,0,0,0.22); transition: width .3s ease-out; }
     #runScanBtnLabel { position: relative; z-index: 1; }
-    .filter-chip[data-active="true"]        { background: #4f46e5 !important; color: #fff !important; border-color: #4f46e5 !important; }
-    .filter-chip-accel[data-active="true"]  { background: #059669 !important; color: #fff !important; border-color: #059669 !important; }
-    .filter-chip-highvol[data-active="true"]{ background: #d97706 !important; color: #fff !important; border-color: #d97706 !important; }
-    .filter-chip-topsec[data-active="true"] { background: #7c3aed !important; color: #fff !important; border-color: #7c3aed !important; }
-    .filter-chip-52wh[data-active="true"]   { background: #b45309 !important; color: #fff !important; border-color: #b45309 !important; }
-    .filter-chip-wkly[data-active="true"]   { background: #0d9488 !important; color: #fff !important; border-color: #0d9488 !important; }
     #screenerTable th { cursor: pointer; user-select: none; }
     #screenerTable th:hover { color: #6366f1; }
     .sort-arrow { display: inline-block; width: 10px; font-size: 9px; }
@@ -22,7 +16,7 @@
     <!-- Header -->
     <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🇮🇳 IND Stage 2 Screener</h2>
+            <h2 class="ts-page-title">🇮🇳 IND Stage 2 Screener</h2>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2 gap-y-1">
                 <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_time|default('Never') }}</span></span>
                 {% if benchmark_label %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Benchmark: <span class="text-indigo-400">{{ benchmark_label }}</span></span>{% endif %}
@@ -40,7 +34,7 @@
         <div class="flex items-center gap-2 shrink-0">
             {% if stocks %}
             <a href="{{ url_for('stage2_india.export_stage2_india') }}"
-               class="bg-gray-900 dark:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-[10px] font-bold hover:bg-black transition shadow-lg uppercase">
+               class="ts-btn ts-btn-secondary">
                 📥 Export CSV
             </a>
             {% endif %}
@@ -90,11 +84,11 @@
             <input type="hidden" id="useDefaultInput" name="use_default" value="0">
             <div class="flex-1 min-w-0">
                 <label id="csvDropZone" for="csvFileInput"
-                       class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl px-3 py-2.5 cursor-pointer transition group bg-gray-50/60 dark:bg-slate-800/40">
-                    <span class="text-base leading-none shrink-0">📁</span>
-                    <span class="text-[10px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">Choose CSV / XLSX</span>
-                    <span class="text-[10px] text-gray-400 dark:text-slate-500 hidden lg:inline shrink-0">or drag &amp; drop</span>
-                    <span id="fileNameDisplay" class="ml-auto text-[9px] font-bold text-gray-400 dark:text-slate-500 italic truncate">No file chosen — will use Nifty 500 default</span>
+                       class="ts-file">
+                    <span class="text-sm leading-none shrink-0">📁</span>
+                    <span class="ts-file-action">Choose CSV / XLSX</span>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400 hidden lg:inline shrink-0">or drag &amp; drop</span>
+                    <span id="fileNameDisplay" class="ts-file-name italic">No file chosen — will use Nifty 500 default</span>
                     <input type="file" id="csvFileInput" name="file" accept=".csv,.xlsx,.xls" class="hidden">
                 </label>
 
@@ -118,9 +112,9 @@
                 </div>
             </div>
             <button id="runScanBtn" type="submit"
-                    class="shrink-0 bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40">
+                    class="ts-btn ts-btn-primary shrink-0">
                 <span id="runScanBtnFill"></span>
-                <span id="runScanBtnLabel">🚀 Run IND Stage 2</span>
+                <span id="runScanBtnLabel">🔍 Run Scan</span>
             </button>
         </form>
     </div>
@@ -152,40 +146,40 @@
     <div class="flex flex-wrap items-center gap-2 mb-4">
         <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider">Filter:</span>
 
-        <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-400 transition"
+        <button class="ts-chip filter-chip"
                 data-active="true" data-filter="all" onclick="setFilter('all',this)">
             All ({{ stocks|length }})
         </button>
 
-        <button class="filter-chip-accel px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 transition"
+        <button class="ts-chip filter-chip-accel"
                 data-active="false" data-filter="accel" onclick="setFilter('accel',this)"
                 title="RS Accelerating + RS percentile ≥ 70">
             🚀 Accelerating RS
         </button>
 
-        <button class="filter-chip-topsec px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-purple-200 dark:border-purple-800 text-purple-600 dark:text-purple-400 transition"
+        <button class="ts-chip filter-chip-topsec"
                 data-active="false" data-filter="topsec" onclick="setFilter('topsec',this)">
             🏆 Top Sector
         </button>
 
-        <button class="filter-chip-highvol px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 transition"
+        <button class="ts-chip filter-chip-highvol"
                 data-active="false" data-filter="highvol" onclick="setFilter('highvol',this)">
             🔥 High Volume
         </button>
 
-        <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 transition"
+        <button class="ts-chip filter-chip"
                 data-active="false" data-filter="winning" onclick="setFilter('winning',this)"
                 title="Top sector + RS ≥ 70 + High Vol + Retracement ≤ 15%">
             🎯 Winning Setup
         </button>
 
-        <button class="filter-chip-52wh px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-yellow-300 dark:border-yellow-700 text-yellow-600 dark:text-yellow-400 transition"
+        <button class="ts-chip filter-chip-52wh"
                 data-active="false" data-filter="rs52wh" onclick="setFilter('rs52wh',this)"
                 title="RS ratio line at 52-week high — strongest RS signal">
             ★ RS 52-Week High
         </button>
 
-        <button class="filter-chip-wkly px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 transition"
+        <button class="ts-chip filter-chip-wkly"
                 data-active="false" data-filter="wklystrong" onclick="setFilter('wklystrong',this)"
                 title="Weekly conviction: Strong (up≥70% of last 13 weeks + volume expanding)">
             💪 Strong Weekly
@@ -197,14 +191,14 @@
         </button>
 
         <input id="symSearch" type="text" placeholder="🔎 Symbol…"
-               class="text-[10px] px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400 w-28 ml-1"
+               class="ts-input w-28 ml-1"
                oninput="applyFilters()">
 
         <span class="text-[9px] text-gray-400 dark:text-slate-500 font-bold ml-1">Showing <span id="visCount">{{ stocks|length }}</span></span>
     </div>
 
     <!-- Main Table -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-x-auto mb-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-8 ts-table-wrap">
         <table id="screenerTable" class="min-w-full text-left text-xs">
             <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
@@ -249,10 +243,10 @@
 
                     <td class="px-4 py-4">
                         <div class="flex items-center gap-1.5">
-                            <span class="font-black text-indigo-700 dark:text-indigo-300 text-sm"><a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol }}" class="hover:underline">{{ stock.symbol }}</a></span>
+                            <span class="font-black text-indigo-700 dark:text-indigo-300 text-sm"><a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol }}" class="ts-sym">{{ stock.symbol }}</a></span>
                             <button type="button"
                                     onclick="copyTicker(this,'{{ stock.symbol }}')"
-                                    class="p-1 text-slate-400 hover:text-indigo-600 rounded transition opacity-0 group-hover:opacity-100 focus:opacity-100"
+                                    class="ts-copy"
                                     title="Copy ticker">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                             </button>
@@ -260,12 +254,7 @@
                     </td>
 
                     <td class="px-3 py-4 text-[9px] font-bold uppercase whitespace-nowrap max-w-[130px]">
-                        {% if sec_theme %}
-                        <span style="background-color:{{ sec_theme.bg }};color:{{ sec_theme.text }};border-color:{{ sec_theme.border }};"
-                              class="px-2 py-0.5 rounded border font-black block truncate" title="{{ stock.sector }}">{{ stock.sector }}</span>
-                        {% else %}
-                        <span class="text-gray-500 dark:text-slate-400 block truncate" title="{{ stock.sector }}">{{ stock.sector }}</span>
-                        {% endif %}
+                        {{ sector_badge(stock.sector) }}
                     </td>
 
                     <td class="px-4 py-4 text-right font-bold tabular-nums text-gray-900 dark:text-slate-100">₹{{ "{:,.2f}".format(stock.price) }}</td>
@@ -290,10 +279,7 @@
                     <td class="px-4 py-4 text-center">
                         <div class="flex items-center justify-center gap-1.5">
                             <span class="inline-block px-3 py-1 rounded-full text-[11px] font-black min-w-[38px]
-                                  {% if stock.rs >= 90 %}bg-indigo-600 text-white
-                                  {% elif stock.rs >= 80 %}bg-indigo-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300
-                                  {% elif stock.rs >= 70 %}bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300
-                                  {% else %}bg-gray-100 dark:bg-slate-800 text-gray-500{% endif %}">
+                                  {% if stock.rs >= 90 %}ts-rs ts-rs-90{% elif stock.rs >= 80 %}ts-rs ts-rs-80{% elif stock.rs >= 70 %}ts-rs ts-rs-70{% else %}ts-rs ts-rs-lo{% endif %}">
                                 {{ stock.rs }}
                             </span>
                             {% if stock.rs_at_52wh %}
@@ -410,7 +396,7 @@
 
                 </tr>
                 {% else %}
-                <tr><td colspan="13" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
+                <tr><td colspan="13" class="ts-empty">
                     No results yet. Run the screener to populate.
                 </td></tr>
                 {% endfor %}
@@ -445,7 +431,7 @@
                 {% endif %}
             </div>
             {% else %}
-            <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No scans yet.</p>
+            <p class="ts-empty-inline">No scans yet.</p>
             {% endfor %}
         </div>
     </div>

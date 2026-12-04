@@ -15,7 +15,7 @@
 <!-- Header -->
 <div class="flex flex-wrap justify-between items-start gap-4">
   <div>
-    <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🇮🇳 India MA Screener</h2>
+    <h2 class="ts-page-title">🇮🇳 India MA Screener</h2>
     <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2">
       <span>Last Run: <span class="text-blue-500">{{ last_time or 'Never' }}</span></span>
       {% if scan_name %}<span class="text-gray-300 dark:text-slate-700">|</span><span>{{ scan_name }}</span>{% endif %}
@@ -26,8 +26,8 @@
     </p>
   </div>
   <div class="flex gap-2 shrink-0">
-    {% if stocks %}<a href="{{ url_for('ma_screener.ma_export', market='IND') }}" class="px-4 py-2 bg-gray-900 dark:bg-slate-700 text-white rounded-xl text-[10px] font-black uppercase hover:bg-black transition">📥 Export CSV</a>{% endif %}
-    <a href="{{ url_for('ma_screener.ma_guide') }}" class="px-4 py-2 border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 rounded-xl text-[10px] font-black uppercase hover:bg-gray-50 dark:hover:bg-slate-800 transition">📖 Guide</a>
+    {% if stocks %}<a href="{{ url_for('ma_screener.ma_export', market='IND') }}" class="ts-btn ts-btn-secondary">📥 Export CSV</a>{% endif %}
+    <a href="{{ url_for('ma_screener.ma_guide') }}" class="ts-btn ts-btn-ghost">📖 Guide</a>
   </div>
 </div>
 
@@ -43,7 +43,7 @@
 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm p-5">
   <div class="flex flex-wrap gap-3 items-center mb-4">
     <!-- Predefined scans -->
-    <select id="presetSelect" onchange="loadPreset(this.value)" class="text-[10px] font-bold px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+    <select id="presetSelect" onchange="loadPreset(this.value)" class="ts-input">
       <option value="">— Load Predefined Scan —</option>
       {% for key, scan in predefined_scans.items() %}
       <option value="{{ key }}">{{ scan.name }}</option>
@@ -52,7 +52,7 @@
 
     <!-- Saved scans -->
     {% if saved_scans %}
-    <select id="savedSelect" onchange="loadSaved(this.value)" class="text-[10px] font-bold px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+    <select id="savedSelect" onchange="loadSaved(this.value)" class="ts-input">
       <option value="">— My Saved Scans —</option>
       {% for key, scan in saved_scans.items() %}<option value="{{ key }}">{{ scan.name }}</option>{% endfor %}
     </select>
@@ -64,7 +64,7 @@
   <!-- Scan name -->
   <div class="mb-4">
     <input id="scanNameInput" type="text" value="Custom Scan" placeholder="Scan name…"
-           class="w-full text-[11px] font-bold px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+           class="ts-input w-full">
   </div>
 
   <!-- Rules list -->
@@ -80,9 +80,9 @@
       <input type="hidden" id="useDefaultInd" name="use_default" value="0">
       <button type="button" onclick="saveCurrentScan()" class="text-[10px] font-black uppercase px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition">💾 Save Scan</button>
       <button id="scanBtn" type="submit"
-              class="px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40">
+              class="ts-btn ts-btn-primary">
         <span id="scanFill"></span>
-        <span id="scanLabel" class="relative z-10">🚀 Run India Scan</span>
+        <span id="scanLabel" class="relative z-10">🔍 Run Scan</span>
       </button>
     </form>
   </div>
@@ -90,11 +90,11 @@
   <!-- File selector -->
   <div class="mt-3">
     <label id="csvDropZoneInd" for="csvFileInputInd"
-           class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl px-3 py-2.5 cursor-pointer transition group bg-gray-50/60 dark:bg-slate-800/40">
-      <span class="text-base leading-none shrink-0">📁</span>
-      <span class="text-[10px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">Choose CSV / XLSX</span>
-      <span class="text-[10px] text-gray-400 dark:text-slate-500 hidden lg:inline shrink-0">or drag &amp; drop</span>
-      <span id="fileNameDisplayInd" class="ml-auto text-[9px] font-bold text-gray-400 dark:text-slate-500 italic truncate">No file chosen — will use {{ default_label }} default</span>
+           class="ts-file">
+      <span class="text-sm leading-none shrink-0">📁</span>
+      <span class="ts-file-action">Choose CSV / XLSX</span>
+      <span class="text-[11px] text-slate-500 dark:text-slate-400 hidden lg:inline shrink-0">or drag &amp; drop</span>
+      <span id="fileNameDisplayInd" class="ts-file-name italic">No file chosen — will use {{ default_label }} default</span>
       <input type="file" id="csvFileInputInd" name="file" form="scanForm" accept=".csv,.xlsx,.xls" class="hidden">
     </label>
     <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[9px]">
@@ -117,9 +117,9 @@
   <div class="px-5 py-3 border-b border-gray-50 dark:border-slate-800 flex items-center justify-between">
     <span class="text-[10px] font-black uppercase text-gray-600 dark:text-slate-300">{{ passed_count }} stocks matched · {{ scan_name }}</span>
     <input id="tableSearch" type="text" placeholder="🔎 Filter…" oninput="filterTable(this.value)"
-           class="text-[10px] px-3 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400 w-36">
+           class="ts-input w-36">
   </div>
-  <table class="min-w-full text-left text-xs" id="resultsTable">
+  <div class="ts-table-wrap"><table class="min-w-full text-left text-xs" id="resultsTable">
     <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
       <tr>
         <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right w-8">#</th>
@@ -137,15 +137,14 @@
         <td class="px-4 py-3 text-right text-xs font-bold text-gray-400 dark:text-slate-500 tabular-nums w-8">{{ loop.index }}</td>
         <td class="px-4 py-3">
           <div class="flex items-center gap-1.5">
-            <span class="font-black text-indigo-700 dark:text-indigo-300 text-sm"><a target="_blank" href="/analytics-chart-ind?symbol={{ s.symbol }}" class="font-black text-indigo-700 dark:text-indigo-300 hover:underline">{{ s.symbol }}</a></span>
-            <button onclick="navigator.clipboard.writeText('{{ s.symbol }}');this.classList.add('text-emerald-500');setTimeout(()=>this.classList.remove('text-emerald-500'),600)"
-                    class="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-indigo-600 rounded transition focus:opacity-100" title="Copy">
+            <span class="font-black text-indigo-700 dark:text-indigo-300 text-sm"><a target="_blank" href="/analytics-chart-ind?symbol={{ s.symbol }}" class="ts-sym">{{ s.symbol }}</a></span>
+            <button class="ts-copy" onclick="navigator.clipboard.writeText('{{ s.symbol }}');this.classList.add('text-emerald-500');setTimeout(()=>this.classList.remove('text-emerald-500'),600)" title="Copy Ticker">
               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
             </button>
           </div>
         </td>
         <td class="px-4 py-3 text-[9px] text-gray-500 dark:text-slate-400 font-bold uppercase whitespace-nowrap max-w-[120px]">
-          <span class="truncate block" title="{{ s.sector }}">{{ s.sector }}</span>
+          {{ sector_badge(s.sector) }}
         </td>
         <td class="px-4 py-3 text-right font-black tabular-nums text-gray-900 dark:text-slate-100">{{ currency }}{{ "{:,.2f}".format(s.price) }}</td>
         <td class="px-4 py-3">
@@ -165,10 +164,10 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </div>
 {% elif not is_scanning and last_time %}
-<div class="py-10 text-center text-gray-400 dark:text-slate-500 italic text-sm">No stocks matched the rules in the last scan.</div>
+<div class="ts-empty">No stocks matched the rules in the last scan.</div>
 {% endif %}
 
 <!-- Scan history -->
@@ -183,13 +182,13 @@
       {% if h.snapshot_file %}
       <form method="POST" action="{{ url_for('ma_screener.ma_restore_india', snapshot_file=h.snapshot_file) }}" class="shrink-0">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="text-[9px] font-black uppercase text-blue-500 hover:text-white hover:bg-blue-600 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-500/30 transition">↺ Restore</button>
+        <button type="submit" class="ts-chip">↺ Restore</button>
       </form>
       {% endif %}
     </div>
     {% endif %}{% endfor %}
     {% if not history or not (history | selectattr('market','equalto','IND') | list) %}
-    <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No scans yet.</p>
+    <p class="ts-empty-inline">No scans yet.</p>
     {% endif %}
   </div>
 </div>
@@ -258,23 +257,23 @@ function addRule(cfg={}){
   div.dataset.id = id;
   div.innerHTML = `
     <input type="checkbox" class="rule-enabled rounded" ${en?'checked':''} title="Enable/disable">
-    <select class="rule-left-type text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+    <select class="ts-input rule-left-type"
             onchange="renderPeriodVisibility(${id})">${maOptions(ll.type)}</select>
-    <input type="number" min="1" max="500" value="${ll.period}" class="rule-left-period w-16 text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none tabular-nums">
-    <select class="rule-operator text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+    <input type="number" min="1" max="500" value="${ll.period}" class="ts-input rule-left-period w-16 tabular-nums">
+    <select class="ts-input rule-operator"
             onchange="renderPeriodVisibility(${id})">
       ${OPERATORS.map(o=>`<option value="${o}" ${o===op?'selected':''}>${OP_LABELS[o]}</option>`).join('')}
     </select>
-    <select class="rule-right-type text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none"
+    <select class="ts-input rule-right-type"
             onchange="renderPeriodVisibility(${id})">${maOptions(rr.type,rr.period)}</select>
-    <input type="number" min="1" max="500" value="${rr.period}" class="rule-right-period w-16 text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none tabular-nums">
+    <input type="number" min="1" max="500" value="${rr.period}" class="ts-input rule-right-period w-16 tabular-nums">
     <span class="rule-lookback-wrap text-[10px] text-gray-400 flex items-center gap-1">within
-      <input type="number" min="1" max="60" value="${lb}" class="rule-lookback w-12 text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none tabular-nums"> days
+      <input type="number" min="1" max="60" value="${lb}" class="ts-input rule-lookback w-12 tabular-nums"> days
     </span>
     <span class="rule-slope-wrap text-[10px] text-gray-400 flex items-center gap-1">over
-      <input type="number" min="1" max="60" value="${sd}" class="rule-slope w-12 text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none tabular-nums"> days
+      <input type="number" min="1" max="60" value="${sd}" class="ts-input rule-slope w-12 tabular-nums"> days
     </span>
-    <select class="rule-logic text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none">
+    <select class="ts-input rule-logic">
       <option value="AND" ${lg==='AND'?'selected':''}>AND</option>
       <option value="OR"  ${lg==='OR'?'selected':''}>OR</option>
     </select>

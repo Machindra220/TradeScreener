@@ -71,6 +71,94 @@
       main div:has(> table) { overflow-x: auto; }
     }
 
+    /* ── Shared UI components (buttons, chips, file picker) ──────────────────
+       Plain CSS with explicit light + .dark rules so every page gets one
+       consistent look. Colour = meaning: indigo for actions, neutral for
+       chrome; green/red/amber stay reserved for trading data. */
+    .ts-btn { display:inline-flex; align-items:center; justify-content:center; gap:.375rem; height:2rem; padding:0 .875rem; border-radius:.5rem; border:1px solid transparent; font-size:.75rem; font-weight:600; line-height:1; white-space:nowrap; cursor:pointer; text-decoration:none; transition:background-color .15s, border-color .15s, color .15s; }
+    .ts-btn:focus-visible, .ts-chip:focus-visible { outline:2px solid #6366f1; outline-offset:2px; }
+    .ts-btn:disabled, .ts-btn[disabled] { opacity:.6; cursor:not-allowed; }
+    .ts-btn-primary { background:#4f46e5; color:#fff; }
+    .ts-btn-primary:hover:not(:disabled) { background:#4338ca; }
+    .dark .ts-btn-primary:hover:not(:disabled) { background:#6366f1; }
+    .ts-btn-secondary { background:#fff; border-color:#cbd5e1; color:#334155; }
+    .ts-btn-secondary:hover { background:#f1f5f9; }
+    .dark .ts-btn-secondary { background:#1e293b; border-color:#334155; color:#e2e8f0; }
+    .dark .ts-btn-secondary:hover { background:#334155; }
+    .ts-btn-ghost { background:transparent; color:#4f46e5; }
+    .ts-btn-ghost:hover { background:#eef2ff; }
+    .dark .ts-btn-ghost { color:#a5b4fc; }
+    .dark .ts-btn-ghost:hover { background:rgba(99,102,241,.15); }
+
+    /* ---- shared: page title, progress, empty states, inputs ---- */
+    .ts-page-title { font-size:1.25rem; line-height:1.75rem; font-weight:800; letter-spacing:-.01em; color:#0f172a; }
+    .dark .ts-page-title { color:#fff; }
+    .ts-progress { width:100%; height:.375rem; border-radius:9999px; background:#e2e8f0; overflow:hidden; }
+    .dark .ts-progress { background:#1e293b; }
+    .ts-progress-bar { height:100%; border-radius:inherit; background:#6366f1; transition:width .3s ease; }
+    .ts-empty { padding:2.5rem 1rem; text-align:center; font-size:.75rem; color:#64748b; }
+    .dark .ts-empty { color:#94a3b8; }
+    .ts-empty-inline { padding:.75rem 1rem; font-size:.6875rem; color:#64748b; }
+    .dark .ts-empty-inline { color:#94a3b8; }
+    .ts-input { height:2rem; padding:0 .625rem; border-radius:.5rem; border:1px solid #cbd5e1; background:#fff; color:#0f172a; font-size:.75rem; font-weight:600; outline:none; transition:border-color .15s, box-shadow .15s; }
+    .ts-input::placeholder { color:#94a3b8; font-weight:400; }
+    .ts-input:focus { border-color:#6366f1; box-shadow:0 0 0 2px rgba(99,102,241,.25); }
+    .dark .ts-input { background:#1e293b; border-color:#334155; color:#f1f5f9; }
+    .dark .ts-input:focus { border-color:#818cf8; }
+    @media (max-width:767px){ .ts-input { height:2.5rem; } .ts-page-title { font-size:1.125rem; } }
+    /* ---- shared: data tables (sticky header, tabular numerals, compact rows) ---- */
+    .ts-table-wrap { max-height:70vh; overflow:auto; }
+    .ts-table-wrap thead th { position:sticky; top:0; z-index:10; background:#e2e8f0; box-shadow:inset 0 -2px 0 #cbd5e1; padding:.625rem .75rem; }
+    .dark .ts-table-wrap thead th { background:#1e293b; box-shadow:inset 0 -2px 0 #334155; }
+    .ts-table-wrap.ts-compact td { white-space:nowrap; }
+    .ts-table-wrap td { padding:.5rem .75rem; }
+    .ts-table-wrap th, .ts-table-wrap td { font-variant-numeric:tabular-nums; }
+    @media (max-width:767px){ .ts-table-wrap { max-height:65vh; } }
+    /* ---- shared: RS rating / percentile badge tiers ---- */
+    .ts-rs-90 { background:#2563eb; color:#fff; box-shadow:0 1px 2px rgba(0,0,0,.15); }
+    .ts-rs-80 { background:#dbeafe; color:#1d4ed8; }
+    .ts-rs-70 { background:#e2e8f0; color:#334155; }
+    .ts-rs-lo { background:#f1f5f9; color:#64748b; }
+    .dark .ts-rs-80 { background:rgba(59,130,246,.2); color:#93c5fd; }
+    .dark .ts-rs-70 { background:#334155; color:#e2e8f0; }
+    .dark .ts-rs-lo { background:#1e293b; color:#94a3b8; }
+    /* ---- shared: sector badge (one colour per sector group, short label, full name in tooltip) ---- */
+    /* Symbol link + copy-ticker icon (shared by every screener table) */
+    .ts-sym { font-weight:900; color:#4338ca; text-decoration:none; transition:color .15s; }
+    .ts-sym:hover { text-decoration:underline; color:#6366f1; }
+    .dark .ts-sym { color:#a5b4fc; }
+    .dark .ts-sym:hover { color:#c7d2fe; }
+    .ts-copy { display:inline-flex; align-items:center; justify-content:center; padding:.25rem; border-radius:.25rem; background:transparent; border:0; cursor:pointer; color:#94a3b8; opacity:.4; transition:opacity .15s, color .15s, background-color .15s; vertical-align:middle; }
+    .ts-copy svg { width:.75rem; height:.75rem; }
+    tr:hover .ts-copy, li:hover .ts-copy, .group:hover .ts-copy, .ts-copy:focus-visible { opacity:1; }
+    .ts-copy:hover { opacity:1; color:#4f46e5; background:rgba(99,102,241,.12); }
+    .dark .ts-copy:hover { color:#a5b4fc; background:rgba(129,140,248,.18); }
+    .ts-copy.text-emerald-500, .ts-copy.text-emerald-400, .ts-copy.ts-copied { color:#10b981 !important; opacity:1 !important; }
+    .ts-sec { display:inline-block; max-width:5.75rem; padding:.05rem .5rem; border-radius:9999px; border:1px solid transparent; font-size:.625rem; font-weight:700; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; cursor:default; }
+    {{ sector_css() }}
+    .ts-btn-secondary.ts-btn-active { background:#e0e7ff; border-color:#6366f1; color:#3730a3; }
+    .dark .ts-btn-secondary.ts-btn-active { background:rgba(99,102,241,.2); border-color:#6366f1; color:#c7d2fe; }
+    .ts-chip { display:inline-flex; align-items:center; height:1.5rem; padding:0 .625rem; border-radius:9999px; border:1px solid #cbd5e1; background:#f8fafc; color:#475569; font-size:.6875rem; font-weight:600; line-height:1; cursor:pointer; transition:background-color .15s, border-color .15s, color .15s; }
+    .ts-chip:hover { background:#e2e8f0; }
+    .ts-chip-active, .ts-chip-active:hover, .ts-chip[data-active="true"], .ts-chip[data-active="true"]:hover, .ts-chip.active, .ts-chip.active:hover { background:#e0e7ff; border-color:#6366f1; color:#3730a3; }
+    .dark .ts-chip { background:#1e293b; border-color:#334155; color:#cbd5e1; }
+    .dark .ts-chip:hover { background:#334155; }
+    .dark .ts-chip-active, .dark .ts-chip-active:hover, .dark .ts-chip[data-active="true"], .dark .ts-chip[data-active="true"]:hover, .dark .ts-chip.active, .dark .ts-chip.active:hover { background:rgba(99,102,241,.2); border-color:#6366f1; color:#c7d2fe; }
+
+    .ts-file { display:flex; align-items:center; gap:.5rem; height:2rem; padding:0 .75rem; border-radius:.5rem; border:1px dashed #cbd5e1; background:#f8fafc; cursor:pointer; transition:border-color .15s; }
+    .ts-file:hover { border-color:#6366f1; }
+    .dark .ts-file { background:rgba(30,41,59,.5); border-color:#334155; }
+    .ts-file-action { flex-shrink:0; white-space:nowrap; font-size:.75rem; font-weight:600; color:#4f46e5; }
+    .dark .ts-file-action { color:#a5b4fc; }
+    .ts-file-name { margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.6875rem; color:#64748b; }
+    .dark .ts-file-name { color:#94a3b8; }
+    .ts-help { margin-top:.375rem; font-size:.6875rem; font-weight:600; }
+
+    @media (max-width: 767px) {
+      .ts-btn, .ts-file { height:2.5rem; }
+      .ts-chip { height:2rem; }
+    }
+
     /* Wide Mode — remove every inner max-width cap so content uses the full viewport */
     html.wide-mode .max-w-xs,
     html.wide-mode .max-w-sm,
@@ -520,6 +608,21 @@
   </div>
 </div>
 
+<script>
+/* client-side twin of sector_badge() for rows built in JavaScript */
+window.TS_SECTORS = {{ sector_map_json() }};
+window.tsSector = function(name){
+  var n = (name == null ? '' : String(name)).trim(), low = n.toLowerCase();
+  var unk = ['', 'unknown', 'n/a', 'na', 'none', 'nan', '-', '—'];
+  var key = 'other', short = '—';
+  if (unk.indexOf(low) === -1) {
+    var h = window.TS_SECTORS[low];
+    if (h) { key = h[0]; short = h[1]; } else { short = n.length <= 9 ? n : n.slice(0, 8) + '…'; }
+  }
+  var esc = function(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); };
+  return '<span class="ts-sec ts-sec-' + key + '" title="' + esc(n || 'Unknown') + '">' + esc(short) + '</span>';
+};
+</script>
 <script src="{{ url_for('static', filename='js/sort_table.js') }}"></script>
 {% block scripts %}{% endblock %}
 

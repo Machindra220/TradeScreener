@@ -3,7 +3,7 @@
 {% block content %}
 
 <div class="max-w-2xl mx-auto px-4 py-8">
-  <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight mb-6">
+  <h2 class="ts-page-title mb-6">
     ✏️ Edit – {{ item.stock_name }}
   </h2>
 
@@ -27,14 +27,14 @@
       <div>
         <label class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Symbol *</label>
         <input type="text" name="stock_name" required value="{{ item.stock_name }}"
-               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold uppercase" />
+               class="ts-input w-full" />
       </div>
 
       <!-- Market -->
       <div>
         <label class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Market *</label>
         <select name="market"
-                class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold">
+                class="ts-input w-full">
           <option value="India" {% if item.market == 'India' %}selected{% endif %}>🇮🇳 India</option>
           <option value="US" {% if item.market == 'US' %}selected{% endif %}>🇺🇸 US</option>
         </select>
@@ -46,7 +46,7 @@
         <input type="number" step="0.01" name="added_price" min="0.01"
                value="{{ item.added_price if item.added_price else '' }}"
                onwheel="this.blur()"
-               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold" />
+               class="ts-input w-full" />
       </div>
 
       <!-- Date Added -->
@@ -54,14 +54,14 @@
         <label class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Date Added</label>
         <input type="date" name="date_added"
                value="{{ item.date_added.isoformat() if item.date_added else '' }}"
-               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs" />
+               class="ts-input w-full" />
       </div>
 
       <!-- Status -->
       <div>
         <label class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Status</label>
         <select name="status"
-                class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold">
+                class="ts-input w-full">
           {% for s in ['Open', 'Archived', 'Triggered'] %}
           <option value="{{ s }}" {% if item.status == s %}selected{% endif %}>{{ s }}</option>
           {% endfor %}
@@ -73,14 +73,14 @@
         <label class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Notes</label>
         <input type="text" name="notes" value="{{ item.notes or '' }}"
                placeholder="Setup / catalyst..."
-               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs" />
+               class="ts-input w-full" />
       </div>
 
     </div>
 
     <div class="pt-2 flex gap-3">
       <button type="submit"
-              class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase transition shadow-md">
+              class="ts-btn ts-btn-primary">
         💾 Save
       </button>
       <a href="{{ url_for('watchlist.add') }}"

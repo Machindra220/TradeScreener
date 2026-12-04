@@ -7,7 +7,7 @@
   {# ── Header ── #}
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+      <h1 class="ts-page-title flex items-center gap-2">
         🇺🇸 RSI Breakout + Leif Patterns — US
       </h1>
       <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
@@ -70,38 +70,35 @@
   {# ── Scan form ── #}
   <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm">
     <form method="POST" enctype="multipart/form-data"
-          class="flex flex-row items-center gap-3">
+          class="flex flex-col sm:flex-row sm:items-start gap-3">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="use_default" value="1">
-      <div class="flex-1 min-w-0">
-        <label for="rbFileUS"
-               class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-blue-400 rounded-xl px-3 py-2.5 cursor-pointer transition group bg-gray-50/60 dark:bg-slate-800/40">
-          <span class="text-base leading-none shrink-0">📁</span>
-          <span class="text-[10px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">Choose CSV</span>
-          <span id="rbFileNameUS" class="ml-auto text-[9px] font-bold text-gray-400 dark:text-slate-500 italic truncate">No file chosen — will use S&amp;P 500 default</span>
+      <div class="flex-1 min-w-0 w-full">
+        <label for="rbFileUS" class="ts-file">
+          <span class="text-sm leading-none shrink-0">📁</span>
+          <span class="ts-file-action">Choose CSV</span>
+          <span id="rbFileNameUS" class="ts-file-name">No file chosen — will use S&amp;P 500 default</span>
           <input type="file" id="rbFileUS" name="file" accept=".csv" class="hidden"
                  onchange="document.getElementById('rbFileNameUS').textContent = this.files[0]?.name || 'No file chosen'">
         </label>
-        <div class="mt-1.5 text-[9px] font-bold">
+        <div class="ts-help">
           {% if is_default %}
-            <span class="text-blue-500 dark:text-blue-400 uppercase">📊 Source: {{ active_file }}</span>
+            <span class="text-slate-600 dark:text-slate-400 uppercase">📊 Source: {{ active_file }}</span>
           {% else %}
-            <span class="text-green-600 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
+            <span class="text-emerald-700 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
           {% endif %}
         </div>
       </div>
-      <button type="submit"
-              class="shrink-0 bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40
-                     {% if is_scanning %}opacity-60 cursor-not-allowed{% endif %}"
+      <button type="submit" class="ts-btn ts-btn-primary shrink-0"
               {% if is_scanning %}disabled{% endif %}>
-        {% if is_scanning %}⏳ Scanning…{% else %}🚀 Run Scan{% endif %}
+        {% if is_scanning %}⏳ Scanning…{% else %}🔍 Run Scan{% endif %}
       </button>
       {% if rsi_stocks or leif_stocks %}
       <div class="flex gap-2 shrink-0">
         <a href="{{ url_for('rsi_breakout.rsi_breakout_export', market='US', section='rsi') }}"
-           class="bg-amber-600 text-white px-4 py-2.5 rounded-xl text-[10px] font-bold hover:bg-amber-700 transition uppercase">📥 RSI CSV</a>
+           class="ts-btn ts-btn-secondary">📥 RSI CSV</a>
         <a href="{{ url_for('rsi_breakout.rsi_breakout_export', market='US', section='leif') }}"
-           class="bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-[10px] font-bold hover:bg-emerald-800 transition uppercase">📥 Leif CSV</a>
+           class="ts-btn ts-btn-secondary">📥 Leif CSV</a>
       </div>
       {% endif %}
     </form>
@@ -114,8 +111,8 @@
       <span id="progressMsg">{{ progress_msg or 'Starting scan…' }}</span>
       <span id="progressPct">{{ progress_pct }}%</span>
     </div>
-    <div class="w-full bg-slate-700 rounded-full h-2">
-      <div id="progressBar" class="bg-amber-500 h-2 rounded-full transition-all duration-500"
+    <div class="ts-progress">
+      <div id="progressBar" class="ts-progress-bar"
            style="width: {{ progress_pct }}%"></div>
     </div>
   </div>
@@ -173,8 +170,8 @@
     const rows = Array.from(tbl.querySelector('tbody').querySelectorAll('tr'));
     rows.forEach((r, i) => r.style.display = (n === 0 || i < n) ? '' : 'none');
     const bar = btnEl.closest('.top-filter-bar');
-    bar.querySelectorAll('button').forEach(b => b.classList.remove('bg-slate-600','text-white'));
-    btnEl.classList.add('bg-slate-600','text-white');
+    bar.querySelectorAll('button').forEach(b => b.classList.remove('ts-chip-active'));
+    btnEl.classList.add('ts-chip-active');
   }
   </script>
 
@@ -195,14 +192,14 @@
     </div>
 
     {% if leif_stocks %}
-    <div class="top-filter-bar flex items-center gap-1 text-[10px] font-semibold">
-      <span class="text-slate-500 mr-1">Show:</span>
-      <button onclick="filterTop('leifTable',this,10)"  class="px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600 transition">Top 10</button>
-      <button onclick="filterTop('leifTable',this,15)"  class="px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600 transition">Top 15</button>
-      <button onclick="filterTop('leifTable',this,20)"  class="px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600 transition">Top 20</button>
-      <button onclick="filterTop('leifTable',this,0)"   class="px-2 py-0.5 rounded bg-slate-600 text-white transition">All</button>
+    <div class="top-filter-bar flex flex-wrap items-center gap-1.5">
+      <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">Show:</span>
+      <button onclick="filterTop('leifTable',this,10)"  class="ts-chip">Top 10</button>
+      <button onclick="filterTop('leifTable',this,15)"  class="ts-chip">Top 15</button>
+      <button onclick="filterTop('leifTable',this,20)"  class="ts-chip">Top 20</button>
+      <button onclick="filterTop('leifTable',this,0)"   class="ts-chip ts-chip-active">All</button>
     </div>
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-x-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm ts-table-wrap ts-compact">
       <table class="w-full text-xs text-left" id="leifTable">
         <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
           <tr>
@@ -227,8 +224,8 @@
             <td class="px-3 py-2 font-semibold">
               <div class="flex items-center gap-1">
                 <a href="/analytics-chart-us?symbol={{ s.symbol }}" target="_blank"
-                   class="text-blue-500 dark:text-blue-400 hover:text-blue-300 transition">{{ s.symbol }}</a>
-                <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" class="copy-ticker-btn p-0.5 text-slate-500 hover:text-emerald-400 rounded transition-colors" title="Copy ticker">
+                   class="ts-sym">{{ s.symbol }}</a>
+                <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" class="ts-copy copy-ticker-btn" title="Copy ticker">
                   <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                 </button>
               </div>
@@ -274,7 +271,7 @@
       </table>
     </div>
     {% else %}
-    <div class="bg-slate-800/40 border border-slate-700 rounded-xl p-8 text-center text-slate-500 text-sm">
+    <div class="ts-empty">
       No Leif pattern setups found. Run a scan to populate results.
     </div>
     {% endif %}
@@ -292,14 +289,14 @@
     </div>
 
     {% if rsi_stocks %}
-    <div class="top-filter-bar flex items-center gap-1 text-[10px] font-semibold">
-      <span class="text-slate-500 mr-1">Show:</span>
-      <button onclick="filterTop('rsiTable',this,10)"  class="px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600 transition">Top 10</button>
-      <button onclick="filterTop('rsiTable',this,15)"  class="px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600 transition">Top 15</button>
-      <button onclick="filterTop('rsiTable',this,20)"  class="px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600 transition">Top 20</button>
-      <button onclick="filterTop('rsiTable',this,0)"   class="px-2 py-0.5 rounded bg-slate-600 text-white transition">All</button>
+    <div class="top-filter-bar flex flex-wrap items-center gap-1.5">
+      <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">Show:</span>
+      <button onclick="filterTop('rsiTable',this,10)"  class="ts-chip">Top 10</button>
+      <button onclick="filterTop('rsiTable',this,15)"  class="ts-chip">Top 15</button>
+      <button onclick="filterTop('rsiTable',this,20)"  class="ts-chip">Top 20</button>
+      <button onclick="filterTop('rsiTable',this,0)"   class="ts-chip ts-chip-active">All</button>
     </div>
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-x-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm ts-table-wrap ts-compact">
       <table class="w-full text-xs text-left" id="rsiTable">
         <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
           <tr>
@@ -323,8 +320,8 @@
             <td class="px-3 py-2 font-semibold">
               <div class="flex items-center gap-1">
                 <a href="/analytics-chart-us?symbol={{ s.symbol }}" target="_blank"
-                   class="text-blue-500 dark:text-blue-400 hover:text-blue-300 transition">{{ s.symbol }}</a>
-                <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" class="copy-ticker-btn p-0.5 text-slate-500 hover:text-amber-400 rounded transition-colors" title="Copy ticker">
+                   class="ts-sym">{{ s.symbol }}</a>
+                <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" class="ts-copy copy-ticker-btn" title="Copy ticker">
                   <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                 </button>
               </div>
@@ -371,7 +368,7 @@
       </table>
     </div>
     {% else %}
-    <div class="bg-slate-800/40 border border-slate-700 rounded-xl p-8 text-center text-slate-500 text-sm">
+    <div class="ts-empty">
       No RSI Breakout setups found. Run a scan to populate results.
     </div>
     {% endif %}
@@ -386,7 +383,7 @@
     <h2 class="text-base font-bold text-slate-600 dark:text-slate-400 flex items-center gap-2">
       🕘 Last {{ scan_history|length }} Scan{{ 's' if scan_history|length > 1 else '' }}
     </h2>
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-x-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm ts-table-wrap ts-compact">
       <table class="w-full text-xs text-left">
         <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
           <tr>

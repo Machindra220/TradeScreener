@@ -13,7 +13,7 @@
   {# ── Header ── #}
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div>
-      <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">📊 Trading Analytics</h2>
+      <h2 class="ts-page-title">📊 Trading Analytics</h2>
       <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase mt-1 tracking-widest">
         Dhan Equity Tax Report · Completed Trades · Performance
         {% if last_import %}
@@ -215,7 +215,7 @@
             <td class="px-4 py-2 text-right tabular-nums text-gray-500 dark:text-slate-400">{{ t.holding_days or '—' }}</td>
           </tr>
           {% else %}
-          <tr><td colspan="4" class="px-4 py-4 text-center text-gray-400 dark:text-slate-500 italic text-[10px]">No data yet.</td></tr>
+          <tr><td colspan="4" class="ts-empty">No data yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -402,7 +402,7 @@ function loadHoldingAnalysis(btn) {
             <td class="px-3 py-2 text-right tabular-nums font-black ${pnlCol}">₹${(b.total_pnl||0).toFixed(0)}</td>
             <td class="px-3 py-2 text-right tabular-nums ${apnlCol}">₹${(b.avg_pnl||0).toFixed(0)}</td>
           </tr>`;
-        }).join('') || '<tr><td colspan="7" class="px-3 py-3 text-center text-[10px] text-gray-400">No data</td></tr>';
+        }).join('') || '<tr><td colspan="7" class="ts-empty">No data</td></tr>';
       }
 
       // Patterns — HoldingPattern has: category, title, body (no severity field)
@@ -421,7 +421,7 @@ function loadHoldingAnalysis(btn) {
             <div class="font-black text-[10px] mb-1">${p.title}</div>
             <div class="text-[9px] opacity-80">${p.body}</div>
           </div>`;
-        }).join('') || '<div class="text-[9px] text-gray-400 dark:text-slate-500 italic">No significant patterns detected with current data.</div>';
+        }).join('') || '<div class="ts-empty-inline">No significant patterns detected with current data.</div>';
       }
     })
     .catch(e => {
