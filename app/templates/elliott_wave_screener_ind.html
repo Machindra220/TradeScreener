@@ -141,7 +141,7 @@
                 Setups: {{ scipy_stocks|length }}
             </span>
         </div>
-        <div class="ts-table-wrap">
+        <div class="ts-table-wrap ts-compact">
             <table class="min-w-full text-left text-xs" id="tableEngine1">
                 <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
                     <tr>
@@ -170,7 +170,7 @@
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                                 </button>
                             </div>
-                            <div class="mt-0.5">{{ sector_badge(s.sector) }}</div>
+                            {{ sector_badge(s.sector) }}
                         </td>
                         <td class="px-5 py-4 text-right font-bold tabular-nums text-emerald-600 dark:text-emerald-400">₹{{ "{:,.2f}".format(s.entry) }}</td>
                         <td class="px-5 py-4 text-right tabular-nums font-bold text-red-500">₹{{ "{:,.2f}".format(s.stop_loss) }}</td>
@@ -209,7 +209,7 @@
                 Setups: {{ zigzag_stocks|length }}
             </span>
         </div>
-        <div class="ts-table-wrap">
+        <div class="ts-table-wrap ts-compact">
             <table class="min-w-full text-left text-xs" id="tableEngine2">
                 <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
                     <tr>
@@ -238,7 +238,7 @@
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                                 </button>
                             </div>
-                            <div class="mt-0.5">{{ sector_badge(s.sector) }}</div>
+                            {{ sector_badge(s.sector) }}
                         </td>
                         <td class="px-5 py-4 text-right font-bold tabular-nums text-emerald-600 dark:text-emerald-400">₹{{ "{:,.2f}".format(s.entry) }}</td>
                         <td class="px-5 py-4 text-right tabular-nums font-bold text-red-500">₹{{ "{:,.2f}".format(s.stop_loss) }}</td>
@@ -277,7 +277,7 @@
                 Setups: {{ rolling_stocks|length }}
             </span>
         </div>
-        <div class="ts-table-wrap">
+        <div class="ts-table-wrap ts-compact">
             <table class="min-w-full text-left text-xs" id="tableEngine3">
                 <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
                     <tr>
@@ -306,7 +306,7 @@
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                                 </button>
                             </div>
-                            <div class="mt-0.5">{{ sector_badge(s.sector) }}</div>
+                            {{ sector_badge(s.sector) }}
                         </td>
                         <td class="px-5 py-4 text-right font-bold tabular-nums text-emerald-600 dark:text-emerald-400">₹{{ "{:,.2f}".format(s.entry) }}</td>
                         <td class="px-5 py-4 text-right tabular-nums font-bold text-red-500">₹{{ "{:,.2f}".format(s.stop_loss) }}</td>
@@ -357,7 +357,7 @@
         <div class="px-6 py-3.5 bg-gray-50 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
             <h3 class="text-xs font-black uppercase text-gray-500 dark:text-slate-400">📋 Scan History (Last {{ history|length }})</h3>
         </div>
-        <div class="ts-table-wrap">
+        <div class="ts-table-wrap ts-compact">
             <table class="min-w-full text-left text-xs">
                 <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
                     <tr>

@@ -114,7 +114,7 @@
     </div>
 
     <!-- Results table -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-8 ts-table-wrap">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-8 ts-table-wrap ts-compact">
         <table id="scanTable" class="min-w-full text-left text-xs">
             <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
@@ -156,7 +156,7 @@
                         <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" class="ts-copy" title="Copy">
                             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                         </button>
-                        {% if s.sector and s.sector != 'Unknown' %}<div class="mt-0.5">{{ sector_badge(s.sector) }}</div>{% endif %}
+                        {% if s.sector and s.sector != 'Unknown' %}{{ sector_badge(s.sector) }}{% endif %}
                     </td>
                     <td class="px-5 py-4 font-bold text-gray-900 dark:text-slate-100 text-right tabular-nums">${{ "{:,.2f}".format(s.price) }}</td>
                     <td class="px-5 py-4 text-center">
