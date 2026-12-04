@@ -18,7 +18,7 @@ details>summary::-webkit-details-marker{display:none}
 <!-- Header -->
 <div class="flex flex-wrap justify-between items-start gap-4">
   <div>
-    <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🔬 Universal Stock Screener</h2>
+    <h2 class="ts-page-title">🔬 Universal Stock Screener</h2>
     <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2">
       <span>Last Run: <span class="text-blue-500">{{ last_time or 'Never' }}</span></span>
       {% if scan_name %}<span class="text-gray-300 dark:text-slate-700">|</span><span class="text-gray-600 dark:text-slate-300">{{ scan_name }}</span>{% endif %}
@@ -29,8 +29,8 @@ details>summary::-webkit-details-marker{display:none}
     </p>
   </div>
   <div class="flex gap-2 shrink-0">
-    {% if stocks %}<a href="{{ url_for('universal_screener.universal_export', market=market) }}" class="px-4 py-2 bg-gray-900 dark:bg-slate-700 text-white rounded-xl text-[10px] font-black uppercase hover:bg-black transition">📥 Export</a>{% endif %}
-    <a href="{{ url_for('universal_screener.universal_guide') }}" class="px-4 py-2 border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 rounded-xl text-[10px] font-black uppercase hover:bg-gray-50 dark:hover:bg-slate-800 transition">📖 Guide</a>
+    {% if stocks %}<a href="{{ url_for('universal_screener.universal_export', market=market) }}" class="ts-btn ts-btn-secondary">📥 Export</a>{% endif %}
+    <a href="{{ url_for('universal_screener.universal_guide') }}" class="ts-btn ts-btn-ghost">📖 Guide</a>
   </div>
 </div>
 
@@ -54,17 +54,17 @@ details>summary::-webkit-details-marker{display:none}
     </div>
 
     <input name="scan_name" id="scanNameInput" type="text" value="{{ scan_name or 'Custom Scan' }}" placeholder="Scan name…"
-           class="text-[11px] font-bold px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400 w-44">
+           class="ts-input w-44">
 
     <select id="presetSelect" name="preset_key" onchange="loadPreset(this.value)"
-            class="text-[10px] font-bold px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            class="ts-input">
       <option value="">— Load Preset —</option>
       {% for key, p in preset_configs.items() %}<option value="{{ key }}">{{ p.name }}</option>{% endfor %}
     </select>
 
     <div class="flex items-center gap-1">
       <select onchange="loadSaved(this.value)" id="savedConfigSelect"
-              class="text-[10px] font-bold px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+              class="ts-input">
         <option value="">— Saved Configs {% if not saved_configs %}(none yet){% endif %} —</option>
         {% for k,cfg in saved_configs.items() %}<option value="{{ k }}">{{ cfg.name }}</option>{% endfor %}
       </select>
@@ -107,7 +107,7 @@ details>summary::-webkit-details-marker{display:none}
         <!-- Controls (shown only when checked) -->
         <div id="ff_{{ key }}_ctrl" class="ff-controls {% if not was_enabled %}hidden{% endif %} items-center gap-2 flex-wrap">
           {% if spec.type == 'threshold' %}
-          <select name="ff_{{ key }}_op" class="text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none">
+          <select name="ff_{{ key }}_op" class="ts-input">
             {% for op in ['>=','<=','>','<'] %}
             <option value="{{ op }}" {% if last_val.get('op', spec.get('default_op','>='))==op %}selected{% endif %}>{{ op }}</option>
             {% endfor %}
@@ -116,10 +116,10 @@ details>summary::-webkit-details-marker{display:none}
                  value="{{ last_val.get('val', spec.get('default_val', 0)) }}"
                  min="{{ spec.get('min', 0) }}" max="{{ spec.get('max', 999) }}"
                  step="{{ '0.01' if spec.get('default_val',0) < 10 and '.' in (spec.get('default_val',0)|string) else '1' }}"
-                 class="w-20 text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none tabular-nums">
+                 class="ts-input w-20 tabular-nums">
 
           {% elif spec.type == 'choice' %}
-          <select name="ff_{{ key }}_val" class="text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none">
+          <select name="ff_{{ key }}_val" class="ts-input">
             {% for ch in spec.choices %}
             <option value="{{ ch }}" {% if last_val.get('val', spec.choices[0])==ch %}selected{% endif %}>{{ ch }}</option>
             {% endfor %}
@@ -128,10 +128,10 @@ details>summary::-webkit-details-marker{display:none}
           {% elif spec.type == 'range' %}
           <span class="text-[10px] text-gray-400">Between</span>
           <input type="number" name="ff_{{ key }}_min" value="{{ last_val.get('val_min', spec.get('default_min',0)) }}"
-                 class="w-16 text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none tabular-nums">
+                 class="ts-input w-16 tabular-nums">
           <span class="text-[10px] text-gray-400">and</span>
           <input type="number" name="ff_{{ key }}_max" value="{{ last_val.get('val_max', spec.get('default_max',100)) }}"
-                 class="w-16 text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none tabular-nums">
+                 class="ts-input w-16 tabular-nums">
           {% endif %}
         </div>
 
@@ -189,7 +189,7 @@ details>summary::-webkit-details-marker{display:none}
     </div>
     <div class="flex items-center gap-2 shrink-0">
       <input id="saveNameInput" type="text" placeholder="e.g. Stage2 + RS Leaders"
-             class="text-[11px] font-bold px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-400 w-52"
+             class="ts-input w-52"
              onkeydown="if(event.key==='Enter'){event.preventDefault();doSaveConfig();}">
       <button type="button" onclick="doSaveConfig()"
               class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase rounded-xl transition shadow shadow-emerald-200 dark:shadow-emerald-900">
@@ -214,9 +214,9 @@ details>summary::-webkit-details-marker{display:none}
       </span>
     </div>
     <button id="scanBtn" type="submit"
-            class="px-8 py-2.5 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40 relative overflow-hidden">
+            class="ts-btn ts-btn-primary relative overflow-hidden">
       <span id="scanFill"></span>
-      <span id="scanLabel" class="relative z-10">🚀 Run Universal Scan</span>
+      <span id="scanLabel" class="relative z-10">🔍 Run Scan</span>
     </button>
   </div>
 </div>
@@ -229,9 +229,9 @@ details>summary::-webkit-details-marker{display:none}
   <div class="px-5 py-3 border-b border-gray-50 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2">
     <span class="text-[10px] font-black uppercase text-gray-600 dark:text-slate-300">{{ passed_count }} stocks · {{ scan_name }}</span>
     <input id="tableSearch" type="text" placeholder="🔎 Filter…" oninput="filterTable(this.value)"
-           class="text-[10px] px-3 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400 w-36">
+           class="ts-input w-36">
   </div>
-  <table class="min-w-full text-left text-xs" id="resultsTable">
+  <div class="ts-table-wrap"><table class="min-w-full text-left text-xs" id="resultsTable">
     <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10">
       <tr>
         <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-500 select-none" onclick=\"sortTable('sym','text',this)\">Symbol <span class="sort-arr"></span></th>
@@ -273,16 +273,15 @@ details>summary::-webkit-details-marker{display:none}
 
         <td class="px-4 py-3">
           <div class="flex items-center gap-1.5">
-            <span class="font-black text-indigo-700 dark:text-indigo-300 text-sm"><a target="_blank" href="/analytics-chart-{{ 'ind' if market == 'IND' else 'us' }}?symbol={{ s.symbol }}" class="font-black text-indigo-700 dark:text-indigo-300 hover:underline">{{ s.symbol }}</a></span>
-            <button onclick="navigator.clipboard.writeText('{{ s.symbol }}');this.classList.add('text-emerald-500');setTimeout(()=>this.classList.remove('text-emerald-500'),600)"
-                    class="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-indigo-600 rounded transition">
+            <span class="font-black text-indigo-700 dark:text-indigo-300 text-sm"><a target="_blank" href="/analytics-chart-{{ 'ind' if market == 'IND' else 'us' }}?symbol={{ s.symbol }}" class="ts-sym">{{ s.symbol }}</a></span>
+            <button class="ts-copy" onclick="navigator.clipboard.writeText('{{ s.symbol }}');this.classList.add('text-emerald-500');setTimeout(()=>this.classList.remove('text-emerald-500'),600)" title="Copy Ticker">
               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
             </button>
           </div>
         </td>
 
         <td class="px-4 py-3 text-[9px] font-bold uppercase text-gray-500 dark:text-slate-400 whitespace-nowrap max-w-[120px]">
-          <span class="truncate block" title="{{ s.sector }}">{{ s.sector }}</span>
+          {{ sector_badge(s.sector) }}
         </td>
 
         {% for ckey, clabel, ctype, align in col_defs %}
@@ -333,10 +332,10 @@ details>summary::-webkit-details-marker{display:none}
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </div>
 {% elif not is_scanning and last_time %}
-<div class="py-10 text-center text-gray-400 dark:text-slate-500 italic">No stocks matched the configured filters.</div>
+<div class="ts-empty">No stocks matched the configured filters.</div>
 {% endif %}
 
 <!-- History -->
@@ -358,13 +357,13 @@ details>summary::-webkit-details-marker{display:none}
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="market" value="{{ h.market }}">
         <button type="submit" onclick="return confirm('Restore this scan?');"
-          class="text-[9px] font-black text-blue-500 hover:text-white hover:bg-blue-600 dark:text-blue-400 dark:hover:text-white dark:hover:bg-blue-600 transition px-2.5 py-1 rounded-full border border-blue-200 dark:border-blue-700">↺ Restore</button>
+          class="ts-chip">↺ Restore</button>
       </form>
       {% endif %}
     </div>
     {% endfor %}
     {% if not history %}
-    <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No scans yet.</p>
+    <p class="ts-empty-inline">No scans yet.</p>
     {% endif %}
   </div>
 </div>
@@ -472,12 +471,12 @@ function addMARule(cfg={}){
   div.dataset.id=id;
   div.className='flex flex-wrap items-center gap-2 p-2 rounded-xl border border-gray-100 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-800/30';
   div.innerHTML=`
-    <select class="r-lt text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none" onchange="updateMARule(${id})"><option value="EMA" ${ll.type=='EMA'?'selected':''}>EMA</option><option value="SMA" ${ll.type=='SMA'?'selected':''}>SMA</option><option value="PRICE" ${ll.type=='PRICE'?'selected':''}>Price</option></select>
-    <input type="number" class="r-lp w-16 text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none tabular-nums" value="${ll.period||20}" min="1" max="500" ${ll.type=='PRICE'?'style="display:none"':''}>
-    <select class="r-op text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none" onchange="updateMARule(${id})">${OPS.map(o=>`<option value="${o}" ${o==op?'selected':''}>${OP_LBL[o]}</option>`).join('')}</select>
-    <select class="r-rt text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none" onchange="updateMARule(${id})" ${['RISING','FALLING'].includes(op)?'style="display:none"':''}><option value="EMA" ${rr.type=='EMA'?'selected':''}>EMA</option><option value="SMA" ${rr.type=='SMA'?'selected':''}>SMA</option><option value="PRICE" ${rr.type=='PRICE'?'selected':''}>Price</option></select>
-    <input type="number" class="r-rp w-16 text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none tabular-nums" value="${rr.period||50}" min="1" max="500" ${['RISING','FALLING'].includes(op)||rr.type=='PRICE'?'style="display:none"':''}>
-    <select class="r-lg text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none"><option value="AND" ${(cfg.logic||'AND')=='AND'?'selected':''}>AND</option><option value="OR" ${cfg.logic=='OR'?'selected':''}>OR</option></select>
+    <select class="ts-input r-lt" onchange="updateMARule(${id})"><option value="EMA" ${ll.type=='EMA'?'selected':''}>EMA</option><option value="SMA" ${ll.type=='SMA'?'selected':''}>SMA</option><option value="PRICE" ${ll.type=='PRICE'?'selected':''}>Price</option></select>
+    <input type="number" class="ts-input r-lp w-16 tabular-nums" value="${ll.period||20}" min="1" max="500" ${ll.type=='PRICE'?'style="display:none"':''}>
+    <select class="ts-input r-op" onchange="updateMARule(${id})">${OPS.map(o=>`<option value="${o}" ${o==op?'selected':''}>${OP_LBL[o]}</option>`).join('')}</select>
+    <select class="ts-input r-rt" onchange="updateMARule(${id})" ${['RISING','FALLING'].includes(op)?'style="display:none"':''}><option value="EMA" ${rr.type=='EMA'?'selected':''}>EMA</option><option value="SMA" ${rr.type=='SMA'?'selected':''}>SMA</option><option value="PRICE" ${rr.type=='PRICE'?'selected':''}>Price</option></select>
+    <input type="number" class="ts-input r-rp w-16 tabular-nums" value="${rr.period||50}" min="1" max="500" ${['RISING','FALLING'].includes(op)||rr.type=='PRICE'?'style="display:none"':''}>
+    <select class="ts-input r-lg"><option value="AND" ${(cfg.logic||'AND')=='AND'?'selected':''}>AND</option><option value="OR" ${cfg.logic=='OR'?'selected':''}>OR</option></select>
     <button onclick="this.closest('[data-id]').remove()" class="text-red-400 hover:text-red-600 font-black text-xs px-2 py-1 rounded hover:bg-red-50 transition">✕</button>
   `;
   document.getElementById('maRulesList').appendChild(div);

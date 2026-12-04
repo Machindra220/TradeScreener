@@ -14,7 +14,7 @@
     <!-- Header -->
     <div class="flex flex-wrap justify-between items-start gap-4">
         <div>
-            <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">🗄️ Cache Admin</h2>
+            <h2 class="ts-page-title">🗄️ Cache Admin</h2>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase">
                 Inspect · Verify · Force-Refresh price data cache
                 · Now: <span class="text-blue-400">{{ now_date }} {{ now_local }}</span>
@@ -113,7 +113,7 @@
                     <input type="hidden" name="market" value="{{ market }}">
                     <button id="refreshBtn" type="submit"
                             onclick="return confirm('Force-refresh all {{ active.symbols_cached }} {{ market_label }} symbols from yfinance? This takes 3–8 minutes.')"
-                            class="px-6 py-3 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40 disabled:opacity-60">
+                            class="ts-btn ts-btn-primary">
                         <span id="refreshFill"></span>
                         <span id="refreshLabel">🔄 Force Refresh {{ market_label }}</span>
                     </button>
@@ -146,9 +146,9 @@
             <div>
                 <label class="block text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mb-1">Symbol (clean, no suffix)</label>
                 <input type="text" id="verifyInput" placeholder="RELIANCE or AAPL"
-                       class="px-3 py-2 text-xs rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 font-bold mono uppercase focus:outline-none focus:ring-2 focus:ring-indigo-400 w-40">
+                       class="ts-input mono w-40">
             </div>
-            <button onclick="verifySymbol()" class="px-5 py-2 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase hover:bg-indigo-700 transition">
+            <button onclick="verifySymbol()" class="ts-btn ts-btn-primary">
                 🔍 Compare
             </button>
             <!-- Single symbol force refresh -->

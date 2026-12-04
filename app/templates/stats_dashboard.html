@@ -74,7 +74,7 @@
 
 <div class="max-w-7xl mx-auto px-4 py-8">
   <div class="flex items-center justify-between flex-wrap gap-4 mb-6">
-    <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">Trading Performance — <span class="{% if market == 'US' %}text-blue-500 dark:text-blue-400{% else %}text-orange-500 dark:text-orange-400{% endif %}">{{ market }}</span></h2>
+    <h2 class="ts-page-title">Trading Performance — <span class="{% if market == 'US' %}text-blue-500 dark:text-blue-400{% else %}text-orange-500 dark:text-orange-400{% endif %}">{{ market }}</span></h2>
     <div class="flex items-center gap-2">
       <a href="{{ url_for('stats.stats_dashboard', range=filter_range, market='India') }}"
          class="px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition border
@@ -127,11 +127,11 @@
       <a href="{{ url_for('export.export_history', range=filter_range, market=market, format='excel') }}"
          class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-black uppercase transition" title="Full trade history">📤 History XLS</a>
       <a href="{{ url_for('export.export_history', range=filter_range, market=market, format='pdf') }}"
-         class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-black uppercase transition" title="Full trade history">📤 History PDF</a>
+         class="ts-btn ts-btn-secondary" title="Full trade history">📤 History PDF</a>
       <a href="{{ url_for('export.export_stats_only', range=filter_range, market=market, format='excel') }}"
          class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[10px] font-black uppercase transition" title="Metrics only">📊 Metrics XLS</a>
       <a href="{{ url_for('export.export_stats_only', range=filter_range, market=market, format='pdf') }}"
-         class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-black uppercase transition" title="Metrics only">📊 Metrics PDF</a>
+         class="ts-btn ts-btn-secondary" title="Metrics only">📊 Metrics PDF</a>
     </div>
   </div>
 
@@ -322,7 +322,7 @@
       </div>
       {% endfor %}
       {% else %}
-      <p class="text-xs text-gray-400 dark:text-slate-500 italic">No closed trades yet.</p>
+      <p class="ts-empty-inline">No closed trades yet.</p>
       {% endif %}
     </div>
     <!-- Most Profitable -->
@@ -340,13 +340,13 @@
       </div>
       {% endfor %}
       {% else %}
-      <p class="text-xs text-gray-400 dark:text-slate-500 italic">No closed trades yet.</p>
+      <p class="ts-empty-inline">No closed trades yet.</p>
       {% endif %}
     </div>
   </div>
 
   {% set no_data_msg %}
-  <p class="text-xs text-gray-400 dark:text-slate-500 italic py-8 text-center">No closed trades yet — charts will appear once trades are closed.</p>
+  <p class="ts-empty">No closed trades yet — charts will appear once trades are closed.</p>
   {% endset %}
 
   <!-- Chart Visualizations Section (#8 left-border accent + consistent headers) -->

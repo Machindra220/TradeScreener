@@ -6,7 +6,6 @@
     #scanBtn { position: relative; overflow: hidden; }
     #scanFill { position: absolute; inset:0; width:0%; background:rgba(0,0,0,.22); transition:width .3s; }
     #scanLabel { position: relative; z-index:1; }
-    .vcp-chip[data-active="true"] { background:#4f46e5 !important; color:#fff !important; border-color:#4f46e5 !important; }
     .sort-arr { display:inline-block; width:10px; font-size:9px; }
 </style>
 
@@ -15,7 +14,7 @@
     <!-- Header -->
     <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">📉 VCP Screener</h2>
+            <h2 class="ts-page-title">📉 VCP Screener</h2>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2">
                 <span>Volatility Contraction Pattern · Mark Minervini</span>
                 {% if last_time %}<span class="text-gray-300 dark:text-slate-700">|</span>
@@ -31,7 +30,7 @@
         </div>
         {% if stocks %}
         <a href="{{ url_for('vcp.vcp_export', market=market) }}"
-           class="shrink-0 bg-gray-900 dark:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-[10px] font-black uppercase hover:bg-black transition shadow-lg">
+           class="ts-btn ts-btn-secondary shrink-0">
             📥 Export CSV
         </a>
         {% endif %}
@@ -61,9 +60,9 @@
                 Other market's results are preserved until you run that scan separately.
             </p>
             <button id="scanBtn" type="submit"
-                    class="shrink-0 bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40">
+                    class="ts-btn ts-btn-primary shrink-0">
                 <span id="scanFill"></span>
-                <span id="scanLabel">🚀 Run {{ market }} VCP Screen</span>
+                <span id="scanLabel">🔍 Run Scan</span>
             </button>
         </form>
     </div>
@@ -78,19 +77,19 @@
     <!-- VCP filter chips -->
     <div class="mb-4 flex flex-wrap items-center gap-2">
         <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider">Filter:</span>
-        <button class="vcp-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-gray-200 dark:border-slate-700 text-gray-500 transition" data-active="true" data-filter="all" onclick="setFilter('all',this)">All ({{ stocks|length }})</button>
-        <button class="vcp-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-red-200 dark:border-red-800 text-red-500 transition" data-active="false" data-filter="breakout" onclick="setFilter('breakout',this)" title="Price closed above pivot on high volume">🔥 Breaking Out</button>
-        <button class="vcp-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-amber-200 dark:border-amber-800 text-amber-600 transition" data-active="false" data-filter="nearpivot" onclick="setFilter('nearpivot',this)" title="Within 10% of pivot buy point">⚡ Near Pivot</button>
-        <button class="vcp-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-blue-200 dark:border-blue-800 text-blue-600 transition" data-active="false" data-filter="forming" onclick="setFilter('forming',this)" title="VCP structure detected, still forming">🔄 Forming</button>
-        <button class="vcp-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-emerald-200 dark:border-emerald-800 text-emerald-600 transition" data-active="false" data-filter="voldryup" onclick="setFilter('voldryup',this)" title="Volume drying up at each trough">📉 Vol Dry-Up</button>
-        <button class="vcp-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-indigo-200 dark:border-indigo-800 text-indigo-600 transition" data-active="false" data-filter="t3plus" onclick="setFilter('t3plus',this)" title="3 or more tightening contractions">T≥3 Contractions</button>
-        <button class="vcp-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-purple-200 dark:border-purple-800 text-purple-600 transition" data-active="false" data-filter="perfect" onclick="setFilter('perfect',this)" title="Stage 2 (6/6) + Vol Dry-Up + T≥3">⭐ Perfect Setup</button>
+        <button class="ts-chip vcp-chip" data-active="true" data-filter="all" onclick="setFilter('all',this)">All ({{ stocks|length }})</button>
+        <button class="ts-chip vcp-chip" data-active="false" data-filter="breakout" onclick="setFilter('breakout',this)" title="Price closed above pivot on high volume">🔥 Breaking Out</button>
+        <button class="ts-chip vcp-chip" data-active="false" data-filter="nearpivot" onclick="setFilter('nearpivot',this)" title="Within 10% of pivot buy point">⚡ Near Pivot</button>
+        <button class="ts-chip vcp-chip" data-active="false" data-filter="forming" onclick="setFilter('forming',this)" title="VCP structure detected, still forming">🔄 Forming</button>
+        <button class="ts-chip vcp-chip" data-active="false" data-filter="voldryup" onclick="setFilter('voldryup',this)" title="Volume drying up at each trough">📉 Vol Dry-Up</button>
+        <button class="ts-chip vcp-chip" data-active="false" data-filter="t3plus" onclick="setFilter('t3plus',this)" title="3 or more tightening contractions">T≥3 Contractions</button>
+        <button class="ts-chip vcp-chip" data-active="false" data-filter="perfect" onclick="setFilter('perfect',this)" title="Stage 2 (6/6) + Vol Dry-Up + T≥3">⭐ Perfect Setup</button>
         <span class="text-[9px] text-gray-400 dark:text-slate-500 font-bold ml-1">Showing <span id="vcpCount">{{ stocks|length }}</span></span>
     </div>
 
     <!-- Results table -->
     {% if stocks %}
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-x-auto mb-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mb-8 ts-table-wrap">
         <table id="vcpTable" class="min-w-full text-left text-xs">
             <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
@@ -123,14 +122,14 @@
 
                     <td class="px-4 py-3">
                         <div class="flex items-center gap-1.5 group/sym">
-                            <span class="font-black text-indigo-700 dark:text-indigo-300 text-sm"><a target="_blank" href="/analytics-chart-{{ 'ind' if market == 'IND' else 'us' }}?symbol={{ s.symbol }}" class="font-black text-indigo-700 dark:text-indigo-300 hover:underline">{{ s.symbol }}</a></span>
+                            <span class="font-black text-indigo-700 dark:text-indigo-300 text-sm"><a target="_blank" href="/analytics-chart-{{ 'ind' if market == 'IND' else 'us' }}?symbol={{ s.symbol }}" class="ts-sym">{{ s.symbol }}</a></span>
                             <button onclick="copySymbol(this,'{{ s.symbol }}')"
-                                    class="p-1 text-slate-400 hover:text-indigo-600 rounded transition opacity-0 group-hover/sym:opacity-100 focus:opacity-100"
+                                    class="ts-copy"
                                     title="Copy {{ s.symbol }}">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                             </button>
                             {% if s.sector and s.sector != 'Unknown' %}
-                            <span class="text-[8px] text-gray-400 dark:text-slate-500 font-normal">{{ s.sector }}</span>
+                            <span class="inline-block ml-1">{{ sector_badge(s.sector) }}</span>
                             {% endif %}
                         </div>
                     </td>
@@ -213,7 +212,7 @@
         </table>
     </div>
     {% elif not is_scanning and last_time %}
-    <div class="py-12 text-center text-gray-400 dark:text-slate-500 italic text-sm">
+    <div class="ts-empty">
         No VCP patterns found in last scan. Try again after market close for settled data.
     </div>
     {% endif %}
@@ -235,14 +234,14 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="market" value="{{ market }}">
                     <button type="submit" onclick="return confirm('Restore this scan?');"
-                            class="text-[9px] font-black uppercase text-indigo-500 hover:text-white hover:bg-indigo-600 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-500/30 transition">
+                            class="ts-chip">
                         ↺ Restore
                     </button>
                 </form>
                 {% endif %}
             </div>
             {% else %}
-            <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No scans yet.</p>
+            <p class="ts-empty-inline">No scans yet.</p>
             {% endfor %}
         </div>
     </div>

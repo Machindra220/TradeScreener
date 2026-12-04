@@ -6,7 +6,7 @@
 
   <!-- Header -->
   <div class="mb-6">
-    <h1 class="text-2xl font-bold text-white">📒 Swing Trading Playbook</h1>
+    <h1 class="ts-page-title">📒 Swing Trading Playbook</h1>
     <p class="text-slate-400 text-sm mt-1">Position sizing · Entry/Exit rules · Trade tracker</p>
   </div>
 
@@ -820,7 +820,7 @@ async function pushToJournal(pbId) {
 async function renderTrades(rows, refreshPrices) {
   const tbody = document.getElementById('trades-body');
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="14" class="py-6 text-center text-slate-500">No trades found.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="14" class="ts-empty">No trades found.</td></tr>';
     return;
   }
 

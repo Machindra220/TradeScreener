@@ -24,7 +24,7 @@
   <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
     <h2 class="text-xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">📝 Research Notes</h2>
     <button onclick="openNoteModal()"
-            class="px-4 py-2 bg-indigo-600 text-white rounded-xl font-bold text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40">
+            class="ts-btn ts-btn-primary">
       ➕ Add Note
     </button>
   </div>
@@ -44,7 +44,7 @@
   <!-- Search + filter bar -->
   <form method="GET" action="{{ url_for('notes.notes_page') }}" class="flex flex-wrap gap-2 mb-5 items-center">
     <input type="text" name="q" value="{{ search }}" placeholder="Search notes…"
-           class="flex-1 min-w-[200px] px-3 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-xl text-xs text-gray-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" />
+           class="ts-input flex-1 min-w-[200px]" />
     {% if active_type %}<input type="hidden" name="type" value="{{ active_type }}">{% endif %}
     <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 transition">🔍 Search</button>
     {% if search or active_type %}
@@ -275,21 +275,21 @@ document.addEventListener('keydown', e => {
     <div>
       <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Date</label>
       <input type="date" name="date" value="{{ today }}" required
-             class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold" />
+             class="ts-input w-full" />
     </div>
 
     <!-- Summary / Title -->
     <div>
       <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Title</label>
       <input type="text" name="summary" required placeholder="Short title for this note"
-             class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs" />
+             class="ts-input w-full" />
     </div>
 
     <!-- Type + Tags row -->
     <div class="grid grid-cols-2 gap-3">
       <div>
         <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Type</label>
-        <select name="note_type" class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl text-xs">
+        <select name="note_type" class="ts-input w-full">
           <option value="General">General</option>
           <option value="Strategy">Strategy</option>
           <option value="Observation">Observation</option>
@@ -299,7 +299,7 @@ document.addEventListener('keydown', e => {
       <div>
         <label class="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Tags (comma-sep)</label>
         <input type="text" name="tag" placeholder="e.g. VCP, breakout"
-               class="w-full px-3 py-2 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl text-xs" />
+               class="ts-input w-full" />
       </div>
     </div>
 
@@ -319,7 +319,7 @@ document.addEventListener('keydown', e => {
 
     <!-- Actions -->
     <div class="flex justify-end gap-3 pt-2 border-t border-gray-100 dark:border-slate-800">
-      <button type="submit" class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold uppercase hover:bg-indigo-700 transition shadow-md">
+      <button type="submit" class="ts-btn ts-btn-primary">
         💾 Save
       </button>
       <button type="button" onclick="closeNoteModal()"

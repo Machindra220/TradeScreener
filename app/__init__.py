@@ -214,6 +214,8 @@ def create_app():
 
     import os as _os
     flask_app.jinja_env.filters['basename'] = lambda p: _os.path.basename(p) if p else ''
+    from app import sector_style as _sec
+    flask_app.jinja_env.globals.update(sector_badge=_sec.sector_badge, sector_theme=_sec.sector_theme, sector_css=_sec.sector_css, sector_map_json=_sec.sector_map_json)
 
         # ✅ Enable logging
     setup_logging(flask_app)

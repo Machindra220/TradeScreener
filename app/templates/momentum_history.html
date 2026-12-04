@@ -2,22 +2,22 @@
 {% block title %}Momentum History{% endblock %}
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
-  <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight mb-6">📜 Momentum Strategy History (Nifty 500)</h2>
+  <h2 class="ts-page-title mb-6">📜 Momentum Strategy History (Nifty 500)</h2>
 
   <!-- Filters -->
   <form method="get" class="mb-8 flex gap-4 flex-wrap items-center bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
     <input type="text" name="symbol" placeholder="Filter by symbol (e.g. INFY)"
-           value="{{ symbol_filter }}" class="px-4 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-bold w-48">
+           value="{{ symbol_filter }}" class="ts-input w-48">
     <input type="text" name="month" placeholder="Filter by month (YYYY-MM)"
-           value="{{ month_filter }}" class="px-4 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-xs w-48">
-    <button type="submit" class="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-black text-xs uppercase hover:bg-blue-700 transition shadow-md shadow-blue-200 dark:shadow-blue-950/40">🔍 Filter</button>
+           value="{{ month_filter }}" class="ts-input w-48">
+    <button type="submit" class="ts-btn ts-btn-primary">🔍 Filter</button>
   </form>
 
   <!-- Active Trades (BUY) -->
   <div class="mb-10">
     <h3 class="text-lg font-black uppercase text-indigo-700 dark:text-indigo-400 mb-3 tracking-wider flex items-center gap-2">📈 Active Trades</h3>
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden">
-      <div class="overflow-x-auto">
+      <div class="ts-table-wrap">
         <table class="w-full text-left text-xs">
           <thead class="bg-indigo-50/50 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
             <tr>
@@ -39,7 +39,7 @@
             </tr>
             {% else %}
             <tr>
-              <td colspan="5" class="px-6 py-8 text-center text-gray-400 dark:text-slate-500 italic bg-gray-50/30 dark:bg-slate-800/20">No trades found for selected filters.</td>
+              <td colspan="5" class="ts-empty">No trades found for selected filters.</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -52,7 +52,7 @@
   <div>
     <h3 class="text-lg font-black uppercase text-red-600 dark:text-red-400 mb-3 tracking-wider flex items-center gap-2">📉 Removed Trades</h3>
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden">
-      <div class="overflow-x-auto">
+      <div class="ts-table-wrap">
         <table class="w-full text-left text-xs">
           <thead class="bg-red-50/50 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
             <tr>
@@ -86,7 +86,7 @@
             </tr>
             {% else %}
             <tr>
-              <td colspan="7" class="px-6 py-8 text-center text-gray-400 dark:text-slate-500 italic bg-gray-50/30 dark:bg-slate-800/20">No removed trades found.</td>
+              <td colspan="7" class="ts-empty">No removed trades found.</td>
             </tr>
             {% endfor %}
           </tbody>

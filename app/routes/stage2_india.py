@@ -19,6 +19,7 @@ Architecture fixes vs original:
   - rs_at_52wh: RS ratio line at 52-week high badge
 """
 
+from app.sector_style import sector_theme
 import os
 import json
 import uuid
@@ -693,7 +694,7 @@ def _build_sector_meta(sector_counts):
     top5     = [s[0] for s in sorted_s[:5] if s[0] not in ('Unknown', 'N/A')]
     color_map, meta = {}, []
     for i, sec in enumerate(top5):
-        theme = _PALETTE[i]
+        theme = sector_theme(sec)
         color_map[sec] = theme
         meta.append({"name": sec, "count": sector_counts[sec], "theme": theme})
     return meta, color_map

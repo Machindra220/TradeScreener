@@ -7,7 +7,7 @@
   <!-- Header -->
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h1 class="text-xl font-bold text-gray-900 dark:text-white">🇮🇳 Signal Convergence — India</h1>
+      <h1 class="ts-page-title">🇮🇳 Signal Convergence — India</h1>
       <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
         NSE stocks appearing across multiple screeners simultaneously — highest conviction setups
       </p>
@@ -20,8 +20,7 @@
     <!-- Controls -->
     <div class="flex flex-wrap items-center gap-2">
       <button id="run-btn" onclick="runScan()"
-              class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-medium
-                     bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white transition">
+              class="ts-btn ts-btn-primary">
         <svg id="run-icon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
@@ -30,11 +29,9 @@
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
         </svg>
-        <span id="run-label">🚀 Run India Scan</span>
+        <span id="run-label">🔍 Run Scan</span>
       </button>
-      <button id="export-btn" onclick="exportCsv()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium
-                     border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
-                     text-gray-700 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+      <button id="export-btn" onclick="exportCsv()" class="ts-btn ts-btn-secondary hidden">
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
@@ -71,13 +68,11 @@
     <div class="flex flex-wrap items-center gap-2">
       <input id="sym-filter" type="text" placeholder="Filter by symbol…"
              oninput="applyFilter()"
-             class="text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
-                    text-gray-800 dark:text-white px-3 py-1.5 w-40 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+             class="ts-input w-40">
       <div class="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
         <span>Min:</span>
         <select id="min-cnt" onchange="applyFilter()"
-                class="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
-                       text-gray-800 dark:text-white px-2 py-1 focus:outline-none">
+                class="ts-input">
           <option value="2">2+</option>
           <option value="3">3+</option>
           <option value="4">4+</option>
@@ -87,8 +82,7 @@
       <div class="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
         <span>Pullback:</span>
         <select id="badge-filter" onchange="applyFilter()"
-                class="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
-                       text-gray-800 dark:text-white px-2 py-1 focus:outline-none">
+                class="ts-input">
           <option value="ALL">All</option>
           <option value="Breakout Setup">🚀 Breakout Setup</option>
           <option value="Strong Pullback">✅ Strong Pullback</option>
@@ -99,8 +93,7 @@
       <div class="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
         <span>RS:</span>
         <select id="rs-filter" onchange="applyFilter()"
-                class="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800
-                       text-gray-800 dark:text-white px-2 py-1 focus:outline-none">
+                class="ts-input">
           <option value="ALL">All</option>
           <option value="OUT">Outperforming (≥100)</option>
           <option value="STRONG">Strong (≥110)</option>
@@ -113,7 +106,7 @@
   <!-- Results table -->
   <div id="results-wrap" class="hidden">
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden">
-      <div class="overflow-x-auto">
+      <div class="ts-table-wrap">
         <table class="w-full text-sm">
           <thead class="bg-slate-200 dark:bg-slate-800/60">
             <tr class="text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -131,7 +124,7 @@
           </tbody>
         </table>
       </div>
-      <div id="no-results" class="hidden text-center py-12 text-gray-400 dark:text-gray-500">
+      <div id="no-results" class="ts-empty">
         No symbols found. Try loosening your filters.
       </div>
     </div>
@@ -243,10 +236,10 @@ function renderTable(rows) {
       <td class="px-4 py-3">
         <div class="flex items-center gap-1">
           <a href="${chartUrl}" target="_blank"
-             class="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline"
+             class="ts-sym"
              title="Open chart">${r.symbol}</a>
           <button type="button" onclick="copyTicker(this,'${r.symbol}')"
-                  class="p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors" title="Copy">
+                  class="ts-copy" title="Copy">
             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
           </button>
         </div>
@@ -398,7 +391,7 @@ function runScan() {
     btn.disabled = false;
     runIcon.classList.remove('hidden');
     spinIcon.classList.add('hidden');
-    label.textContent = '🚀 Run India Scan';
+    label.textContent = '🔍 Run Scan';
   });
 }
 
@@ -453,13 +446,11 @@ function loadHistory(autoRestore) {
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <button onclick="restoreScan('${h.id}')"
-                    class="text-xs px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300
-                           border border-indigo-200 dark:border-indigo-700 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition">
+                    class="ts-chip">
               Restore
             </button>
             <a href="/api/convergence/export/${h.id}" target="_blank"
-               class="text-xs px-3 py-1 rounded-lg bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300
-                      border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 transition">
+               class="ts-btn ts-btn-secondary">
               CSV
             </a>
           </div>

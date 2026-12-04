@@ -6,10 +6,6 @@
     #ind-results-table th[data-sort] { cursor: pointer; user-select: none; }
     #ind-results-table th[data-sort]:hover { color: #2563eb; }
     .sort-arrow { display: inline-block; width: 10px; font-size: 9px; opacity: .8; }
-    .momentum-chip[data-active="true"] { background: #2563eb !important; color: #fff !important; }
-    .rvol-chip[data-active="true"] { background: #059669 !important; color: #fff !important; }
-    .nd-chip[data-active="true"] { background: #7c3aed !important; color: #fff !important; }
-    .weinstein-chip[data-active="true"] { background: #b45309 !important; color: #fff !important; }
     .col-vis-off { display: none; }
     #scan-submit-btn { position: relative; overflow: hidden; }
     #scan-btn-fill { position: absolute; inset: 0; width: 0%; background: rgba(0,0,0,0.22); transition: width .3s ease-out; }
@@ -21,7 +17,7 @@
     <!-- Header -->
     <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase">IND Adaptive RS Screener</h2>
+            <h2 class="ts-page-title">IND Adaptive RS Screener</h2>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2 gap-y-1">
                 <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_processed_time|default('N/A') }}</span></span>
                 <span class="text-gray-300 dark:text-slate-700">|</span>
@@ -50,12 +46,12 @@
         </div>
         <div class="flex gap-2 shrink-0">
             <a href="/adaptive-screener-guide"
-               class="bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 px-4 py-2 rounded-xl text-[10px] font-bold uppercase hover:bg-blue-100 dark:hover:bg-blue-500/20 transition"
+               class="ts-btn ts-btn-ghost"
                title="Open the Adaptive Volar &amp; RS 4D screener reference guide">
                 📖 Guide
             </a>
             <button onclick="exportTableCSV('ind-results-table', 'IND_Adaptive_RS_Screener')"
-                    class="bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 px-4 py-2 rounded-xl text-[10px] font-bold uppercase hover:bg-gray-200 dark:hover:bg-slate-700 transition">
+                    class="ts-btn ts-btn-secondary">
                 📥 Export CSV
             </button>
         </div>
@@ -112,7 +108,7 @@
             <!-- Dropzone: flex-1 -->
             <div class="flex-1 min-w-0">
                 <div id="dropzone"
-                     class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-xl px-3 py-2.5 cursor-pointer hover:border-blue-400 dark:hover:border-blue-500 transition bg-gray-50/60 dark:bg-slate-800/40"
+                     class="ts-file"
                      onclick="document.getElementById('csv-file-input').click()">
                     <input id="csv-file-input" type="file" name="file" accept=".csv,.xlsx,.xls" class="hidden">
                     <span class="text-base leading-none shrink-0">📁</span>
@@ -149,9 +145,9 @@
 
             <!-- Scan button: right-aligned in same row -->
             <button id="scan-submit-btn" type="submit"
-                    class="shrink-0 bg-blue-600 text-white px-6 py-2.5 rounded-xl font-black text-xs uppercase hover:bg-blue-700 shadow-lg shadow-blue-100 dark:shadow-blue-950/40 transition relative overflow-hidden disabled:opacity-90 disabled:cursor-not-allowed">
+                    class="ts-btn ts-btn-primary shrink-0 relative overflow-hidden disabled:opacity-90 disabled:cursor-not-allowed">
                 <span id="scan-btn-fill" class="absolute inset-0 w-0 bg-black/22 transition-all duration-300 ease-out"></span>
-                <span id="scan-btn-label" class="relative z-10">Run Adaptive Scan</span>
+                <span id="scan-btn-label" class="relative z-10">🔍 Run Scan</span>
             </button>
         </form>
     </div>
@@ -159,13 +155,13 @@
     <!-- Predefined / Weinstein filters -->
     <div class="flex flex-wrap items-center gap-2 mb-3">
         <span class="text-[9px] font-black uppercase text-amber-600 dark:text-amber-400 mr-1">📋 Presets:</span>
-        <button class="weinstein-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition"
+        <button class="ts-chip weinstein-chip"
                 data-active="false"
                 onclick="applyWeinsteinPreset(this)"
                 title="Weinstein Stage 2: RS Slope positive (15-day regression) + volume expanding + RVOL ≥ 1×. Stocks showing both rising relative strength trend and increasing participation — the classic Stage 2 accumulation signature.">
             📈 Weinstein: RS Slope ↑ + Expanding Vol
         </button>
-        <button class="weinstein-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition"
+        <button class="ts-chip weinstein-chip"
                 data-active="false"
                 onclick="clearWeinsteinPreset(this)"
                 title="Clear all preset filters">
@@ -177,38 +173,38 @@
     <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
         <div class="flex flex-wrap items-center gap-2">
             <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mr-1">Momentum:</span>
-            <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="all" data-active="true" onclick="setMomentumFilter('all', this)">All</button>
-            <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="both" onclick="setMomentumFilter('both', this)" title="RS Slope positive (15-day regression) AND RS rising vs 20 days ago — highest conviction">🔥 Slope ↑ &amp; 1M Rising</button>
-            <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="3m" onclick="setMomentumFilter('3m', this)" title="RS Slope positive: 15-day linear regression of RS line is trending up">RS Slope ↑</button>
-            <button class="momentum-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="6m" onclick="setMomentumFilter('6m', this)" title="RS improved vs 20 trading days ago (1-month 2-point comparison)">RS Rising 1M</button>
+            <button class="ts-chip momentum-chip" data-filter="all" data-active="true" onclick="setMomentumFilter('all', this)">All</button>
+            <button class="ts-chip momentum-chip" data-filter="both" onclick="setMomentumFilter('both', this)" title="RS Slope positive (15-day regression) AND RS rising vs 20 days ago — highest conviction">🔥 Slope ↑ &amp; 1M Rising</button>
+            <button class="ts-chip momentum-chip" data-filter="3m" onclick="setMomentumFilter('3m', this)" title="RS Slope positive: 15-day linear regression of RS line is trending up">RS Slope ↑</button>
+            <button class="ts-chip momentum-chip" data-filter="6m" onclick="setMomentumFilter('6m', this)" title="RS improved vs 20 trading days ago (1-month 2-point comparison)">RS Rising 1M</button>
         </div>
         <div class="flex flex-wrap items-center gap-2 mt-2">
             <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mr-1">RVOL:</span>
-            <button class="rvol-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-rvol="0" data-active="true" onclick="setRvolFilter(0, this)">Any</button>
-            <button class="rvol-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-rvol="1" onclick="setRvolFilter(1, this)">≥ 1×</button>
-            <button class="rvol-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-rvol="1.5" onclick="setRvolFilter(1.5, this)">≥ 1.5×</button>
-            <button class="rvol-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-rvol="2" onclick="setRvolFilter(2, this)">≥ 2×</button>
+            <button class="ts-chip rvol-chip" data-rvol="0" data-active="true" onclick="setRvolFilter(0, this)">Any</button>
+            <button class="ts-chip rvol-chip" data-rvol="1" onclick="setRvolFilter(1, this)">≥ 1×</button>
+            <button class="ts-chip rvol-chip" data-rvol="1.5" onclick="setRvolFilter(1.5, this)">≥ 1.5×</button>
+            <button class="ts-chip rvol-chip" data-rvol="2" onclick="setRvolFilter(2, this)">≥ 2×</button>
             <span class="text-gray-200 dark:text-slate-700 mx-1">|</span>
             <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mr-1">ND Score:</span>
-            <button class="nd-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-nd="0" data-active="true" onclick="setNdFilter(0, this)">Any</button>
-            <button class="nd-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-nd="30" onclick="setNdFilter(30, this)">≥ 30</button>
-            <button class="nd-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-nd="50" onclick="setNdFilter(50, this)">≥ 50</button>
-            <button class="nd-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-nd="70" onclick="setNdFilter(70, this)">≥ 70</button>
+            <button class="ts-chip nd-chip" data-nd="0" data-active="true" onclick="setNdFilter(0, this)">Any</button>
+            <button class="ts-chip nd-chip" data-nd="30" onclick="setNdFilter(30, this)">≥ 30</button>
+            <button class="ts-chip nd-chip" data-nd="50" onclick="setNdFilter(50, this)">≥ 50</button>
+            <button class="ts-chip nd-chip" data-nd="70" onclick="setNdFilter(70, this)">≥ 70</button>
         </div>
         <div class="flex flex-wrap items-center gap-3">
             <input id="symbol-search" type="text" placeholder="🔎 Filter symbol…"
-                   class="text-[10px] px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-400 w-40"
+                   class="ts-input w-40"
                    oninput="setSearchTerm(this.value)">
             <div class="flex items-center gap-1 text-[9px] font-black uppercase">
-                <button id="limit-50-btn" class="px-3 py-1.5 rounded-full bg-blue-600 text-white" onclick="setShowLimit(50, this)">Top 50</button>
-                <button id="limit-all-btn" class="px-3 py-1.5 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400" onclick="setShowLimit('all', this)">Show All</button>
+                <button id="limit-50-btn" class="ts-chip ts-chip-active" onclick="setShowLimit(50, this)">Top 50</button>
+                <button id="limit-all-btn" class="ts-chip" onclick="setShowLimit('all', this)">Show All</button>
             </div>
             <span class="text-[9px] font-bold text-gray-400 dark:text-slate-500 uppercase">Showing <span id="visible-count">0</span> / {{ stocks|length }}</span>
         </div>
     </div>
 
     <!-- Results Table -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-x-auto mb-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-8 ts-table-wrap">
         <table id="ind-results-table" class="min-w-full text-left text-xs">
             <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
@@ -277,9 +273,9 @@
                         {% endif %}
                     </td>
                     <td class="px-4 py-4 font-black text-blue-700 dark:text-blue-300">
-                        <a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol }}" class="hover:underline">{{ stock.symbol }}</a>
-                        <button type="button" onclick="copyTicker(this, '{{ stock.symbol }}')" class="copy-ticker-btn p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors" title="Copy Ticker">
-                            <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+                        <a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol }}" class="ts-sym">{{ stock.symbol }}</a>
+                        <button type="button" onclick="copyTicker(this, '{{ stock.symbol }}')" class="ts-copy copy-ticker-btn" title="Copy Ticker">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                         </button>
                         <button type="button" onclick="addToFavorites(this, '{{ stock.symbol }}', {{ stock.price }})"
                                 class="p-1 text-slate-400 hover:text-amber-500 rounded transition-colors" title="Add to India Watchlist">
@@ -348,7 +344,7 @@
 
                 {% if not stocks %}
                 <tr>
-                    <td colspan="13" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
+                    <td colspan="13" class="ts-empty">
                         No stocks found. Upload a CSV and run the scan.
                     </td>
                 </tr>
@@ -386,7 +382,7 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit"
                             onclick="return confirm('Restore results from this scan? This replaces what is currently displayed.');"
-                            class="text-[9px] font-black uppercase text-blue-500 hover:text-white hover:bg-blue-600 px-2.5 py-1 rounded-full border border-blue-200 dark:border-blue-500/30 transition">
+                            class="ts-chip">
                         ↺ Restore
                     </button>
                 </form>
@@ -394,7 +390,7 @@
             </div>
             {% endfor %}
             {% if not history %}
-            <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No scans yet.</p>
+            <p class="ts-empty-inline">No scans yet.</p>
             {% endif %}
         </div>
     </div>
@@ -659,9 +655,9 @@ function setSearchTerm(val) {
 
 function setShowLimit(val, btnEl) {
     showLimit = val;
-    document.getElementById('limit-50-btn').className = 'px-3 py-1.5 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400';
-    document.getElementById('limit-all-btn').className = 'px-3 py-1.5 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400';
-    btnEl.className = 'px-3 py-1.5 rounded-full bg-blue-600 text-white';
+    document.getElementById('limit-50-btn').className = 'ts-chip';
+    document.getElementById('limit-all-btn').className = 'ts-chip';
+    btnEl.className = 'ts-chip ts-chip-active';
     applyFilters();
 }
 

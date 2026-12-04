@@ -1,3 +1,4 @@
+from app.sector_style import sector_theme
 import os
 import json
 import uuid
@@ -359,7 +360,7 @@ def ll_lh_view():
     top_sectors_meta = []
     sector_color_map = {}
     for idx, sec in enumerate(top_5):
-        theme = color_palette[idx]
+        theme = sector_theme(sec)
         sector_color_map[sec] = theme
         top_sectors_meta.append({"name": sec, "count": sector_counts[sec], "theme": theme})
 

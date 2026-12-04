@@ -7,7 +7,7 @@
   <!-- Header -->
   <div class="flex flex-wrap items-start justify-between gap-3 mb-5">
     <div>
-      <h1 class="text-2xl font-bold text-white">🔍 EMA Squeeze Breakout Screener</h1>
+      <h1 class="ts-page-title">🔍 EMA Squeeze Breakout Screener</h1>
       <p class="text-slate-400 text-sm mt-1">
         Finds stocks where EMA 10/20/50 compressed tightly, then price broke out above the cluster.
       </p>
@@ -112,8 +112,8 @@
       </div>
 
       <button id="scan-btn" onclick="startScan()"
-        class="w-full bg-purple-700 hover:bg-purple-600 text-white font-bold py-3 rounded-xl transition-colors text-sm">
-        🚀 Scan for Pattern
+        class="ts-btn ts-btn-primary w-full">
+        🔍 Run Scan
       </button>
 
       <a href="/playbook-card" target="_blank"
@@ -131,8 +131,8 @@
           <span id="progress-msg" class="text-purple-300">Starting…</span>
           <span id="progress-pct" class="text-white font-mono font-bold">0%</span>
         </div>
-        <div class="w-full bg-slate-700 rounded-full h-2">
-          <div id="progress-bar" class="bg-purple-500 h-2 rounded-full transition-all duration-300" style="width:0%"></div>
+        <div class="ts-progress">
+          <div id="progress-bar" class="ts-progress-bar" style="width:0%"></div>
         </div>
       </div>
 
@@ -162,14 +162,14 @@
           <p class="text-sm font-semibold text-white">✅ EMA Squeeze Breakout Matches <span id="result-count" class="text-slate-400 font-normal text-xs"></span></p>
           <div class="flex gap-2">
             <input id="filter-input" type="text" placeholder="Filter symbol…"
-              class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-1 text-xs text-white outline-none focus:ring-2 focus:ring-purple-500 w-32">
+              class="ts-input w-32">
             <a id="export-btn" href="/api/pattern/export"
-              class="bg-slate-700 hover:bg-slate-600 text-slate-300 text-xs px-3 py-1.5 rounded-lg transition-colors">
+              class="ts-btn ts-btn-secondary">
               ⬇ CSV
             </a>
           </div>
         </div>
-        <div class="overflow-x-auto">
+        <div class="ts-table-wrap">
           <table class="w-full text-xs" id="results-table">
             <thead>
               <tr class="text-left text-slate-400 border-b border-slate-800">
@@ -216,7 +216,7 @@
         <button onclick="document.getElementById('hist-modal').classList.add('hidden')"
           class="text-slate-400 hover:text-white text-xl leading-none">×</button>
       </div>
-      <div class="overflow-auto flex-1">
+      <div class="ts-table-wrap flex-1">
         <table class="w-full text-xs">
           <thead>
             <tr class="text-left text-slate-400 border-b border-slate-800">
@@ -375,7 +375,7 @@ function renderTable(rows) {
 
   const tbody = document.getElementById('results-body');
   if (!data.length) {
-    tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-6 text-center text-slate-500">No matches found. Try relaxing parameters.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" class="ts-empty">No matches found. Try relaxing parameters.</td></tr>';
     return;
   }
   tbody.innerHTML = data.map(r => {
@@ -404,7 +404,7 @@ document.getElementById('filter-input').addEventListener('input', () => renderTa
 function resetBtn() {
   const btn = document.getElementById('scan-btn');
   btn.disabled = false;
-  btn.textContent = '🚀 Scan for Pattern';
+  btn.textContent = '🔍 Run Scan';
 }
 
 // ── History ───────────────────────────────────────────────────────────────────
@@ -445,7 +445,7 @@ async function openHistModal(id, title) {
   const rows = await (await fetch('/api/pattern/history/' + id)).json();
   const tbody = document.getElementById('hist-modal-body');
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-4 text-center text-slate-500">No matches in this scan.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="ts-empty">No matches in this scan.</td></tr>';
     return;
   }
   tbody.innerHTML = rows.map(r => `<tr class="border-b border-slate-800 hover:bg-slate-800/30">

@@ -18,7 +18,7 @@
     <!-- ── Header ─────────────────────────────────────────────────────── -->
     <div class="space-y-1">
         <div class="flex items-center gap-2">
-            <h1 class="text-2xl font-black text-white uppercase tracking-tight">📰 AI News Analyser</h1>
+            <h1 class="ts-page-title">📰 AI News Analyser</h1>
             <span class="px-2 py-0.5 text-[9px] font-black tracking-widest text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 rounded uppercase">GPT-4o Mini</span>
         </div>
         <p class="text-sm text-slate-400 font-medium">
@@ -79,7 +79,7 @@
 
         <!-- Step C: Analyse -->
         <button id="runBtn" onclick="runAnalysis()"
-                class="relative overflow-hidden w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-black uppercase rounded-xl transition shadow-lg shadow-indigo-600/20 disabled:opacity-60 disabled:cursor-not-allowed">
+                class="ts-btn ts-btn-primary relative overflow-hidden w-full">
             <span id="runBtnFill" class="absolute inset-y-0 left-0 bg-indigo-800/50 transition-all duration-500" style="width:0%"></span>
             <span id="runBtnLabel" class="relative z-10">⚡ Analyse News</span>
         </button>
@@ -471,7 +471,7 @@ function renderHistory() {
                 </div>
                 <div class="flex gap-2 pt-1">
                     <button onclick="restoreFromHistory(${i})"
-                            class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-black text-slate-300 uppercase transition">
+                            class="ts-chip">
                         ↩ Restore
                     </button>
                     ${h.ticker ? `<button onclick="sendToAnalystFromHistory(${i})"

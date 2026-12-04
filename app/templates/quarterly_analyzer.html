@@ -7,7 +7,7 @@
   <!-- Header -->
   <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
     <div>
-      <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">📊 Quarterly Results Analyzer</h1>
+      <h1 class="ts-page-title">📊 Quarterly Results Analyzer</h1>
       <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">AI-powered scoring · Short / Medium / Long term buckets · India &amp; US</p>
     </div>
     <div class="flex items-center gap-2 flex-wrap">
@@ -18,11 +18,11 @@
       <span id="usSavedBadge" class="text-[10px] text-slate-400 font-bold hidden">🇺🇸 Last saved: {{ us_saved_at[:16].replace('T',' ') }}</span>
       {% endif %}
       <button id="exportBtn" onclick="exportCSV()" style="display:none"
-              class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase rounded-xl transition shadow flex items-center gap-1.5">
+              class="ts-btn ts-btn-secondary">
         ⬇ Export CSV
       </button>
       <select id="exportBucket" style="display:none"
-              class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-white px-3 py-2 text-xs font-bold">
+              class="ts-input">
         <option value="all">All Buckets</option>
         <option value="Short Term">⚡ Short Term</option>
         <option value="Medium Term">📈 Medium Term</option>
@@ -63,7 +63,7 @@
       <div>
         <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Data Source</label>
         <select name="source" id="sourceSelect"
-                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-2 text-xs font-bold"
+                class="ts-input w-full"
                 onchange="onSourceChange(this.value)">
           <option value="auto">🤖 Auto (NSE / yfinance)</option>
           <option value="csv">📂 Upload CSV</option>
@@ -74,7 +74,7 @@
       <div>
         <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Results filed in last</label>
         <select name="days_back"
-                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-2 text-xs font-bold">
+                class="ts-input w-full">
           <option value="7">7 days</option>
           <option value="14">14 days</option>
           <option value="30" selected>30 days</option>
@@ -87,7 +87,7 @@
       <div>
         <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Show Top Results</label>
         <select name="top_n"
-                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-2 text-xs font-bold">
+                class="ts-input w-full">
           <option value="50">Top 50</option>
           <option value="100" selected>Top 100</option>
           <option value="200">Top 200</option>
@@ -100,7 +100,7 @@
       <div>
         <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">AI Insights</label>
         <select name="use_ai"
-                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-2 text-xs font-bold">
+                class="ts-input w-full">
           <option value="0">Off (faster)</option>
           <option value="1">✨ On (GPT-4o mini)</option>
         </select>
@@ -142,21 +142,21 @@
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min Revenue YoY%</label>
               <input type="number" name="min_rev_yoy" placeholder="e.g. 10" step="1"
-                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-1.5 text-xs font-bold placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                     class="ts-input w-full"
                      oninput="updateFilterSummary()">
             </div>
 
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min PAT YoY%</label>
               <input type="number" name="min_pat_yoy" placeholder="e.g. 10" step="1"
-                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-1.5 text-xs font-bold placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                     class="ts-input w-full"
                      oninput="updateFilterSummary()">
             </div>
 
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min Score</label>
               <input type="number" name="min_score" value="30" min="0" max="100" step="5"
-                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                     class="ts-input w-full"
                      oninput="updateFilterSummary()">
             </div>
           </div>
@@ -170,28 +170,28 @@
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min Revenue QoQ%</label>
               <input type="number" name="min_rev_qoq" placeholder="e.g. 5" step="1"
-                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-1.5 text-xs font-bold placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                     class="ts-input w-full"
                      oninput="updateFilterSummary()">
             </div>
 
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min PAT QoQ%</label>
               <input type="number" name="min_pat_qoq" placeholder="e.g. 5" step="1"
-                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-1.5 text-xs font-bold placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                     class="ts-input w-full"
                      oninput="updateFilterSummary()">
             </div>
 
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min Net Margin%</label>
               <input type="number" name="min_margin" placeholder="e.g. 5" step="1"
-                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-1.5 text-xs font-bold placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                     class="ts-input w-full"
                      oninput="updateFilterSummary()">
             </div>
 
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min Consistency (0–4)</label>
               <select name="min_consistency"
-                      class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      class="ts-input w-full"
                       onchange="updateFilterSummary()">
                 <option value="">Any</option>
                 <option value="1">≥ 1/4</option>
@@ -204,7 +204,7 @@
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min Profit Streak (qtrs)</label>
               <select name="min_streak"
-                      class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      class="ts-input w-full"
                       onchange="updateFilterSummary()">
                 <option value="">Any</option>
                 <option value="1">≥ 1</option>
@@ -216,14 +216,14 @@
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1" id="minPriceLabel">Min Price (₹)</label>
               <input type="number" name="min_price" placeholder="e.g. 50" step="1" min="0"
-                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-1.5 text-xs font-bold placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                     class="ts-input w-full"
                      oninput="updateFilterSummary()">
             </div>
 
             <div>
               <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1" id="minMcapLabel">Min MCap (₹Cr)</label>
               <input type="number" name="min_mcap" placeholder="e.g. 500" step="100" min="0"
-                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white px-3 py-1.5 text-xs font-bold placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                     class="ts-input w-full"
                      oninput="updateFilterSummary()">
             </div>
 
@@ -265,8 +265,8 @@
 
     <div class="flex items-center gap-3 mt-5 flex-wrap">
       <button type="submit" id="scanBtn"
-              class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase rounded-xl transition shadow">
-        🚀 Run Analysis
+              class="ts-btn ts-btn-primary">
+        🔍 Run Analysis
       </button>
       <button type="button" id="stopBtn" onclick="stopScan()" style="display:none"
               class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase rounded-xl transition shadow">
@@ -286,8 +286,8 @@
       <span class="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase" id="progressStage">Initializing…</span>
       <span class="text-xs font-bold text-slate-500" id="progressCount">0 / 0</span>
     </div>
-    <div class="w-full bg-indigo-100 dark:bg-indigo-900 rounded-full h-2">
-      <div id="progressBar" class="bg-indigo-600 h-2 rounded-full transition-all" style="width:0%"></div>
+    <div class="ts-progress">
+      <div id="progressBar" class="ts-progress-bar" style="width:0%"></div>
     </div>
   </div>
 
@@ -334,7 +334,7 @@
     <div class="ml-auto flex items-center gap-2">
       <span class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Sector:</span>
       <select id="sectorFilter" onchange="setSectorFilter(this.value)"
-              class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-1 text-[10px] font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              class="ts-input">
         <option value="all">All Sectors</option>
       </select>
     </div>
@@ -342,7 +342,7 @@
 
   <!-- Results Table -->
   <div id="resultsWrap" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
-    <div class="overflow-x-auto">
+    <div class="ts-table-wrap">
       <table class="min-w-full text-xs" id="resultsTable">
         <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-200 dark:border-slate-700 sticky top-0 z-10">
           <!-- Group row -->
@@ -796,18 +796,18 @@ function renderTable() {
       <td class="px-2 py-3 text-center">${medal(i)}</td>
       <td class="px-3 py-3">
         <div class="flex flex-col gap-0.5">
-          <a href="${chartUrl}" target="_blank" class="font-black text-sm ${symColor} hover:underline">${r.symbol}</a>
+          <a href="${chartUrl}" target="_blank" class="ts-sym text-sm">${r.symbol}</a>
           <span class="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[140px]" title="${r.company}">${r.company}</span>
         </div>
       </td>
       <td class="px-1 py-3 text-center">
         <button type="button" onclick="copyTicker(this, '${r.symbol}')" title="Copy Ticker"
-                class="copy-ticker-btn p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors">
-          <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+                class="ts-copy copy-ticker-btn">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
         </button>
       </td>
       <td class="px-3 py-3">
-        <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 truncate max-w-[90px] block">${r.sector || '—'}</span>
+        ${tsSector(r.sector)}
       </td>
       <td class="px-3 py-3 text-center border-l border-slate-100 dark:border-slate-800">${scoreBadge(r.score)}</td>
       <td class="px-3 py-3 text-center">${bucketBadge(r.bucket)}</td>
@@ -909,7 +909,7 @@ async function loadHistory() {
         </div>
       </div>
       <button onclick="restoreScan('${h.file}', '${h.saved_at}')"
-              class="ml-4 shrink-0 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 text-[10px] font-black uppercase rounded-lg transition">
+              class="ts-chip ml-4 shrink-0">
         ↩ Restore
       </button>
     </div>`;

@@ -15,7 +15,7 @@
   <!-- Header -->
   <div class="flex flex-wrap justify-between items-start gap-4">
     <div>
-      <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">⚡ Daily Scan Suite</h2>
+      <h2 class="ts-page-title">⚡ Daily Scan Suite</h2>
       <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 uppercase mt-1 tracking-widest">Run all screeners sequentially · One click · Configurable gap</p>
     </div>
     <div id="masterStatus" class="text-[10px] font-black uppercase text-gray-400 dark:text-slate-500">Ready</div>
@@ -138,11 +138,11 @@
             <div class="flex items-center gap-2 text-[10px]">
               <span class="text-gray-500 dark:text-slate-400 w-10">Time:</span>
               <input type="number" name="auto_hour" value="{{ auto_hour }}" min="0" max="23"
-                     class="w-14 text-center font-black px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none tabular-nums">
+                     class="ts-input w-14 text-center tabular-nums">
               <span class="text-gray-400 font-black">:</span>
               <input type="number" name="auto_minute" value="{{ auto_minute }}" min="0" max="59"
-                     class="w-14 text-center font-black px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none tabular-nums">
-              <select name="auto_days" class="text-[10px] font-bold px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none">
+                     class="ts-input w-14 text-center tabular-nums">
+              <select name="auto_days" class="ts-input">
                 {% for val, label in [('mon-fri','Weekdays'),('mon-sat','Mon–Sat'),('*','Daily')] %}
                 <option value="{{ val }}" {% if auto_days == val %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
@@ -162,7 +162,7 @@
 
       <div class="flex justify-end pt-2 border-t border-gray-50 dark:border-slate-800">
         <button type="button" onclick="saveConfig()"
-                class="px-5 py-2 bg-indigo-600 text-white rounded-xl font-black text-[10px] uppercase hover:bg-indigo-700 transition shadow-md shadow-indigo-200 dark:shadow-indigo-950/40">
+                class="ts-btn ts-btn-primary">
           💾 Save Config
         </button>
       </div>
@@ -181,7 +181,7 @@
       </div>
       <div class="flex gap-2 shrink-0">
         <button id="runAllBtn" onclick="startSuite()"
-                class="px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40">
+                class="ts-btn ts-btn-primary">
           ▶ Run All Scans
         </button>
         <button id="stopBtn" onclick="stopSuite()" disabled
@@ -304,7 +304,7 @@
         </div>
       </div>
       {% else %}
-      <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No runs yet.</p>
+      <p class="ts-empty-inline">No runs yet.</p>
       {% endfor %}
     </div>
   </div>

@@ -1,3 +1,4 @@
+from app.sector_style import sector_theme
 import os
 import json
 import glob
@@ -632,7 +633,7 @@ def techfund_ind_view():
     top_sectors_meta = []
     sector_color_map = {}
     for idx, sec in enumerate(top_5):
-        theme = PALETTE[idx]
+        theme = sector_theme(sec)
         sector_color_map[sec] = theme
         top_sectors_meta.append({"name": sec, "count": sector_counts[sec], "theme": theme})
 

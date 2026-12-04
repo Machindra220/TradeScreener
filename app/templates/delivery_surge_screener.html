@@ -6,7 +6,6 @@
     #deliveryTable th[data-sort] { cursor: pointer; user-select: none; }
     #deliveryTable th[data-sort]:hover { color: #4f46e5; }
     .sort-arrow { display: inline-block; width: 10px; font-size: 9px; opacity: .8; }
-    .filter-chip[data-active="true"] { background: #4f46e5 !important; color: #fff !important; }
     #runScanBtn { position: relative; overflow: hidden; }
     #runScanBtnFill { position: absolute; inset: 0; width: 0%; background: rgba(0,0,0,0.22); transition: width .3s ease-out; }
     #runScanBtnLabel { position: relative; z-index: 1; }
@@ -18,7 +17,7 @@
     <!-- Header -->
     <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">📦 NSE Delivery Surge Screener</h2>
+            <h2 class="ts-page-title">📦 NSE Delivery Surge Screener</h2>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase flex flex-wrap gap-x-2 gap-y-1">
                 <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_time|default('N/A') }}</span></span>
                 {% if source_name %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Source: {{ source_name }}</span>{% endif %}
@@ -45,7 +44,7 @@
         </div>
         {% if stocks %}
         <a href="{{ url_for('delivery_surge.export_delivery_surge') }}"
-           class="bg-gray-900 dark:bg-slate-700 text-white px-5 py-2.5 rounded-xl text-[10px] font-bold hover:bg-black transition shadow-lg shrink-0 uppercase">
+           class="ts-btn ts-btn-secondary shrink-0">
             📥 Export CSV
         </a>
         {% endif %}
@@ -107,11 +106,11 @@
 
             <div class="flex-1 min-w-0">
                 <label id="csvDropZone" for="csvFileInput"
-                       class="flex items-center gap-2 border-2 border-dashed border-gray-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl px-3 py-2.5 cursor-pointer transition group bg-gray-50/60 dark:bg-slate-800/40">
-                    <span class="text-base leading-none shrink-0">📁</span>
-                    <span class="text-[10px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline whitespace-nowrap shrink-0">Choose CSV / XLSX</span>
-                    <span class="text-[10px] text-gray-400 dark:text-slate-500 hidden lg:inline shrink-0">or drag &amp; drop</span>
-                    <span id="fileNameDisplay" class="ml-auto text-[9px] font-bold text-gray-400 dark:text-slate-500 italic truncate">No file chosen — will use {{ 'Stage 2 India results' if stage2_has_results else 'default' }}</span>
+                       class="ts-file">
+                    <span class="text-sm leading-none shrink-0">📁</span>
+                    <span class="ts-file-action">Choose CSV / XLSX</span>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400 hidden lg:inline shrink-0">or drag &amp; drop</span>
+                    <span id="fileNameDisplay" class="ts-file-name italic">No file chosen — will use {{ 'Stage 2 India results' if stage2_has_results else 'default' }}</span>
                     <input type="file" id="csvFileInput" name="file" accept=".csv,.xlsx,.xls" class="hidden">
                 </label>
 
@@ -139,9 +138,9 @@
             </div>
 
             <button id="runScanBtn" type="submit"
-                    class="shrink-0 bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-black text-xs uppercase hover:bg-indigo-700 transition shadow-lg shadow-indigo-200 dark:shadow-indigo-950/40 disabled:opacity-90 disabled:cursor-not-allowed">
+                    class="ts-btn ts-btn-primary shrink-0 disabled:opacity-90 disabled:cursor-not-allowed">
                 <span id="runScanBtnFill"></span>
-                <span id="runScanBtnLabel">🔭 Run Delivery Surge Scan</span>
+                <span id="runScanBtnLabel">🔍 Run Scan</span>
             </button>
         </form>
     </div>
@@ -152,30 +151,30 @@
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 mr-1">Filter:</span>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="all"       data-active="true" onclick="setFilter('all',this)">All</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="extreme"   onclick="setFilter('extreme',this)"   title="Vol ratio = 6×">🔥 Extreme =6×</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="strong"    onclick="setFilter('strong',this)"    title="Vol ratio = 3×">⚡ Strong =3×</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rs90"      onclick="setFilter('rs90',this)"      title="RS percentile = 90">⭐ RS = 90</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rising-del" onclick="setFilter('rising-del',this)" title="Delivery spike rising every scan — persistent accumulation">📈 Rising Surge</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rising-rs" onclick="setFilter('rising-rs',this)"  title="RS percentile rising every scan">📈 Rising RS</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="ema200"    onclick="setFilter('ema200',this)"    title="Price above EMA200 — Stage-2 uptrend">📊 Above EMA200</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="new"       onclick="setFilter('new',this)"       title="New entrant this scan">🆕 New</button>
-                <button class="filter-chip px-3 py-1.5 rounded-full text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 transition" data-filter="rocket"    onclick="setFilter('rocket',this)"    title="RS=90 + Rising RS + Rising Surge + Above EMA200">🚀 Rockets</button>
+                <button class="ts-chip filter-chip" data-filter="all"       data-active="true" onclick="setFilter('all',this)">All</button>
+                <button class="ts-chip filter-chip" data-filter="extreme"   onclick="setFilter('extreme',this)"   title="Vol ratio = 6×">🔥 Extreme =6×</button>
+                <button class="ts-chip filter-chip" data-filter="strong"    onclick="setFilter('strong',this)"    title="Vol ratio = 3×">⚡ Strong =3×</button>
+                <button class="ts-chip filter-chip" data-filter="rs90"      onclick="setFilter('rs90',this)"      title="RS percentile = 90">⭐ RS = 90</button>
+                <button class="ts-chip filter-chip" data-filter="rising-del" onclick="setFilter('rising-del',this)" title="Delivery spike rising every scan — persistent accumulation">📈 Rising Surge</button>
+                <button class="ts-chip filter-chip" data-filter="rising-rs" onclick="setFilter('rising-rs',this)"  title="RS percentile rising every scan">📈 Rising RS</button>
+                <button class="ts-chip filter-chip" data-filter="ema200"    onclick="setFilter('ema200',this)"    title="Price above EMA200 — Stage-2 uptrend">📊 Above EMA200</button>
+                <button class="ts-chip filter-chip" data-filter="new"       onclick="setFilter('new',this)"       title="New entrant this scan">🆕 New</button>
+                <button class="ts-chip filter-chip" data-filter="rocket"    onclick="setFilter('rocket',this)"    title="RS=90 + Rising RS + Rising Surge + Above EMA200">🚀 Rockets</button>
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <input id="symbolSearch" type="text" placeholder="🔍 Filter symbol…"
-                       class="text-[10px] px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-400 w-40"
+                       class="ts-input w-40"
                        oninput="setSearchTerm(this.value)">
                 <div class="flex items-center gap-1 text-[9px] font-black uppercase">
-                    <button id="limit50Btn" class="px-3 py-1.5 rounded-full bg-indigo-600 text-white" onclick="setShowLimit(50,this)">Top 50</button>
-                    <button id="limitAllBtn" class="px-3 py-1.5 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400" onclick="setShowLimit('all',this)">Show All</button>
+                    <button id="limit50Btn" class="ts-chip ts-chip-active" onclick="setShowLimit(50,this)">Top 50</button>
+                    <button id="limitAllBtn" class="ts-chip" onclick="setShowLimit('all',this)">Show All</button>
                 </div>
                 <span class="text-[9px] font-bold text-gray-400 dark:text-slate-500 uppercase">Showing <span id="visibleCount">0</span> / {{ stocks|length }}</span>
             </div>
         </div>
 
         <!-- Results Table -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-x-auto mb-8">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-8 ts-table-wrap">
             <table id="deliveryTable" class="min-w-full text-left text-xs">
                 <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                     <tr>
@@ -242,11 +241,11 @@
                         </td>
 
                         <td class="px-6 py-4 font-black text-indigo-700 dark:text-indigo-300">
-                            <a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol }}" class="hover:underline">{{ stock.symbol_clean }}</a>
+                            <a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol }}" class="ts-sym">{{ stock.symbol_clean }}</a>
                             {% if stock.gap_vol_match %}<span class="ml-1 px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-900/50 text-emerald-300 border border-emerald-600/50" title="Also in Gap+Volume India (Both section)">🔗 Gap+Vol</span>{% endif %}
                             <button type="button" onclick="copyTicker(this,'{{ stock.symbol_clean }}')"
-                                    class="copy-ticker-btn p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition-colors" title="Copy Ticker">
-                                <svg class="w-3 h-3 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+                                    class="ts-copy copy-ticker-btn" title="Copy Ticker">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                             </button>
                         </td>
 
@@ -285,7 +284,7 @@
                         <!-- RS %tile: badge + per-segment bars (Memory #6) -->
                         <td class="px-6 py-4 text-center">
                             <div class="inline-block px-3 py-1 rounded-full text-[10px] font-black min-w-[38px]
-                                 {% if stock.rs_up %}bg-emerald-500 text-white shadow-sm{% elif stock.rs_percentile|default(0) >= 90 %}bg-indigo-600 text-white shadow-sm{% elif stock.rs_percentile|default(0) >= 70 %}bg-indigo-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300{% else %}bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400{% endif %}">
+                                 {% if stock.rs_up %}bg-emerald-500 text-white shadow-sm{% elif stock.rs_percentile|default(0) >= 90 %}ts-rs ts-rs-90{% elif stock.rs_percentile|default(0) >= 80 %}ts-rs ts-rs-80{% elif stock.rs_percentile|default(0) >= 70 %}ts-rs ts-rs-70{% else %}ts-rs ts-rs-lo{% endif %}">
                                 {{ stock.rs_percentile|default('—') }}
                             </div>
                             <div class="flex items-end justify-center gap-[2px] h-4 mt-1"
@@ -336,7 +335,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="11" class="px-6 py-12 text-center text-gray-400 dark:text-slate-500 italic">
+                        <td colspan="11" class="ts-empty">
                             No delivery surge stocks found. Run the scan to screen the Nifty 500.
                         </td>
                     </tr>
@@ -391,7 +390,7 @@
                 {% endif %}
             </div>
             {% else %}
-            <p class="px-4 py-3 text-[10px] text-gray-400 dark:text-slate-500 italic">No scans yet.</p>
+            <p class="ts-empty-inline">No scans yet.</p>
             {% endfor %}
         </div>
     </div>
@@ -493,9 +492,9 @@ function setFilter(val,btn){currentFilter=val;document.querySelectorAll('.filter
 function setSearchTerm(val){currentSearch=val.trim().toLowerCase();applyFilters();}
 function setShowLimit(val,btn){
     currentLimit=val;
-    document.getElementById('limit50Btn').className='px-3 py-1.5 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400';
-    document.getElementById('limitAllBtn').className='px-3 py-1.5 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400';
-    btn.className='px-3 py-1.5 rounded-full bg-indigo-600 text-white';
+    document.getElementById('limit50Btn').className='ts-chip';
+    document.getElementById('limitAllBtn').className='ts-chip';
+    btn.className='ts-chip ts-chip-active';
     applyFilters();
 }
 function applyFilters(){
