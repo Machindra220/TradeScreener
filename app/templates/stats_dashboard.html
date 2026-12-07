@@ -141,7 +141,7 @@
   {% set loss_count = closed_trades - win_count %}
   <div class="hero-banner flex flex-wrap items-center gap-6 mb-6">
     <div style="flex:1;min-width:200px;position:relative">
-      <div class="text-[9px] font-black uppercase tracking-widest mb-1" style="color:rgba(255,255,255,.5)">Realized P&amp;L · {{ filter_range | replace('_',' ') | title }}</div>
+      <div class="text-[9px] font-black uppercase tracking-widest mb-1" style="color:rgba(255,255,255,.5)">Realized P&amp;L (all sales) · {{ filter_range | replace('_',' ') | title }}</div>
       <div class="font-black" style="font-size:clamp(2rem,5vw,3rem);line-height:1;color:{% if realized_pnl >= 0 %}#34d399{% else %}#fb7185{% endif %}">{{ c }}{{ '%.2f'|format(realized_pnl) }}</div>
       <div class="text-[11px] mt-1.5" style="color:rgba(255,255,255,.45)">{{ market }} Market</div>
     </div>
@@ -168,6 +168,46 @@
     </div>
   </div>
 
+  <!-- Account performance (realized only) -->
+  <div class="stat-section bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-4">
+    <div class="stat-section-label perf" style="justify-content:space-between">
+      <span>🏦 Account Performance · {{ market }}</span>
+      <a href="{{ url_for('account.account_settings', market=market) }}" class="normal-case tracking-normal font-bold text-[10px] underline">{{ 'Manage' if account_perf else 'Set up' }}</a>
+    </div>
+    {% if account_perf %}
+    {% set ap = account_perf %}
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div class="p-3 rounded-xl border bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-800/40 text-indigo-700 dark:text-indigo-300" title="Starting capital + deposits - withdrawals + realized P&L - estimated fees. Open-trade unrealized P&L is not included.">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Account Value</h4>
+        <p class="text-xl font-black">{{ c }}{{ '{:,.2f}'.format(ap.account_value) }}</p>
+        <p class="stat-sub">Money put in {{ c }}{{ '{:,.0f}'.format(ap.net_invested) }}</p>
+      </div>
+      <div class="p-3 rounded-xl border {% if ap.gain >= 0 %}bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300{% else %}bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300{% endif %}">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Total Gain</h4>
+        <p class="text-xl font-black">{{ '{:+.2f}'.format(ap.gain_pct) }}%</p>
+        <p class="stat-sub">{{ '+' if ap.gain >= 0 else '-' }}{{ c }}{{ '{:,.2f}'.format(ap.gain|abs) }}</p>
+      </div>
+      <div class="p-3 rounded-xl border {% if ap.twr_pct >= 0 %}bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300{% else %}bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300{% endif %}" title="Time-weighted: not distorted by deposits or withdrawals">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Return (TWR)</h4>
+        <p class="text-xl font-black">{{ '{:+.2f}'.format(ap.twr_pct) }}%</p>
+        <p class="stat-sub">since {{ ap.start_date }}</p>
+      </div>
+      <div class="p-3 rounded-xl border {% if ap.ytd_pct >= 0 %}bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300{% else %}bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300{% endif %}">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">YTD</h4>
+        <p class="text-xl font-black">{{ '{:+.2f}'.format(ap.ytd_pct) }}%</p>
+        <p class="stat-sub">this calendar year</p>
+      </div>
+      <div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-800/40 text-amber-700 dark:text-amber-300" title="Largest fall of the time-weighted account curve from its peak">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Max Drawdown</h4>
+        <p class="text-xl font-black">{{ ap.max_drawdown_pct }}%</p>
+        <p class="stat-sub">{% if ap.fees_enabled %}after est. fees {{ c }}{{ '{:,.0f}'.format(ap.fees_total) }}{% else %}fees not included{% endif %}</p>
+      </div>
+    </div>
+    {% else %}
+    <p class="text-xs text-gray-500 dark:text-slate-400">Enter your starting capital (and any deposits/withdrawals) to see account value and % return for the {{ market }} account.</p>
+    {% endif %}
+  </div>
+
   <!-- Key Metrics — Grouped Sections (#2, #3, #9) -->
 
   <!-- Section 1: Performance -->
@@ -175,8 +215,8 @@
     <div class="stat-section-label perf">⚡ Performance</div>
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
 
-      <div class="p-3 rounded-xl border {% if realized_pnl >= 0 %}bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300{% else %}bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300{% endif %} hover:shadow-md dark:hover:shadow-black/30 transition" title="Total profit/loss from closed trades">
-        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Realized P&L</h4>
+      <div class="p-3 rounded-xl border {% if realized_pnl >= 0 %}bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300{% else %}bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300{% endif %} hover:shadow-md dark:hover:shadow-black/30 transition" title="Gross profit/loss of every sale in this range, including partial sales of open trades">
+        <h4 class="text-[9px] font-bold uppercase tracking-wider opacity-75 mb-1">Realized P&L (all sales)</h4>
         <p class="text-xl font-black">{{ c }}{{ '%.2f'|format(realized_pnl) }}</p>
         <p class="stat-sub">{{ closed_trades }} closed trades</p>
       </div>
@@ -364,7 +404,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div class="chart-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
         <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-1">📊 P&L by Date</h3>
-        <p class="text-[9px] text-gray-400 dark:text-slate-500 uppercase font-bold mb-4">Per-day profit/loss · line = running total</p>
+        <p class="text-[9px] text-gray-400 dark:text-slate-500 uppercase font-bold mb-4">Gross P&L booked on each sale date · line = running total (this window)</p>
         {% if trade_bars %}
         <div class="relative h-72"><canvas id="pnlBarChart" class="w-full h-full"></canvas></div>
         {% else %}{{ no_data_msg }}{% endif %}
@@ -372,7 +412,7 @@
 
       <div class="chart-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
         <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-1">📅 P&L by Week</h3>
-        <p class="text-[9px] text-gray-400 dark:text-slate-500 uppercase font-bold mb-4">Per-week profit/loss · line = running total</p>
+        <p class="text-[9px] text-gray-400 dark:text-slate-500 uppercase font-bold mb-4">Gross P&L booked on each sale date · last 12 weeks · line = running total (this window)</p>
         {% if weekly_bars %}
         <div class="relative h-72"><canvas id="weeklyBarChart" class="w-full h-full"></canvas></div>
         {% else %}{{ no_data_msg }}{% endif %}
@@ -381,7 +421,7 @@
 
     <div class="chart-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
       <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-1">📅 Monthly P&L</h3>
-      <p class="text-[9px] text-gray-400 dark:text-slate-500 uppercase font-bold mb-4">Last 12 months · line = running total</p>
+      <p class="text-[9px] text-gray-400 dark:text-slate-500 uppercase font-bold mb-4">Gross P&L booked on each sale date · last 12 months · line = running total (this window)</p>
       {% if monthly_bars %}
       <div class="relative h-80"><canvas id="monthlyPnlChart" class="w-full h-full"></canvas></div>
       {% else %}{{ no_data_msg }}{% endif %}
@@ -523,7 +563,7 @@
           },
           {
             type: 'line',
-            label: 'Cumulative P&L',
+            label: 'Running total (this window)',
             data: cumulative,
             borderColor: '#6366f1',
             backgroundColor: 'rgba(99,102,241,0.08)',

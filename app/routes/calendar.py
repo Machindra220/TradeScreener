@@ -14,24 +14,27 @@ def calendar_view():
     month = int(request.args.get("month", today.month))
     year = int(request.args.get("year", today.year))
 
-    # Fetch all closed trades for the current user
-    trades = Trade.query.filter_by(user_id=current_user.id, status='Closed').all()
-    
-    # Structure: { "YYYY-MM-DD": {"pnl": 0.0, "trades": [{"name": "AAPL", "pnl": 50.0}, ...]} }
+    # All trades (closed and open): P&L is booked on the date of each sale
+    trades = Trade.query.filter_by(user_id=current_user.id).all()
+
+    # Structure: { "YYYY-MM-DD": {"total_pnl": 0.0, "trades": [{"stock_name": "AAPL", "pnl": 50.0, "id": 1}, ...]} }
     daily_data = defaultdict(lambda: {"total_pnl": 0.0, "trades": []})
 
     for trade in trades:
-        # Check if trade has an exit date and matches the viewed month/year
-        if trade.exit_date and trade.exit_date.month == month and trade.exit_date.year == year:
-            date_str = trade.exit_date.strftime("%Y-%m-%d")
-            
-            # Use the calculated pnl property from your model
-            trade_pnl = trade.realized_pnl if hasattr(trade, 'realized_pnl') else 0.0
-            
-            daily_data[date_str]["total_pnl"] += trade_pnl
+        total_qty = sum(e.quantity for e in trade.entries)
+        if not total_qty:
+            continue
+        avg_entry = sum(e.quantity * e.price for e in trade.entries) / total_qty
+        per_day = defaultdict(float)
+        for x in trade.exits:
+            if x.date and x.date.month == month and x.date.year == year:
+                per_day[x.date.strftime("%Y-%m-%d")] += (x.price - avg_entry) * x.quantity
+        for date_str, pnl in per_day.items():
+            pnl = round(pnl, 2)
+            daily_data[date_str]["total_pnl"] += pnl
             daily_data[date_str]["trades"].append({
                 "stock_name": trade.stock_name,
-                "pnl": trade_pnl,
+                "pnl": pnl,
                 "id": trade.id
             })
 

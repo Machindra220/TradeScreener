@@ -274,3 +274,78 @@ class Strategy(db.Model):
 
     def __repr__(self):
         return f"<Strategy {self.name}>"
+
+class Account(db.Model):
+    """One trading account per user per market (India / US): starting capital + fee profile."""
+    __tablename__ = 'accounts'
+    __table_args__ = (db.UniqueConstraint('user_id', 'market', name='uq_account_user_market'),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    market = db.Column(db.String(10), nullable=False)          # 'India' or 'US'
+    starting_capital = db.Column(db.Float, nullable=False, default=0.0)
+    start_date = db.Column(db.Date, nullable=False)
+    # Automatic fee estimate (no per-trade typing): % of turnover + flat per order
+    fees_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    fee_preset = db.Column(db.String(40), nullable=True)
+    buy_fee_pct = db.Column(db.Float, nullable=False, default=0.0)    # % of buy value
+    sell_fee_pct = db.Column(db.Float, nullable=False, default=0.0)   # % of sell value
+    buy_flat_fee = db.Column(db.Float, nullable=False, default=0.0)   # per buy order
+    sell_flat_fee = db.Column(db.Float, nullable=False, default=0.0)  # per sell order
+
+
+class CashFlow(db.Model):
+    """Deposit (+) or withdrawal (-) on a market's account."""
+    __tablename__ = 'cash_flows'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    market = db.Column(db.String(10), nullable=False)
+    date = db.Column(db.Date, nullable=False)
+    amount = db.Column(db.Float, nullable=False)               # + deposit, - withdrawal
+    note = db.Column(db.String(200))
+
+
+class FeeTrueUp(db.Model):
+    """Actual total charges for a period (from the broker's statement). The app replaces its
+    own estimate for that period with this figure, booked on the period's last day."""
+    __tablename__ = 'fee_true_ups'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    market = db.Column(db.String(10), nullable=False)
+    period_start = db.Column(db.Date, nullable=False)
+    period_end = db.Column(db.Date, nullable=False)
+    actual_fees = db.Column(db.Float, nullable=False)
+    note = db.Column(db.String(200))
+
+
+# ── Stats cache invalidation ──────────────────────────────────────────────────
+# Any change to a trade, buy entry or sell exit bumps a global version that is part
+# of the stats cache key, so the Stats page never shows stale numbers after an edit.
+def _mark_stats_dirty(mapper, connection, target):
+    from sqlalchemy.orm import object_session
+    sess = object_session(target)
+    if sess is not None:
+        sess.info['stats_dirty'] = True
+
+
+for _model in (Trade, TradeEntry, TradeExit, Account, CashFlow, FeeTrueUp):
+    for _evt in ('after_insert', 'after_update', 'after_delete'):
+        event.listen(_model, _evt, _mark_stats_dirty)
+
+
+@event.listens_for(db.session, 'after_commit')
+def _bump_stats_version(session):
+    if session.info.pop('stats_dirty', False):
+        import time
+        from app.extensions import cache
+        try:
+            cache.set('stats_ver', time.time_ns(), timeout=0)
+        except Exception:
+            pass
+
+
+@event.listens_for(db.session, 'after_rollback')
+def _clear_stats_dirty(session):
+    session.info.pop('stats_dirty', None)

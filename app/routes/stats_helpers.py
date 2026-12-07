@@ -17,19 +17,40 @@ def holding_days(trade):
         return (trade.exit_date - trade.entry_date).days
     return 0
 
-def get_equity_curve(trades):
+def realized_exit_events(trades):
+    """
+    One (exit_date, pnl) event per sale, for closed AND open trades.
+    P&L of a sale = (sell price - weighted avg buy price) * qty, booked on that
+    sale's own date. Always derived from the live entries/exits, so edits show up.
+    """
+    events = []
+    for t in trades:
+        total_qty = sum(e.quantity for e in t.entries)
+        if not total_qty:
+            continue
+        avg_entry = sum(e.quantity * e.price for e in t.entries) / total_qty
+        for x in t.exits:
+            if x.date:
+                events.append((x.date, (x.price - avg_entry) * x.quantity))
+    events.sort(key=lambda ev: ev[0])
+    return events
+
+
+def get_equity_curve(events):
+    """events: list of (date, pnl) from realized_exit_events (date-sorted)."""
     equity = 0
     peak = 0
     max_drawdown_pct = 0
+    by_date = {}
+    for d, pnl in events:
+        by_date[d] = by_date.get(d, 0) + pnl
     curve = []
-    for t in sorted(trades, key=lambda x: x.exit_date):
-        pnl = calculate_realized_pnl(t)
-        equity += pnl
+    for d in sorted(by_date):
+        equity += by_date[d]
         peak = max(peak, equity)
         if peak > 0:
-            drawdown_pct = round(((peak - equity) / peak) * 100, 2)
-            max_drawdown_pct = max(max_drawdown_pct, drawdown_pct)
-        curve.append({'date': t.exit_date.strftime('%d-%m-%Y'), 'value': round(equity, 2)})
+            max_drawdown_pct = max(max_drawdown_pct, round(((peak - equity) / peak) * 100, 2))
+        curve.append({'date': d.strftime('%d-%m-%Y'), 'value': round(equity, 2)})
     return curve, max_drawdown_pct
 
 def get_stock_stats(trades, limit=20):

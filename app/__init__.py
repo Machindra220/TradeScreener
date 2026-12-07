@@ -32,6 +32,7 @@ def create_app():
     from app.routes.auth import auth_bp
     from app.routes.trades import trades_bp
     from app.routes.stats import stats_bp
+    from app.routes.account import account_bp
     from app.routes.export import export_bp
     from app.routes.resources import resources_bp
     from app.routes.notes import notes_bp
@@ -162,6 +163,7 @@ def create_app():
     flask_app.register_blueprint(auth_bp)
     flask_app.register_blueprint(trades_bp)
     flask_app.register_blueprint(stats_bp, url_prefix='/stats')
+    flask_app.register_blueprint(account_bp, url_prefix='/account')
     flask_app.register_blueprint(export_bp)
     flask_app.register_blueprint(resources_bp, url_prefix='/resources')    
     flask_app.register_blueprint(notes_bp)
@@ -277,6 +279,16 @@ def create_app():
                         UNIQUE(name, user_id)
                     )
                 """)
+        except Exception:
+            pass
+
+    # ── Create account-performance tables if missing ──────────────────────────
+    with flask_app.app_context():
+        try:
+            from app.models import Account, CashFlow, FeeTrueUp
+            Account.__table__.create(db.engine, checkfirst=True)
+            CashFlow.__table__.create(db.engine, checkfirst=True)
+            FeeTrueUp.__table__.create(db.engine, checkfirst=True)
         except Exception:
             pass
 

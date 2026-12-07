@@ -6,7 +6,7 @@ from datetime import date, timedelta, datetime
 from app.models import Trade
 from app.routes.stats_helpers import (
     calculate_realized_pnl, is_win, holding_days,
-    get_equity_curve, get_stock_stats
+    get_equity_curve, realized_exit_events, get_stock_stats
 )
 
 
@@ -17,22 +17,34 @@ from reportlab.lib.styles import getSampleStyleSheet
 
 export_bp = Blueprint('export', __name__)
 
-# 🔧 Time-based trade filter
-def get_filtered_trades(user_id, filter_range):
+def _range_bounds(filter_range):
     today = date.today()
+    start_date = end_date = None
     if filter_range == 'last_7_days':
-        start_date = today - timedelta(days=7)
+        start_date = today - timedelta(days=6)
     elif filter_range == 'last_30_days':
-        start_date = today - timedelta(days=30)
+        start_date = today - timedelta(days=29)
     elif filter_range == 'last_90_days':
-        start_date = today - timedelta(days=90)
+        start_date = today - timedelta(days=89)
     elif filter_range == 'ytd':
         start_date = date(today.year, 1, 1)
     elif filter_range == 'last_year':
         start_date = date(today.year - 1, 1, 1)
         end_date = date(today.year - 1, 12, 31)
-    else:
-        start_date = None
+    return start_date, end_date
+
+
+def get_range_events(user_id, filter_range):
+    """Every sale (closed trades + partial sales of open trades) dated inside the range."""
+    start_date, end_date = _range_bounds(filter_range)
+    all_trades = Trade.query.filter_by(user_id=user_id).all()
+    return [(d, p) for d, p in realized_exit_events(all_trades)
+            if (start_date is None or d >= start_date) and (end_date is None or d <= end_date)]
+
+
+# 🔧 Time-based trade filter
+def get_filtered_trades(user_id, filter_range):
+    start_date, end_date = _range_bounds(filter_range)
 
     trades = Trade.query.filter_by(user_id=user_id).all()
     if start_date:
@@ -55,13 +67,15 @@ def export_history():
     win_trades = [t for t in closed_trades if is_win(t)]
     loss_trades = [t for t in closed_trades if not is_win(t)]
 
-    realized_pnl = sum(calculate_realized_pnl(t) for t in closed_trades)
+    closed_pnl = sum(calculate_realized_pnl(t) for t in closed_trades)   # per-trade stats basis
+    events = get_range_events(current_user.id, filter_range)
+    realized_pnl = round(sum(p for _, p in events), 2)                   # all sales, same as Stats page
     win_rate = round((len(win_trades) / len(closed_trades)) * 100, 2) if closed_trades else 0
-    expectancy = round(realized_pnl / len(closed_trades), 2) if closed_trades else 0
+    expectancy = round(closed_pnl / len(closed_trades), 2) if closed_trades else 0
     gross_profit = sum(calculate_realized_pnl(t) for t in win_trades)
     gross_loss = sum(calculate_realized_pnl(t) for t in loss_trades)
     profit_factor = round(gross_profit / abs(gross_loss), 2) if gross_loss else 0
-    equity_curve, max_drawdown = get_equity_curve(closed_trades)
+    equity_curve, max_drawdown = get_equity_curve(events)
 
     if output_format == 'pdf':
         output = BytesIO()
@@ -78,7 +92,7 @@ def export_history():
         # 📈 Metrics summary
         summary = [
             ['Metric', 'Value'],
-            ['Realized P&L', f"₹{realized_pnl:.2f}"],
+            ['Realized P&L (all sales)', f"₹{realized_pnl:.2f}"],
             ['Win Rate', f"{win_rate}%"],
             ['Expectancy', f"₹{expectancy:.2f}"],
             ['Profit Factor', f"{profit_factor}"],
@@ -133,7 +147,7 @@ def export_history():
             })
         df = pd.DataFrame(data)
         metrics_df = pd.DataFrame({
-            'Metric': ['Realized P&L', 'Win Rate', 'Expectancy', 'Profit Factor', 'Max Drawdown'],
+            'Metric': ['Realized P&L (all sales)', 'Win Rate', 'Expectancy', 'Profit Factor', 'Max Drawdown'],
             'Value': [f"₹{realized_pnl:.2f}", f"{win_rate}%", f"₹{expectancy:.2f}", f"{profit_factor}", f"₹{max_drawdown:.2f}"]
         })
         with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
@@ -154,13 +168,15 @@ def export_stats_only():
     loss_trades = [t for t in closed_trades if not is_win(t)]
     last_computed = datetime.now().strftime("%d-%b-%Y %H:%M:%S")
 
-    realized_pnl = sum(calculate_realized_pnl(t) for t in closed_trades)
+    closed_pnl = sum(calculate_realized_pnl(t) for t in closed_trades)   # per-trade stats basis
+    events = get_range_events(current_user.id, filter_range)
+    realized_pnl = round(sum(p for _, p in events), 2)                   # all sales, same as Stats page
     win_rate = round((len(win_trades) / len(closed_trades)) * 100, 2) if closed_trades else 0
-    expectancy = round(realized_pnl / len(closed_trades), 2) if closed_trades else 0
+    expectancy = round(closed_pnl / len(closed_trades), 2) if closed_trades else 0
     gross_profit = sum(calculate_realized_pnl(t) for t in win_trades)
     gross_loss = sum(calculate_realized_pnl(t) for t in loss_trades)
     profit_factor = round(gross_profit / abs(gross_loss), 2) if gross_loss else 0
-    equity_curve, max_drawdown = get_equity_curve(closed_trades)
+    equity_curve, max_drawdown = get_equity_curve(events)
 
     output = BytesIO()
     if output_format == 'pdf':
@@ -175,7 +191,7 @@ def export_stats_only():
 
         summary = [
             ['Metric', 'Value'],
-            ['Realized P&L', f"₹{realized_pnl:.2f}"],
+            ['Realized P&L (all sales)', f"₹{realized_pnl:.2f}"],
             ['Win Rate', f"{win_rate}%"],
             ['Expectancy', f"₹{expectancy:.2f}"],
             ['Profit Factor', f"{profit_factor}"],
@@ -196,7 +212,7 @@ def export_stats_only():
 
     else:
         metrics_df = pd.DataFrame({
-            'Metric': ['Realized P&L', 'Win Rate', 'Expectancy', 'Profit Factor', 'Max Drawdown'],
+            'Metric': ['Realized P&L (all sales)', 'Win Rate', 'Expectancy', 'Profit Factor', 'Max Drawdown'],
             'Value': [f"₹{realized_pnl:.2f}", f"{win_rate}%", f"₹{expectancy:.2f}", f"{profit_factor}", f"₹{max_drawdown:.2f}"]
         })
         with pd.ExcelWriter(output, engine='xlsxwriter') as writer:

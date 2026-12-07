@@ -660,7 +660,7 @@ def _load_log() -> list:
 def _append_log(entry: dict):
     log_entries = _load_log()
     log_entries.insert(0, entry)
-    log_entries = log_entries[:20]   # keep last 20 runs
+    log_entries = log_entries[:10]   # keep last 10 runs
     with open(_LOG_PATH, 'w') as f:
         json.dump(log_entries, f)
 

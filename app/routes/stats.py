@@ -2,15 +2,25 @@ from flask import Blueprint, render_template, request, redirect, url_for
 from flask_login import login_required, current_user
 from datetime import date, datetime, timedelta
 from collections import defaultdict
-from app.models import Trade, TradeEntry, TradeExit
+from app.models import Trade, TradeEntry, TradeExit, Account, CashFlow, FeeTrueUp
+from app.account_perf import build_account_performance
 from app import cache
 
 from app.routes.stats_helpers import (
     calculate_realized_pnl, is_win, holding_days,
-    get_equity_curve, get_stock_stats,
+    get_equity_curve, realized_exit_events, get_stock_stats,
     max_drawdown_trade, r_multiple
 )
 
+
+
+def _stats_version():
+    return cache.get('stats_ver') or 0
+
+
+def _cache_key(user_id, filter_range, market):
+    # Version is bumped whenever any trade/entry/exit changes (see models.py)
+    return f"stats:{_stats_version()}:{user_id}:{filter_range}:{market}"
 
 
 stats_bp = Blueprint('stats', __name__, template_folder='../templates')
@@ -29,18 +39,18 @@ def stats_dashboard():
         user_id=current_user.id, status='Closed'
     ).filter(Trade.market == 'US').first() is not None
 
-    cache_key = f"stats:{current_user.id}:{filter_range}:{market}"
+    cache_key = _cache_key(current_user.id, filter_range, market)
     cached_data = cache.get(cache_key)
     if cached_data:
         return render_template('stats_dashboard.html', **cached_data)
 
     today = date.today()
     if filter_range == 'last_7_days':
-        start_date = today - timedelta(days=7)
+        start_date = today - timedelta(days=6)   # today + previous 6 = 7 days
     elif filter_range == 'last_30_days':
-        start_date = today - timedelta(days=30)
+        start_date = today - timedelta(days=29)
     elif filter_range == 'last_90_days':
-        start_date = today - timedelta(days=90)
+        start_date = today - timedelta(days=89)
     elif filter_range == 'ytd':
         start_date = date(today.year, 1, 1)
     elif filter_range == 'last_year':
@@ -48,6 +58,7 @@ def stats_dashboard():
         end_date = date(today.year - 1, 12, 31)
     else:
         start_date = None
+    end_date = end_date if filter_range == 'last_year' else None
 
     all_trades = Trade.query.filter_by(user_id=current_user.id).all()
 
@@ -77,9 +88,9 @@ def stats_dashboard():
     win_trades = [t for t in closed_trades if is_win(t)]
     loss_trades = [t for t in closed_trades if not is_win(t)]
 
-    realized_pnl = sum(calculate_realized_pnl(t) for t in closed_trades)
+    closed_pnl = sum(calculate_realized_pnl(t) for t in closed_trades)  # per-trade stats basis
     win_rate = round((len(win_trades) / len(closed_trades)) * 100, 2) if closed_trades else 0
-    expectancy = round(realized_pnl / len(closed_trades), 2) if closed_trades else 0
+    expectancy = round(closed_pnl / len(closed_trades), 2) if closed_trades else 0
     gross_profit = sum(calculate_realized_pnl(t) for t in win_trades)
     gross_loss = sum(calculate_realized_pnl(t) for t in loss_trades)
     if gross_loss < 0:
@@ -122,48 +133,61 @@ def stats_dashboard():
     avg_size = round(
         sum(e.quantity for e in closed_entries) / len(closed_entries), 1
     ) if closed_entries else 0
-    equity_curve, max_drawdown = get_equity_curve(closed_trades)
     most_traded_stats, most_profitable_stats = get_stock_stats(closed_trades, limit=20) # Most Traded and Most Profitable stocks
 
-    # 📊 Prepare Profit/Loss Bar Chart Data
+    # 📊 Realized P&L is booked on the date of each SALE (closed trades and partial
+    # exits of still-open trades), straight from the live entries/exits.
+    market_trades = [t for t in all_trades if (t.market or 'India') == market]
+    events = [
+        (d, p) for d, p in realized_exit_events(market_trades)
+        if (start_date is None or d >= start_date) and (end_date is None or d <= end_date)
+    ]
+    equity_curve, max_drawdown = get_equity_curve(events)
+    # Headline = every sale in the selected range (same basis as the bars)
+    realized_pnl = round(sum(p for _, p in events), 2)
+
+    # Daily: days that had sales (weekends/holidays skipped), last 15
     daily_pnl = defaultdict(float)
+    for d, p in events:
+        daily_pnl[d] += p
+    trade_bars = [{"date": d.strftime("%d-%b-%Y"), "pnl": round(daily_pnl[d], 2)}
+                  for d in sorted(daily_pnl)[-15:]]
 
-    for t in closed_trades:
-        if t.exit_date and calculate_realized_pnl(t) != 0:
-            date_label = t.exit_date.strftime("%d-%b-%Y")  # e.g., "Apr-05"= %Y-%b-%d
-            daily_pnl[date_label] += calculate_realized_pnl(t)
-
-    # Convert to sorted list of bars
-    sorted_days = sorted(daily_pnl.items(), key=lambda x: datetime.strptime(x[0], "%d-%b-%Y"))
-    trade_bars = [{"date": label, "pnl": round(pnl, 2)} for label, pnl in sorted_days[-15:]]
-    
-    # 📊 Weekly Profit/Loss Bar Chart Data
+    # Weekly: last 12 calendar weeks ending this week, empty weeks = 0
     weekly_pnl = defaultdict(float)
+    for d, p in events:
+        weekly_pnl[d - timedelta(days=d.weekday())] += p
+    this_monday = today - timedelta(days=today.weekday())
+    weekly_bars = []
+    for i in range(11, -1, -1):
+        w = this_monday - timedelta(weeks=i)
+        weekly_bars.append({"week": w.strftime("Week of %d %b %Y"), "pnl": round(weekly_pnl.get(w, 0.0), 2)})
 
-    for t in closed_trades:
-        if t.exit_date and calculate_realized_pnl(t) != 0:
-            week_start = t.exit_date - timedelta(days=t.exit_date.weekday())  # Monday of the week
-            week_label = week_start.strftime("Week of %d %b %Y")  # e.g., "Week of Oct 06"
-            weekly_pnl[week_label] += calculate_realized_pnl(t)
-
-    # Sort by week and keep last 10
-    sorted_weeks = sorted(weekly_pnl.items(), key=lambda x: datetime.strptime(x[0], "Week of %d %b %Y"))
-    weekly_bars = [{"week": label, "pnl": round(pnl, 2)} for label, pnl in sorted_weeks[-12:]]
-
-    # 📊 Monthly Profit/Loss Bar Chart Data
+    # Monthly: last 12 calendar months ending this month, empty months = 0
     monthly_pnl = defaultdict(float)
+    for d, p in events:
+        monthly_pnl[(d.year, d.month)] += p
+    monthly_bars = []
+    y, m = today.year, today.month
+    months = []
+    for _ in range(12):
+        months.append((y, m))
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    for (y, m) in reversed(months):
+        monthly_bars.append({"month": date(y, m, 1).strftime("%b %Y"), "pnl": round(monthly_pnl.get((y, m), 0.0), 2)})
 
-    for t in closed_trades:
-        if t.exit_date and calculate_realized_pnl(t) != 0:
-            month_label = t.exit_date.strftime("%Y-%m")  # e.g., "2025-10"
-            monthly_pnl[month_label] += calculate_realized_pnl(t)
-
-    # Sort by month and keep last 12
-    sorted_months = sorted(monthly_pnl.items(), key=lambda x: datetime.strptime(x[0], "%Y-%m"))
-    monthly_bars = [{"month": datetime.strptime(label, "%Y-%m").strftime("%b %Y"), "pnl": round(pnl, 2)} for label, pnl in sorted_months[-12:]]
-
+    # Account performance (realized only; open-trade unrealized P&L never included)
+    account = Account.query.filter_by(user_id=current_user.id, market=market).first()
+    account_perf = build_account_performance(
+        account,
+        CashFlow.query.filter_by(user_id=current_user.id, market=market).all() if account else [],
+        market_trades,
+        trueups=FeeTrueUp.query.filter_by(user_id=current_user.id, market=market).all() if account else [])
 
     context = {
+        'account_perf': account_perf,
         'realized_pnl': realized_pnl,
         'open_trades': len(open_trades),
         'closed_trades': len(closed_trades),
@@ -203,6 +227,6 @@ def stats_dashboard():
 def refresh_stats():
     filter_range = request.args.get('range', 'all_time')
     market = request.args.get('market', 'India')
-    cache_key = f"stats:{current_user.id}:{filter_range}:{market}"
+    cache_key = _cache_key(current_user.id, filter_range, market)
     cache.delete(cache_key)
     return redirect(url_for('stats.stats_dashboard', range=filter_range, market=market))

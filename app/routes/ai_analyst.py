@@ -30,6 +30,7 @@ SCREENERS_IND = [
     ("Trendline",        "trendline/trendline_india_results.json",               None),
     ("Qullamaggie",      "qullamaggie/last_q_ind_results.json",                 "stocks"),
     ("Rocket Screener",  "rocket_screener/last_rocket_results_IND.json",        "stocks"),
+    ("TechFund",         "techfund_ind/last_techfund_ind_results.json",         "stocks"),
     
 ]
 
@@ -46,6 +47,7 @@ SCREENERS_US = [
     ("Trendline US",     "trendline/trendline_us_results.json",                 None),
     ("Qullamaggie US",   "qullamaggie/last_q_us_results.json",                  "stocks"),
     ("Rocket Screener US",  "rocket_screener/last_rocket_results_US.json",      "stocks"),
+    ("TechFund US",      "techfund_us/last_techfund_us_results.json",           "stocks"),
 ]
 
 
@@ -91,7 +93,7 @@ def _aggregate_screener_data(market: str) -> tuple[list, dict]:
                     'symbol':       sym,
                     'price':        s.get('price'),
                     'screeners':    [],
-                    'rs_percentile':s.get('rs_percentile'),
+                    'rs_percentile':s.get('rs_percentile') or s.get('rs_rating'),
                     'rs_h':         s.get('rs_h'),
                     'roc_3m':       s.get('roc_3m'),
                     'roc_6m':       s.get('roc_6m'),
@@ -107,7 +109,7 @@ def _aggregate_screener_data(market: str) -> tuple[list, dict]:
             e = symbol_data[sym]
             if not e['price']        and s.get('price'):           e['price']        = s.get('price')
             if not e['rs_h']         and s.get('rs_h'):            e['rs_h']         = s.get('rs_h')
-            if not e['rs_percentile'] and s.get('rs_percentile'):  e['rs_percentile']= s.get('rs_percentile')
+            if not e['rs_percentile'] and (s.get('rs_percentile') or s.get('rs_rating')):  e['rs_percentile']= s.get('rs_percentile') or s.get('rs_rating')
             if not e['sma_200']      and (s.get('sma_200') or s.get('sma200')):
                 e['sma_200'] = s.get('sma_200') or s.get('sma200')
             if not e['sector']       and s.get('sector'):          e['sector']       = s.get('sector')
@@ -486,7 +488,7 @@ def _call_openai(system_msg: str, history: list, user_prompt: str) -> str:
 
 SYSTEM_MSG = (
     "You are a professional financial analyst specialising in momentum and swing trading "
-    "(VOLAR, Minervini, VCP, Stage 2, Qullamaggie strategies). "
+    "(VOLAR, Minervini, VCP, Stage 2, Qullamaggie, Rocket, TechFund strategies). "
     "You ONLY analyse stocks from the data provided in the user message. "
     "NEVER invent symbols, prices, or metrics not present in the data. "
     "All prices and computed fields are REAL and CURRENT — use them exactly. "

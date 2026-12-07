@@ -215,7 +215,7 @@
                     {% else %}
                       <span class="bg-blue-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded">O</span>
                     {% endif %}
-                    <span class="font-black text-indigo-700 dark:text-indigo-300 uppercase tracking-tight text-sm">{{ trade.stock_name }}</span>
+                    {% set _sym = (trade.stock_name|upper|replace('.NS','')|replace('.BO',''))|urlencode %}{% set _chart = ('/analytics-chart-us?symbol=' ~ _sym) if trade.market == 'US' else ('/analytics-chart-ind?symbol=' ~ _sym ~ '.NS') %}<a href="{{ _chart }}" target="_blank" rel="noopener" title="Open {{ trade.stock_name }} chart" class="ts-sym uppercase tracking-tight text-sm">{{ trade.stock_name }}</a>
                   </div>
 
                   <div class="text-[9px] font-bold text-blue-600 dark:text-blue-400 uppercase mt-1">
@@ -304,7 +304,7 @@
         <ul class="space-y-3">
           {% for t in incomplete_trades %}
             <li class="flex items-center justify-between bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/40 rounded-xl px-4 py-3 shadow-sm">
-              <span class="text-xs font-black text-amber-900 dark:text-amber-200 uppercase">{{ t.stock_name }}</span>
+              {% set _sym = (t.stock_name|upper|replace('.NS','')|replace('.BO',''))|urlencode %}{% set _chart = ('/analytics-chart-us?symbol=' ~ _sym) if t.market == 'US' else ('/analytics-chart-ind?symbol=' ~ _sym ~ '.NS') %}<a href="{{ _chart }}" target="_blank" rel="noopener" title="Open {{ t.stock_name }} chart" class="ts-sym text-xs uppercase">{{ t.stock_name }}</a>
               <div class="flex gap-2">
                 <!-- 🔍 View -->
                 <a href="{{ url_for('trades.view_trade', trade_id=t.id) }}"

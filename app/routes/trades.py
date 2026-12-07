@@ -86,8 +86,9 @@ def dashboard():
         .filter(~Trade.entries.any(), ~Trade.exits.any()).all()
 
     incomplete_trade_data = [
-        {'id': t.id, 'stock_name': t.stock_name.upper()}
+        {'id': t.id, 'stock_name': t.stock_name.upper(), 'market': t.market or 'India'}
         for t in incomplete_trades
+        if market_filter not in ('India', 'US') or (t.market or 'India') == market_filter
     ]
 
     # Fetch latest closes from cache — split by market, no network call
@@ -229,6 +230,23 @@ def view_trade(trade_id):
     )
 
 # Add Entry
+def _sync_trade_state(trade):
+    """Re-derive status / entry_date / exit_date from the live entries and exits,
+    so edits and deletes never leave stale values behind."""
+    entries = [e for e in trade.entries if e.date]
+    exits = [x for x in trade.exits if x.date]
+    buy_qty = sum(e.quantity for e in trade.entries)
+    sell_qty = sum(x.quantity for x in trade.exits)
+    if entries:
+        trade.entry_date = min(e.date for e in entries)
+    if buy_qty > 0 and sell_qty == buy_qty:
+        trade.status = "Closed"
+        trade.exit_date = max(x.date for x in exits)
+    else:
+        trade.status = "Open"
+        trade.exit_date = None
+
+
 @trades_bp.route('/trade/<int:trade_id>/entry', methods=['POST'])
 @login_required
 def add_entry(trade_id):
@@ -267,8 +285,9 @@ def add_entry(trade_id):
         )
         db.session.add(entry)
 
-        if not trade.entry_date:
-            trade.entry_date = date_obj
+        db.session.flush()
+        db.session.refresh(trade)
+        _sync_trade_state(trade)
 
         db.session.commit()
         flash("Buy entry added successfully.", "success")
@@ -317,11 +336,9 @@ def add_exit(trade_id):
         )
         db.session.add(exit)
 
-        updated_sell_qty = total_sell_qty + quantity
-
-        if updated_sell_qty == total_buy_qty and total_buy_qty > 0:
-            trade.status = "Closed"
-            trade.exit_date = max([x.date for x in trade.exits] + [date_obj])  # Include new exit date
+        db.session.flush()
+        db.session.refresh(trade)
+        _sync_trade_state(trade)
 
         db.session.commit()
         flash("Sell exit added successfully.", "success")
@@ -358,6 +375,9 @@ def edit_entry(entry_id):
             entry.price = price
             entry.date = date_obj
             entry.note = note
+            db.session.flush()
+            db.session.refresh(trade)
+            _sync_trade_state(trade)
             db.session.commit()
             flash("Buy entry updated successfully.", "success")
             return redirect(url_for('trades.view_trade', trade_id=trade.id))
@@ -384,6 +404,9 @@ def delete_entry(entry_id):
     try:
         validate_csrf(request.form.get('csrf_token'))  # ✅ CSRF check
         db.session.delete(entry)
+        db.session.flush()
+        db.session.refresh(trade)
+        _sync_trade_state(trade)
         db.session.commit()
         flash("Buy entry deleted successfully.", "success")
     except CSRFError:
@@ -427,10 +450,9 @@ def edit_exit(exit_id):
             exit.date = date_obj
             exit.note = note
 
-            # Recalculate trade.exit_date from all sell transactions
-            all_exit_dates = [x.date for x in trade.exits if x.date]
-            if all_exit_dates:
-                trade.exit_date = max(all_exit_dates)
+            db.session.flush()
+            db.session.refresh(trade)
+            _sync_trade_state(trade)
 
             db.session.commit()
             flash("Sell exit updated successfully.", "success")
@@ -458,6 +480,9 @@ def delete_exit(exit_id):
     try:
         validate_csrf(request.form.get('csrf_token'))  # ✅ CSRF check
         db.session.delete(exit)
+        db.session.flush()
+        db.session.refresh(trade)
+        _sync_trade_state(trade)
         db.session.commit()
         flash("Sell exit deleted successfully.", "success")
     except CSRFError:

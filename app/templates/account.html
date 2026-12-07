@@ -1,0 +1,196 @@
+{% extends "base_authenticated.html" %}
+{% block title %}Account Performance{% endblock %}
+{% block content %}
+{% set c = currency %}
+<div class="max-w-5xl mx-auto px-4 py-8">
+
+  <div class="flex items-center justify-between flex-wrap gap-4 mb-6">
+    <h2 class="ts-page-title">Account — <span class="{% if market == 'US' %}text-blue-500 dark:text-blue-400{% else %}text-orange-500 dark:text-orange-400{% endif %}">{{ market }}</span></h2>
+    <div class="flex items-center gap-2">
+      {% for m in ['India', 'US'] %}
+      <a href="{{ url_for('account.account_settings', market=m) }}"
+         class="px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition border
+                {% if market == m %}{{ 'bg-blue-500 border-blue-500' if m == 'US' else 'bg-orange-500 border-orange-500' }} text-white{% else %}bg-white dark:bg-slate-900 text-gray-500 dark:text-slate-400 border-gray-200 dark:border-slate-700{% endif %}">
+        {{ m }}
+      </a>
+      {% endfor %}
+      <a href="{{ url_for('stats.stats_dashboard', market=market) }}" class="ts-btn ts-btn-ghost">← Stats</a>
+    </div>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="mb-4 px-4 py-3 rounded-xl text-xs font-bold border
+        {% if category == 'error' %}bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300{% else %}bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300{% endif %}">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  {% if perf %}
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+    {% set cards = [
+      ('Account value', c ~ ('{:,.2f}'.format(perf.account_value)), 'Realized only', None),
+      ('Total gain', ('+' if perf.gain >= 0 else '-') ~ c ~ ('{:,.2f}'.format(perf.gain|abs)), ('{:+.2f}'.format(perf.gain_pct)) ~ '% on money put in', perf.gain),
+      ('Time-weighted return', '{:+.2f}'.format(perf.twr_pct) ~ '%', 'Ignores deposits/withdrawals', perf.twr_pct),
+      ('YTD return', '{:+.2f}'.format(perf.ytd_pct) ~ '%', 'This calendar year', perf.ytd_pct),
+    ] %}
+    {% for label, value, sub, sign in cards %}
+    <div class="p-4 rounded-2xl border bg-white dark:bg-slate-900 border-gray-100 dark:border-slate-800 shadow-sm">
+      <div class="text-[9px] font-black uppercase tracking-wider text-gray-400 dark:text-slate-500">{{ label }}</div>
+      <div class="text-xl xl:text-2xl font-black mt-1 whitespace-nowrap {% if sign is not none %}{{ 'text-emerald-500' if sign >= 0 else 'text-rose-500' }}{% else %}text-gray-900 dark:text-slate-100{% endif %}">{{ value }}</div>
+      <div class="text-[10px] font-semibold text-gray-400 dark:text-slate-500 mt-1">{{ sub }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6 text-[11px] font-semibold text-gray-500 dark:text-slate-400">
+    <div>Money put in: <b class="text-gray-800 dark:text-slate-200">{{ c }}{{ '{:,.2f}'.format(perf.net_invested) }}</b></div>
+    <div>Gross P&amp;L: <b class="text-gray-800 dark:text-slate-200">{{ c }}{{ '{:,.2f}'.format(perf.gross_pnl) }}</b></div>
+    <div>Est. fees: <b class="text-gray-800 dark:text-slate-200">{{ c }}{{ '{:,.2f}'.format(perf.fees_total) }}</b>{% if not perf.fees_enabled %} (off){% endif %}</div>
+    <div>Max drawdown: <b class="text-gray-800 dark:text-slate-200">{{ perf.max_drawdown_pct }}%</b></div>
+  </div>
+  <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mb-8">
+    <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-3">Account value over time</h3>
+    <div style="height:260px"><canvas id="acctChart"></canvas></div>
+  </div>
+  {% else %}
+  <div class="ts-empty mb-6">No {{ market }} account yet. Enter your starting capital below to start tracking performance.</div>
+  {% endif %}
+
+  <div class="grid md:grid-cols-2 gap-6">
+    <!-- Setup + fees -->
+    <form method="POST" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm space-y-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="save_account">
+      <input type="hidden" name="market" value="{{ market }}">
+      <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300">Account setup</h3>
+      <div>
+        <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Starting capital ({{ c }})</label>
+        <input type="number" step="0.01" min="0.01" name="starting_capital" required class="ts-input w-full" value="{{ "%.2f"|format(account.starting_capital) if account else '' }}" onwheel="this.blur()">
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400 mb-1">Start date</label>
+        <input type="date" name="start_date" required class="ts-input w-full" value="{{ account.start_date.isoformat() if account else today.isoformat() }}">
+        <p class="text-[10px] text-gray-400 dark:text-slate-500 mt-1">Trades sold before this date are ignored.</p>
+      </div>
+
+      <div class="pt-2 border-t border-gray-100 dark:border-slate-800">
+        <label class="flex items-center gap-2 text-xs font-bold text-gray-700 dark:text-slate-300">
+          <input type="checkbox" name="fees_enabled" id="feesEnabled" {% if account and account.fees_enabled %}checked{% endif %}>
+          Estimate fees &amp; taxes automatically
+        </label>
+        <p class="text-[10px] text-gray-400 dark:text-slate-500 mt-1">Applied to every buy and sell, so nothing to type per trade. Estimates only.</p>
+        <select name="fee_preset" id="feePreset" class="ts-input w-full mt-2">
+          <option value="">Custom</option>
+          {% for key, p in presets.items() %}
+          {% if (market == 'US') == key.startswith('us_') or key == 'none' %}
+          <option value="{{ key }}" {% if account and account.fee_preset == key %}selected{% endif %}>{{ p.label }}</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+        <div class="grid grid-cols-2 gap-2 mt-2 text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400">
+          <label>Buy fee %<input type="number" step="0.0001" min="0" name="buy_fee_pct" id="buy_fee_pct" class="ts-input w-full mt-1" value="{{ account.buy_fee_pct if account else 0 }}"></label>
+          <label>Sell fee %<input type="number" step="0.0001" min="0" name="sell_fee_pct" id="sell_fee_pct" class="ts-input w-full mt-1" value="{{ account.sell_fee_pct if account else 0 }}"></label>
+          <label>Flat per buy<input type="number" step="0.01" min="0" name="buy_flat_fee" id="buy_flat_fee" class="ts-input w-full mt-1" value="{{ "%.2f"|format(account.buy_flat_fee) if account else 0 }}"></label>
+          <label>Flat per sell<input type="number" step="0.01" min="0" name="sell_flat_fee" id="sell_flat_fee" class="ts-input w-full mt-1" value="{{ "%.2f"|format(account.sell_flat_fee) if account else 0 }}"></label>
+        </div>
+      </div>
+      <button type="submit" class="ts-btn ts-btn-primary w-full">Save account</button>
+    </form>
+
+    <!-- Cash flows -->
+    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm">
+      <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300 mb-3">Deposits &amp; withdrawals</h3>
+      {% if account %}
+      <form method="POST" class="grid grid-cols-2 gap-2 mb-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="add_flow">
+        <input type="hidden" name="market" value="{{ market }}">
+        <select name="kind" class="ts-input"><option value="deposit">Deposit</option><option value="withdrawal">Withdrawal</option></select>
+        <input type="number" step="0.01" min="0.01" name="amount" placeholder="Amount ({{ c }})" required class="ts-input" onwheel="this.blur()">
+        <input type="date" name="date" value="{{ today.isoformat() }}" min="{{ account.start_date.isoformat() }}" required class="ts-input">
+        <input type="text" name="note" maxlength="200" placeholder="Note (optional)" class="ts-input">
+        <button type="submit" class="ts-btn ts-btn-secondary col-span-2">Add</button>
+      </form>
+      {% else %}
+      <p class="text-xs text-gray-400 dark:text-slate-500 mb-3">Save the account first.</p>
+      {% endif %}
+      {% for f in flows %}
+      <form method="POST" class="flex items-center justify-between text-xs py-1.5 border-b border-gray-100 dark:border-slate-800">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="delete_flow">
+        <input type="hidden" name="market" value="{{ market }}">
+        <input type="hidden" name="flow_id" value="{{ f.id }}">
+        <span class="text-gray-500 dark:text-slate-400">{{ f.date.strftime('%d-%b-%Y') }}{% if f.note %} · {{ f.note }}{% endif %}</span>
+        <span class="flex items-center gap-3">
+          <b class="{{ 'text-emerald-500' if f.amount >= 0 else 'text-rose-500' }}">{{ '+' if f.amount >= 0 else '-' }}{{ c }}{{ '{:,.2f}'.format(f.amount|abs) }}</b>
+          <button type="submit" class="text-gray-400 hover:text-rose-500" onclick="return confirm('Delete this entry?')">✕</button>
+        </span>
+      </form>
+      {% else %}
+      <p class="text-xs text-gray-400 dark:text-slate-500">No deposits or withdrawals recorded.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if account %}
+  <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mt-6">
+    <h3 class="text-xs font-black uppercase tracking-wider text-indigo-900 dark:text-indigo-300">Fee true-up (exact charges)</h3>
+    <p class="text-[11px] text-gray-500 dark:text-slate-400 mt-1 mb-3">Once a month or quarter, enter the <b>total charges</b> from your broker's statement (brokerage + taxes + all other charges). For that period the app replaces its own estimate with your figure, booked on the period's last day. Periods without a true-up keep the estimate.</p>
+    <form method="POST" class="grid grid-cols-2 lg:grid-cols-5 gap-2 mb-4 items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="add_trueup">
+      <input type="hidden" name="market" value="{{ market }}">
+      <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400">From<input type="date" name="period_start" required min="{{ account.start_date.isoformat() }}" max="{{ today.isoformat() }}" class="ts-input w-full mt-1"></label>
+      <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400">To<input type="date" name="period_end" required max="{{ today.isoformat() }}" class="ts-input w-full mt-1"></label>
+      <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400">Actual charges ({{ c }})<input type="number" step="0.01" min="0" name="actual_fees" required class="ts-input w-full mt-1" onwheel="this.blur()"></label>
+      <label class="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400">Note<input type="text" name="note" maxlength="200" class="ts-input w-full mt-1" placeholder="e.g. Nov statement"></label>
+      <button type="submit" class="ts-btn ts-btn-secondary">Save true-up</button>
+    </form>
+    {% if perf and perf.trueups %}
+    <div class="ts-table-wrap ts-compact"><table class="w-full text-xs">
+      <thead><tr class="text-left text-[10px] uppercase tracking-wider text-gray-400 dark:text-slate-500"><th class="py-1">Period</th><th>Estimated</th><th>Actual</th><th>Adjustment</th><th></th></tr></thead>
+      <tbody>
+      {% for t in perf.trueups %}
+      <tr class="border-t border-gray-100 dark:border-slate-800">
+        <td class="py-1.5">{{ t.start.strftime('%d-%b-%Y') }} → {{ t.end.strftime('%d-%b-%Y') }}{% if t.note %} · {{ t.note }}{% endif %}</td>
+        <td>{{ c }}{{ '{:,.2f}'.format(t.estimated) }}</td>
+        <td>{{ c }}{{ '{:,.2f}'.format(t.actual) }}</td>
+        <td class="{{ 'text-rose-500' if t.adjustment > 0 else 'text-emerald-500' }} font-bold">{{ '+' if t.adjustment > 0 else '-' if t.adjustment < 0 else '' }}{{ c }}{{ '{:,.2f}'.format(t.adjustment|abs) }}</td>
+        <td><form method="POST" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="delete_trueup"><input type="hidden" name="market" value="{{ market }}"><input type="hidden" name="trueup_id" value="{{ t.id }}"><button type="submit" class="text-gray-400 hover:text-rose-500" onclick="return confirm('Delete this true-up?')">✕</button></form></td>
+      </tr>
+      {% endfor %}
+      </tbody></table></div>
+    <p class="text-[10px] text-gray-400 dark:text-slate-500 mt-2">Adjustment = actual − estimated. A positive number means the estimate was too low, so account value goes down by that amount.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<script>
+  const PRESETS = {{ presets | tojson }};
+  document.getElementById('feePreset').addEventListener('change', function () {
+    const p = PRESETS[this.value]; if (!p) return;
+    ['buy_fee_pct','sell_fee_pct','buy_flat_fee','sell_flat_fee'].forEach(k => document.getElementById(k).value = p[k]);
+    document.getElementById('feesEnabled').checked = this.value !== 'none';
+  });
+</script>
+{% if perf %}
+<script src="{{ url_for('static', filename='js/vendor/chart.umd.min.js') }}"></script>
+<script>
+  (function () {
+    const dark = document.documentElement.classList.contains('dark');
+    const grid = dark ? 'rgba(51,65,85,.4)' : 'rgba(226,232,240,.8)', txt = dark ? '#94a3b8' : '#64748b';
+    const curve = {{ perf.curve | tojson }}, sym = {{ c | tojson }};
+    new Chart(document.getElementById('acctChart'), {
+      type: 'line',
+      data: { labels: curve.map(p => p.date), datasets: [{
+        label: 'Account value', data: curve.map(p => p.value), borderColor: '#6366f1',
+        backgroundColor: 'rgba(99,102,241,.12)', fill: true, tension: .2, pointRadius: 2, stepped: false }] },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false },
+        tooltip: { callbacks: { label: ctx => sym + ctx.parsed.y.toLocaleString(undefined, {minimumFractionDigits: 2}) + '  (TWR ' + curve[ctx.dataIndex].twr + '%)' } } },
+        scales: { x: { ticks: { color: txt, maxTicksLimit: 8 }, grid: { color: grid } },
+                  y: { ticks: { color: txt }, grid: { color: grid } } } }
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}
