@@ -211,6 +211,8 @@ def _load_scan_results(scan_id):
 _IND_BENCH = "^CRSLDX"
 _US_BENCH  = "^GSPC"
 _LOOKBACK  = 63  # ~3 months of trading days
+ATR_SL_MULT = 2.0   # stop distance in ATRs
+MAX_SL_PCT  = 8.0   # never risk more than 8% below price
 
 
 def _get_close_from_cache(symbol, market):
@@ -358,7 +360,7 @@ def _compute_pullback_sl_targets(items):
                 tr_df  = pd.concat([h - l,
                                     (h - prev_c).abs(),
                                     (l - prev_c).abs()], axis=1)
-                atr_val = tr_df.max(axis=1).rolling(14).mean().iloc[-1]
+                atr_val = tr_df.max(axis=1).ewm(alpha=1 / 14, adjust=False).mean().iloc[-1]   # Wilder ATR(14)
                 atr = float(atr_val) if not pd.isna(atr_val) else price * 0.02
 
                 # 20-day high & low, EMA20
@@ -380,11 +382,23 @@ def _compute_pullback_sl_targets(items):
 
                 above_ema20 = price > ema20
 
-                # SL: recent 10-day low (structural support)
-                sl   = round(low_10d, 2)
+                # SL: the LOWER of the 10-day low (structure) and price - 2xATR (noise buffer),
+                # but never more than MAX_SL_PCT below price. So the stop is never tighter than
+                # 2xATR of normal daily noise and never wider than the 8% risk limit.
+                sl_struct = low_10d
+                sl_atr    = price - ATR_SL_MULT * atr
+                sl_cap    = price * (1 - MAX_SL_PCT / 100)
+                sl_raw    = min(sl_struct, sl_atr)
+                if sl_raw >= sl_cap:
+                    sl = sl_raw
+                    sl_basis = "2xATR" if sl_atr <= sl_struct else "10d low"
+                else:
+                    sl = sl_cap
+                    sl_basis = "8% cap"
+                sl   = round(sl, 2)
                 risk = price - sl
                 if risk <= 0:
-                    risk = atr  # fallback to ATR if price below recent low
+                    risk = atr  # defensive fallback
 
                 t1 = round(price + 1.5 * risk, 2)
                 t2 = round(price + 3.0 * risk, 2)
@@ -402,6 +416,8 @@ def _compute_pullback_sl_targets(items):
                 result[sym] = {
                     "price":           round(price, 2),
                     "sl":              sl,
+                    "sl_basis":        sl_basis,
+                    "risk_pct":        round(risk / price * 100, 1) if price > 0 else None,
                     "t1":              t1,
                     "t2":              t2,
                     "depth_pct":       round(depth_pct, 1),

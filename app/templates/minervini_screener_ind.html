@@ -85,9 +85,9 @@
                 🔍 Compare
             </a>
             {% if stocks %}
-            <button type="button" onclick="exportVisibleRowsToCsv()" class="ts-btn ts-btn-secondary">
+            <a href="{{ url_for('minervini_ind.export_csv') }}" class="ts-btn ts-btn-secondary" title="Full data: every indicator, volume, VCP and stop metric">
                 📥 Export CSV
-            </button>
+            </a>
             {% endif %}
         </div>
     </div>
@@ -97,6 +97,8 @@
         <span class="stat-chip">Scanned: {{ scanned_count|default(stocks|length) }}</span>
         <span class="stat-chip text-emerald-600 dark:text-emerald-400">✅ Passes All: {{ passed_count|default(stocks|selectattr('passes_all')|list|length) }}</span>
         <span class="stat-chip text-blue-600 dark:text-blue-400">🏆 RS ≥ 70: {{ rs80_count|default(stocks|selectattr('rs_pass')|list|length) }}</span>
+        <span class="stat-chip text-emerald-600 dark:text-emerald-400" title="Trend Template + RS pass and EPS/Sales growth pass">🏅 SEPA: {{ sepa_count|default(0) }}</span>
+        <span class="stat-chip text-indigo-600 dark:text-indigo-400" title="Trend passers in a Buy Zone or breaking out now">🎯 Ready: {{ ready_count|default(0) }}</span>
         {% if insufficient_data_count|default(0) > 0 %}
         <span class="stat-chip text-amber-600 dark:text-amber-400">⚠️ Insufficient Data: {{ insufficient_data_count }}</span>
         {% endif %}
@@ -150,10 +152,21 @@
     {# ---------------------------------------------------------------- #}
     {# Filter chips                                                     #}
     {# ---------------------------------------------------------------- #}
-    <div class="flex flex-wrap items-center gap-1.5 mb-2">
-        <button type="button" class="ts-chip filter-chip" data-active="true" data-filter="all" onclick="applyFilter(this)">All <span class="opacity-70">({{ stocks|length }})</span></button>
-        <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="passes-all" onclick="applyFilter(this)">✅ Passes All</button>
-        <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="high-rs" onclick="applyFilter(this)">🏆 RS ≥ 70</button>
+    {# Market condition (SEPA: trade breakouts only with the index in an uptrend) #}
+    {% set mt = market_trend|default({}) %}
+    {% if mt and mt.state %}
+    <div class="mb-3 px-3 py-2 rounded-lg border text-[11px] font-bold {% if mt.state == 'Uptrend' %}bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-300{% elif mt.state == 'Pullback' %}bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-800/50 text-amber-700 dark:text-amber-300{% else %}bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-800/50 text-red-600 dark:text-red-300{% endif %}">
+        {{ '🟢' if mt.state == 'Uptrend' else ('🟡' if mt.state == 'Pullback' else '🔴') }} Market: {{ mt.state }}
+        <span class="font-medium opacity-80">· Nifty 500 {{ '%+.1f'|format(mt.pct_vs_50|default(0)) }}% vs 50DMA, {{ '%+.1f'|format(mt.pct_vs_200|default(0)) }}% vs 200DMA
+        {% if mt.state == 'Downtrend' %}· breakouts fail more often now - be selective{% elif mt.state == 'Pullback' %}· keep position sizes small{% endif %}</span>
+    </div>
+    {% endif %}
+
+        <div class="flex flex-wrap items-center gap-1.5 mb-2">
+        <button type="button" class="ts-chip filter-chip" data-active="true" data-filter="passes-all" onclick="applyFilter(this)" title="Passes the Trend Template and RS">✅ Trend Pass <span class="opacity-70">({{ passed_count|default(0) }})</span></button>
+        <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="sepa" onclick="applyFilter(this)" title="Trend Pass + EPS and Sales growth">🏅 SEPA Candidates</button>
+        <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="ready" onclick="applyFilter(this)" title="Trend Pass in a Buy Zone or breaking out">🎯 Buy Zone / Breakout</button>
+        <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="all" onclick="applyFilter(this)" title="Every stock meeting 6 or more of the 8 Trend Template criteria">6+ of 8 <span class="opacity-70">({{ stocks|length }})</span></button>
         {% if compare_mode %}
         <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="rising" onclick="applyFilter(this)">🔥 Rising RS</button>
         <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="consistent" onclick="applyFilter(this)">⭐ Consistent</button>
@@ -169,36 +182,29 @@
             <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
                     <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap">Rank <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap" title="Change in scan rank vs. the previous run">Δ Rank <span class="sort-arrow"></span></th>
                     <th data-sortable data-type="text" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap">Symbol <span class="sort-arrow"></span></th>
                     <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap">Price ({{ currency_symbol|default('₹') }}) <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap" title="Price &gt; 50SMA &gt; 150SMA &gt; 200SMA, and 200SMA trending up">MA Template <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 text-center whitespace-nowrap" title="Position between 52-week low and high">52W Position <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" data-default-sort="desc" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 text-center whitespace-nowrap" title="IBD-style RS Rating, 1-99 percentile within the scanned universe">RS Rating <span class="sort-arrow"></span></th>
-                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 text-center whitespace-nowrap">Passes All <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" data-default-sort="desc" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap text-center" title="IBD-style RS Rating, 1-99 percentile within the scanned universe">RS Rating <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap text-center" title="Trend Template score out of 8 (7 price criteria + RS Rating). Green = passes all">Trend <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap" title="Latest-quarter YoY EPS and Sales growth (checked only for Trend Template passers)">Fundamentals <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap text-center" title="Where the stock is versus its base pivot">Setup <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap" title="Buy at or just above the pivot">Entry <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap" title="Base low, capped at 8% below entry">Stop <span class="sort-arrow"></span></th>
+                    <th data-sortable data-type="number" onclick="sortTable(this)" class="sortable-th px-2 py-2 font-bold uppercase text-gray-400 dark:text-slate-400 whitespace-nowrap" title="Entry to stop distance">Risk <span class="sort-arrow"></span></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
                 {% for stock in stocks %}
-                {% set range_pct = (((stock.price - stock.week52_low) / (stock.week52_high - stock.week52_low) * 100) if (stock.week52_high - stock.week52_low) > 0 else 0) %}
                 <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 {% if stock.is_consistent|default(false) %}bg-yellow-50/50 dark:bg-yellow-500/10{% endif %} {% if loop.index > 50 %}extra-row hidden{% endif %}"
                     data-passes-all="{{ 'true' if stock.passes_all else 'false' }}"
                     data-rs="{{ stock.rs_rating|default(0) }}"
                     data-rs-pass="{{ 'true' if stock.rs_pass else 'false' }}"
                     data-rising="{{ 'true' if stock.rs_up|default(false) else 'false' }}"
-                    data-consistent="{{ 'true' if stock.is_consistent|default(false) else 'false' }}">
+                    data-consistent="{{ 'true' if stock.is_consistent|default(false) else 'false' }}"
+                    data-sepa="{{ 'true' if stock.sepa_candidate|default(false) else 'false' }}"
+                    data-ready="{{ 'true' if stock.passes_all and stock.setup|default('') in ('Breakout','Buy Zone') else 'false' }}">
 
                     <td data-sort="{{ stock.rank|default(loop.index) }}" class="px-2 py-1.5 font-bold text-gray-400 dark:text-slate-500">{{ stock.rank|default(loop.index) }}</td>
-
-                    <td data-sort="{{ stock.rank_diff if stock.rank_status|default('new') != 'new' else 99999 }}" class="px-2 py-1.5">
-                        {% if stock.rank_status|default('new') == 'new' %}
-                            <span class="text-[9px] px-2 py-1 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-300 rounded font-bold uppercase">New</span>
-                        {% else %}
-                            <span class="font-bold {% if stock.rank_diff > 0 %}text-green-600 dark:text-emerald-400{% elif stock.rank_diff < 0 %}text-red-500 dark:text-red-400{% else %}text-gray-300 dark:text-slate-600{% endif %}">
-                                {{ stock.rank_diff }}{% if stock.rank_diff > 0 %} ▲{% elif stock.rank_diff < 0 %} ▼{% endif %}
-                            </span>
-                        {% endif %}
-                    </td>
 
                     <td data-sort="{{ stock.symbol_clean if stock.symbol_clean else stock.symbol }}" class="px-2 py-1.5 font-black text-indigo-700 dark:text-indigo-300">
                         <div class="flex items-center gap-1.5">
@@ -218,26 +224,6 @@
 
                     <td data-sort="{{ stock.price }}" class="px-2 py-1.5 font-bold text-gray-900 dark:text-slate-100 tabular-nums">{{ currency_symbol|default('₹') }}{{ '%.2f'|format(stock.price) }}</td>
 
-                    <td data-sort="{{ (stock.ma_alignment_pass|int) + (stock.ma_slope_pass|int) }}" class="px-2 py-1.5">
-                        <div class="flex items-center gap-1">
-                            <span class="crit-badge {{ 'crit-pass' if stock.ma_alignment_pass else 'crit-fail' }}" title="Price &gt; 50SMA &gt; 150SMA &gt; 200SMA">{{ '✓' if stock.ma_alignment_pass else '✕' }}</span>
-                            <span class="crit-badge {{ 'crit-pass' if stock.ma_slope_pass else 'crit-fail' }}" title="150SMA &gt; 200SMA, and 200SMA rising vs. ~1 month ago">{{ '✓' if stock.ma_slope_pass else '✕' }}</span>
-                        </div>
-                        <div class="text-[9px] text-gray-400 dark:text-slate-500 font-mono tracking-tighter mt-1 tabular-nums">
-                            {{ '%.1f'|format(stock.sma_50) }} · {{ '%.1f'|format(stock.sma_150) }} · {{ '%.1f'|format(stock.sma_200) }}
-                        </div>
-                    </td>
-
-                    <td data-sort="{{ range_pct|round(1) }}" class="px-2 py-1.5">
-                        <div class="w-20 mx-auto h-1.5 bg-gray-100 dark:bg-slate-800 rounded-full relative" title="{{ '%.1f'|format(stock.pct_above_52w_low) }}% above 52W low · {{ '%.1f'|format(stock.pct_below_52w_high) }}% below 52W high">
-                            <div class="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full border-2 border-white dark:border-slate-900 {{ 'bg-emerald-500' if stock.boundary_pass else 'bg-gray-400 dark:bg-slate-600' }}"
-                                 style="left: calc({{ [[range_pct, 100]|min, 0]|max }}% - 4px);"></div>
-                        </div>
-                        <div class="flex justify-between text-[8px] text-gray-400 dark:text-slate-500 mt-0.5 w-20 mx-auto uppercase font-bold">
-                            <span>L</span><span>H</span>
-                        </div>
-                    </td>
-
                     <td data-sort="{{ stock.rs_rating|default(0) }}" class="px-2 py-1.5 text-center">
                         <div class="inline-flex items-center gap-1">
                             <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-black
@@ -256,13 +242,37 @@
                         {% endif %}
                     </td>
 
-                    <td data-sort="{{ stock.passes_all|int }}" class="px-2 py-1.5 text-center">
-                        {% if stock.passes_all %}
-                        <span class="inline-flex items-center gap-0.5 px-2 py-1 rounded-full text-[9px] font-black bg-emerald-500 text-white shadow-sm uppercase">✅ Yes</span>
+                    <td data-sort="{{ stock.tt_score|default(0) }}" class="px-2 py-1.5 text-center">
+                        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums {{ 'bg-emerald-500 text-white' if stock.passes_all else 'bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500' }}"
+                              title="{{ 'Passes the full Trend Template' if stock.passes_all else 'Fails one or more Trend Template criteria' }} (price criteria {{ stock.tt_price_score|default(0) }}/7, RS rating {{ 'pass' if stock.rs_pass else 'below 70' }})">{{ stock.tt_score|default(0) }}/8</span>
+                    </td>
+
+                    {% set fp = stock.fund_pass|default(none) %}
+                    <td data-sort="{{ stock.eps_yoy if stock.eps_yoy is not none and stock.eps_yoy is defined else -999 }}" class="px-2 py-1.5 whitespace-nowrap tabular-nums">
+                        {% if stock.eps_yoy|default(none) is none and stock.rev_yoy|default(none) is none %}
+                            <span class="text-gray-300 dark:text-slate-600" title="{{ 'Not available for this stock' if stock.passes_all else 'Only checked for stocks that pass the Trend Template' }}">{{ 'n/a' if stock.passes_all else '—' }}</span>
                         {% else %}
-                        <span class="inline-flex items-center gap-0.5 px-2 py-1 rounded-full text-[9px] font-black bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500 uppercase">— No</span>
+                            <span class="{{ 'text-emerald-600 dark:text-emerald-400' if fp else 'text-red-500 dark:text-red-400' }} font-bold" title="Latest-quarter YoY growth. SEPA wants EPS &ge; 25% and Sales &ge; 20%">
+                                {{ '✓' if fp else '✕' }}
+                                EPS {{ '%+.0f'|format(stock.eps_yoy) if stock.eps_yoy|default(none) is not none else 'n/a' }}%
+                                · Sales {{ '%+.0f'|format(stock.rev_yoy) if stock.rev_yoy|default(none) is not none else 'n/a' }}%
+                            </span>
                         {% endif %}
                     </td>
+
+                    {% set st = stock.setup|default('') %}
+                    <td data-sort="{{ {'Breakout':4,'Buy Zone':3,'Watch':2,'Extended':1}.get(st,0) }}" class="px-2 py-1.5 text-center whitespace-nowrap">
+                        {% if st == 'Breakout' %}<span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500 text-white" title="Closed above the pivot on {{ '%.1f'|format(stock.vol_ratio|default(0)) }}x average volume">🚀 Breakout</span>
+                        {% elif st == 'Buy Zone' %}<span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/50" title="Within {{ '%.1f'|format(stock.pct_to_pivot|default(0)) }}% of the pivot with a tightening base">🎯 Buy Zone</span>
+                        {% elif st == 'Watch' %}<span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300" title="{{ '%.1f'|format(stock.pct_to_pivot|default(0)) }}% below the pivot - wait for it to tighten / approach">👀 Watch</span>
+                        {% elif st == 'Extended' %}<span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-red-50 dark:bg-red-500/10 text-red-500 dark:text-red-300" title="More than 5% above the pivot - too late to buy, wait for a new base">⛔ Extended</span>
+                        {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
+                    </td>
+
+                    {% set show_plan = stock.entry|default(none) is not none and st in ('Breakout','Buy Zone','Watch') %}
+                    <td data-sort="{{ stock.entry|default(0) if show_plan else 0 }}" class="px-2 py-1.5 tabular-nums font-bold text-gray-900 dark:text-slate-100" title="Buy at or just above this price">{{ (currency_symbol|default('₹') ~ ('%.2f'|format(stock.entry))) if show_plan else '—' }}</td>
+                    <td data-sort="{{ stock.stop|default(0) if show_plan else 0 }}" class="px-2 py-1.5 tabular-nums text-gray-600 dark:text-slate-300" title="Stop basis: {{ stock.stop_basis|default('') }}">{{ (currency_symbol|default('₹') ~ ('%.2f'|format(stock.stop))) if show_plan else '—' }}</td>
+                    <td data-sort="{{ stock.risk_pct|default(99) if show_plan else 99 }}" class="px-2 py-1.5 tabular-nums font-bold {% if show_plan and stock.risk_pct <= 6 %}text-emerald-600 dark:text-emerald-400{% elif show_plan and stock.risk_pct <= 8 %}text-amber-600 dark:text-amber-400{% else %}text-gray-300 dark:text-slate-600{% endif %}" title="Distance from entry to stop. Minervini keeps this at 8% or less">{{ ('%.1f'|format(stock.risk_pct) ~ '%') if show_plan else '—' }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -377,12 +387,16 @@ function applyFilter(btn) {
     rows.forEach(row => {
         let show = true;
         if (filter === 'passes-all') show = row.dataset.passesAll === 'true';
+        else if (filter === 'sepa') show = row.dataset.sepa === 'true';
+        else if (filter === 'ready') show = row.dataset.ready === 'true';
         else if (filter === 'high-rs') show = row.dataset.rsPass === 'true';
         else if (filter === 'rising') show = row.dataset.rising === 'true';
         else if (filter === 'consistent') show = row.dataset.consistent === 'true';
         // Respect the Show-Top-50 cap only when showing "all" (unfiltered).
         // When a specific filter is active, show every matching row regardless of position.
         if (filter === 'all' && show && row.classList.contains('extra-row') && !window.__showAllActive) show = false;
+        // extra-row carries Tailwind 'hidden'; lift it for explicit filters so every match shows
+        if (row.classList.contains('extra-row')) row.classList.toggle('hidden', filter === 'all' && !window.__showAllActive);
         row.style.display = show ? '' : 'none';
         if (show) visibleCount++;
     });
@@ -612,5 +626,8 @@ function submitToStrategy() {
 }
 // Auto-resume progress polling if a scan is already running when page loads
 {% if is_scanning %}pollScanProgress();{% endif %}
+
+// Default view: Trend Template passers only (the actionable list)
+(function () { const b = document.querySelector('.filter-chip[data-active="true"]'); if (b) applyFilter(b); })();
 </script>
 {% endblock %}

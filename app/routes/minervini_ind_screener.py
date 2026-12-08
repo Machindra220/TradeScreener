@@ -8,7 +8,8 @@ import pandas as pd
 from flask import Blueprint, render_template, request, redirect, url_for, jsonify
 from werkzeug.utils import secure_filename
 
-from app.services.minervini_trend_template_screener import screen_universe
+from app.services.minervini_fundamentals import apply_fundamentals
+from app.services.minervini_trend_template_screener import market_trend, screen_universe, keep_quality, MIN_TT_SCORE
 
 minervini_bp = Blueprint("minervini_ind", __name__)
 
@@ -18,6 +19,8 @@ _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '.
 UPLOAD_FOLDER = os.path.join(_PROJECT_ROOT, 'uploads', 'minervini_ind')
 RESULTS_JSON = os.path.join(UPLOAD_FOLDER, 'last_minervini_results.json')
 LAST_CSV_CONFIG = os.path.join(UPLOAD_FOLDER, 'last_csv_path.json')
+FUND_CACHE = os.path.join(UPLOAD_FOLDER, 'fund_cache.json')
+TECHFUND_RESULTS = os.path.join(_PROJECT_ROOT, 'uploads', 'techfund_ind', 'last_techfund_ind_results.json')
 HISTORY_CACHE_DIR = os.path.join(UPLOAD_FOLDER, 'history_cache')
 DEFAULT_NIFTY_CSV = os.path.join(_PROJECT_ROOT, 'data', 'nifty_500.csv')
 BENCHMARK_SYMBOL = "^CRSLDX"
@@ -116,6 +119,8 @@ def _run_scan_and_save(filepath, source_name):
     enriched = []
     if not results_df.empty:
         results_df = results_df.sort_values("rs_rating", ascending=False).reset_index(drop=True)
+        # RS Rating was ranked on the full universe above; now keep only quality stocks (6+ of 8 criteria)
+        results_df = results_df[results_df["tt_score"] >= MIN_TT_SCORE].reset_index(drop=True)
         results_df["rank"] = results_df.index + 1
 
         for _, row in results_df.iterrows():
@@ -136,6 +141,12 @@ def _run_scan_and_save(filepath, source_name):
             stock["rs_up"] = len(rs_h) > 1 and all(x < y for x, y in zip(rs_h, rs_h[1:]))
 
             enriched.append(stock)
+
+    # SEPA fundamentals - only for stocks that pass Trend Template + RS
+    fund_stats = apply_fundamentals(enriched, FUND_CACHE, TECHFUND_RESULTS) if enriched else {}
+    print(f"[Minervini IND] fundamentals: {fund_stats}")
+    sepa_count = sum(1 for s in enriched if s.get("sepa_candidate"))
+    ready_count = sum(1 for s in enriched if s.get("passes_all") and s.get("setup") in ("Breakout", "Buy Zone"))
 
     last_processed_time = datetime.now().strftime("%d-%b-%Y %H:%M:%S")
     passed_count = sum(1 for s in enriched if s.get("passes_all"))
@@ -177,6 +188,9 @@ def _run_scan_and_save(filepath, source_name):
             'scanned_count': scanned_count,
             'passed_count': passed_count,
             'rs80_count': rs80_count,
+            'sepa_count': sepa_count,
+            'ready_count': ready_count,
+            'market_trend': fetch_stats.get('market_trend', {}),
             'insufficient_data_count': insufficient_data_count,
             'cache_hits': cache_hits,
             'yf_fetches': yf_fetches,
@@ -245,6 +259,8 @@ def minervini_process():
     last_processed_time = None
     source_name = "None"
     scanned_count = passed_count = rs80_count = insufficient_data_count = 0
+    sepa_count = ready_count = 0
+    mkt_trend = {}
     cache_hits = yf_fetches = stale_count = 0
     price_data_asof = stale_sample = None
 
@@ -253,12 +269,15 @@ def minervini_process():
             cache = json.load(f)
             # Prefer all_stocks (full ranked list) for page display; fall back to
             # stocks for old cached JSON files written before this split was added.
-            stocks = cache.get('all_stocks') or cache.get('stocks', [])
+            stocks = keep_quality(cache.get('all_stocks') or cache.get('stocks', []))
             last_processed_time = cache.get('time')
             source_name = cache.get('source', 'Cached Scan')
             scanned_count = cache.get('scanned_count', 0)
             passed_count = cache.get('passed_count', 0)
             rs80_count = cache.get('rs80_count', 0)
+            sepa_count = cache.get('sepa_count', 0)
+            ready_count = cache.get('ready_count', 0)
+            mkt_trend = cache.get('market_trend', {})
             insufficient_data_count = cache.get('insufficient_data_count', 0)
             cache_hits = cache.get('cache_hits', 0)
             yf_fetches = cache.get('yf_fetches', 0)
@@ -294,6 +313,9 @@ def minervini_process():
         scanned_count=scanned_count,
         passed_count=passed_count,
         rs80_count=rs80_count,
+        sepa_count=sepa_count,
+        ready_count=ready_count,
+        market_trend=mkt_trend,
         insufficient_data_count=insufficient_data_count,
         cache_hits=cache_hits,
         yf_fetches=yf_fetches,
@@ -328,6 +350,7 @@ def restore_minervini_snapshot(snapshot_id):
                     passed_count = m.get('qualifiers_count', 0)
                     break
 
+        restored_records = keep_quality(restored_records)
         rs80_count = sum(1 for s in restored_records if s.get('rs_pass'))
         # restored_records may be a full list (old snapshots) or passes_all-only
         qualifying = [s for s in restored_records if s.get('passes_all')]
@@ -345,3 +368,34 @@ def restore_minervini_snapshot(snapshot_id):
             }, f)
 
     return redirect(url_for('minervini_ind.minervini_process'))
+
+
+# --- Full-data export (every backend column; the page itself shows only the essentials) ---
+
+_EXPORT_FIRST = ["rank", "symbol_clean", "setup", "passes_all", "sepa_candidate", "price", "entry", "stop",
+                 "risk_pct", "target_3r", "pivot", "pct_to_pivot", "rs_rating", "tt_score", "eps_yoy", "rev_yoy",
+                 "eps_accel", "fund_pass", "fund_source", "vcp", "vol_ratio", "vol_dry_ratio", "vol_dryup"]
+
+
+@minervini_bp.route("/minervini-ind/export")
+def export_csv():
+    import csv, io
+    from flask import Response
+    rows = []
+    if os.path.exists(RESULTS_JSON):
+        with open(RESULTS_JSON, 'r') as f:
+            cache = json.load(f)
+        rows = keep_quality(cache.get('all_stocks') or cache.get('stocks', []))
+    cols = list(_EXPORT_FIRST)
+    for r in rows:
+        for k in r:
+            if k not in cols and k != 'symbol':
+                cols.append(k)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(cols)
+    for r in rows:
+        w.writerow([("|".join(map(str, r[c])) if isinstance(r.get(c), list) else r.get(c, "")) for c in cols])
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return Response(buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename=Minervini_SEPA_IND_{stamp}.csv"})

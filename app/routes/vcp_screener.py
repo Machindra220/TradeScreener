@@ -2,14 +2,11 @@
 vcp_screener.py — Volatility Contraction Pattern (VCP) Screener
 Based on Mark Minervini's "Trade Like a Stock Market Wizard" methodology.
 
-VCP Algorithm (corrected):
-  1. Stage 2 trend template (6 of 8 Minervini conditions)
-  2. Prior uptrend: price >= 52W_low * 1.30
-  3. Detect temporally-ordered peak→trough contraction pairs within a 3–65 week base
-  4. At least 2 contractions, each SHALLOWER than the previous (abs value decreasing)
-  5. Volume DRY UP on each successive contraction trough
-  6. Pivot point = high of last tight area (rightmost local high in base)
-  7. Near-breakout: price within 5% of pivot (forming) OR closed above pivot on volume (formed)
+VCP gate (hard): >=2 contractions on the current base, each <= 80% of the previous depth
+(measured on intraday highs/lows), first <= 35%, last <= 10%, volume drying up, base 3-65 weeks,
+plus basic Stage-2 sanity (>= 5 of 7 trend criteria).
+Layers (page chips, not gates): full Trend Template + RS >= 70, SEPA fundamentals,
+Breakout / Buy Zone / Watch / Forming / Extended status, entry / stop / risk.
 
 NSE: ind_cache / ^CRSLDX benchmark
 US:  us_cache  / ^GSPC benchmark
@@ -28,6 +25,8 @@ from flask import Blueprint, render_template, request, redirect, url_for, jsonif
 from werkzeug.utils import secure_filename
 
 from app.services.market_data_cache import ind_cache, us_cache, latest_bar_date
+from app.services.minervini_fundamentals import apply_fundamentals
+from app.services.minervini_trend_template_screener import market_trend
 
 vcp_bp = Blueprint("vcp", __name__, url_prefix="/vcp")
 
@@ -61,6 +60,12 @@ MARKET_CFG = {
     },
 }
 HISTORY_LIMIT = 5
+FUND_CACHE = {m: os.path.join(UPLOAD_DIR, f'vcp_{m.lower()}_fund_cache.json') for m in ('IND', 'US')}
+TECHFUND_RESULTS = {
+    "IND": os.path.join(_PROJECT_ROOT, 'uploads', 'techfund_ind', 'last_techfund_ind_results.json'),
+    "US":  os.path.join(_PROJECT_ROOT, 'uploads', 'techfund_us',  'last_techfund_us_results.json'),
+}
+SETUP_ORDER = {"Breakout": 0, "Buy Zone": 1, "Watch": 2, "Forming": 3, "Extended": 4}
 VCP_SOURCE_JSON = {m: os.path.join(UPLOAD_DIR, f'vcp_{m.lower()}_source.json') for m in ('IND', 'US')}
 
 # ── Progress ──────────────────────────────────────────────────────────────────
@@ -131,81 +136,81 @@ def _load_symbols(market: str) -> list[dict]:
 
 
 # ── Core VCP detection ────────────────────────────────────────────────────────
+# Pattern gate (hard):  proper VCP = ≥2 contractions on the CURRENT base, each ≤ 80% of the
+#                       previous depth, first ≤ 35%, last ≤ 10%, volume drying up, base 3–65 wks,
+#                       and a basic Stage-2 sanity check (≥5 of 7 trend criteria).
+# Quality layers (chips, not gates): full Trend Template + RS ≥ 70, SEPA fundamentals,
+#                       Buy Zone / Breakout status, entry / stop / risk.
 
-def _detect_contractions(close: pd.Series, volume: pd.Series,
-                          lookback_bars: int = 130):
-    """
-    Find temporally-ordered peak→trough pairs within the base window.
-    Returns list of dicts: {high, low, drop_pct, vol_at_trough}
-    drop_pct is POSITIVE (e.g. 18.5 means 18.5% pullback from the peak).
+MIN_CONTRACTIONS = 2
+TIGHTEN_RATIO    = 0.80     # each contraction ≤ 80% of the previous depth
+FIRST_MAX_PCT    = 35.0
+LAST_MAX_PCT     = 10.0
+BASE_MIN_WEEKS   = 3
+BASE_MAX_WEEKS   = 65
+VOL_DRY_RATIO    = 0.90     # 10-day avg volume ≤ 90% of 50-day avg
+BREAKOUT_VOL     = 1.4
+BUY_ZONE_PCT     = 3.0      # within 3% below pivot
+WATCH_PCT        = 10.0     # within 10% below pivot
+EXTENDED_PCT     = 5.0      # more than 5% above pivot
+MAX_STOP_PCT     = 8.0
+RS_PASS          = 70
+MIN_TREND_SCORE  = 5        # of 7 price criteria, for the pattern gate
 
-    Bug in original code fixed:
-    - Was pairing peaks[i] with troughs[i] without checking temporal order.
-      A trough before its paired peak gives a positive-price delta,
-      producing nonsensical contraction values.
-    - Was comparing negative numbers with `>` instead of abs() comparison,
-      making the "is_contracting" direction backwards.
+
+def _detect_contractions(high: pd.Series, low: pd.Series, volume: pd.Series,
+                         lookback_bars: int = 130):
     """
-    c = close.tail(lookback_bars)
-    v = volume.tail(lookback_bars)
-    if len(c) < 20:
+    Temporally-ordered peak→trough pairs from intraday highs / lows.
+    drop_pct is POSITIVE. avg_vol is the mean volume of the pullback leg.
+    """
+    h = high.tail(lookback_bars)
+    l = low.reindex(h.index)
+    v = volume.reindex(h.index).fillna(0)
+    if len(h) < 20 or l.isna().any():
         return []
 
-    peak_idxs, _ = find_peaks(c.values,     distance=5, prominence=c.std() * 0.3)
-    trou_idxs, _ = find_peaks(-c.values,    distance=5, prominence=c.std() * 0.3)
+    prom = float(h.std()) * 0.3
+    peak_idxs, _ = find_peaks(h.values,  distance=5, prominence=prom)
+    trou_idxs, _ = find_peaks(-l.values, distance=5, prominence=prom)
 
-    pairs = []
+    pairs = {}
     for pi in peak_idxs:
-        # Find the first trough that comes AFTER this peak
-        later_troughs = trou_idxs[trou_idxs > pi]
-        if len(later_troughs) == 0:
+        later = trou_idxs[trou_idxs > pi]
+        if len(later) == 0:
             continue
-        ti = later_troughs[0]
-        high  = float(c.iloc[pi])
-        low   = float(c.iloc[ti])
-        if high <= 0: continue
-        drop  = round((high - low) / high * 100, 2)   # positive %
-        vol_t = float(v.iloc[ti])
-        pairs.append({
-            "peak_idx":    int(pi),
-            "trough_idx":  int(ti),
-            "high":        round(high, 2),
-            "low":         round(low, 2),
-            "drop_pct":    drop,
-            "vol_at_trough": int(vol_t),
-        })
+        ti = int(later[0])
+        top, bot = float(h.iloc[pi]), float(l.iloc[ti])
+        if top <= 0:
+            continue
+        drop = round((top - bot) / top * 100, 2)
+        leg_vol = float(v.iloc[pi:ti + 1].mean())
+        p = {"peak_idx": int(pi), "trough_idx": ti, "high": round(top, 2), "low": round(bot, 2),
+             "drop_pct": drop, "avg_vol": leg_vol}
+        if ti not in pairs or drop > pairs[ti]["drop_pct"]:
+            pairs[ti] = p                       # two peaks → same trough: keep the deeper one
+    return sorted(pairs.values(), key=lambda x: x["trough_idx"])
 
-    # Deduplicate: if two peaks map to the same trough, keep the one with larger drop
-    seen_troughs = {}
-    for p in pairs:
-        ti = p["trough_idx"]
-        if ti not in seen_troughs or p["drop_pct"] > seen_troughs[ti]["drop_pct"]:
-            seen_troughs[ti] = p
-    return sorted(seen_troughs.values(), key=lambda x: x["trough_idx"])
+
+def raw_rs_score(close: pd.Series, bench_close: pd.Series) -> float:
+    """Ratio-of-relatives vs benchmark (same formula as the Minervini screener)."""
+    try:
+        c = close.tail(252)
+        b = bench_close.reindex(c.index).ffill().bfill()
+        if len(c) < 200 or len(b) < 200 or b.iloc[0] <= 0:
+            return 0.0
+        s_ret = float(c.iloc[-1]) / float(c.iloc[0]) - 1
+        b_ret = float(b.iloc[-1]) / float(b.iloc[0]) - 1
+        return float((1 + s_ret) / (1 + b_ret) - 1) if (1 + b_ret) != 0 else 0.0
+    except Exception:
+        return 0.0
 
 
 def _is_vcp(df: pd.DataFrame, market: str) -> dict | None:
-    """
-    Returns a result dict if the stock meets VCP criteria, else None.
-
-    Intentionally LENIENT — we want stocks FORMING or FORMED VCP,
-    not only textbook perfect completions. A stock with 2 valid
-    tightening contractions and volume dry-up qualifies.
-
-    Criteria:
-      A) Minervini trend template (need ≥ 5 of 6 conditions)
-      B) Prior uptrend: price >= 52W_low * 1.30
-      C) Base: last contraction started within 3–65 weeks
-      D) ≥ 2 contractions, each shallower (abs drop_pct decreasing)
-      E) Volume dry-up: each trough vol < previous trough vol (or < 70% of 50d avg)
-      F) First contraction ≤ 35% (rules out crash recoveries)
-      G) Last contraction ≤ 15% (tight enough to be actionable)
-      H) Pivot = high of most recent peak; price within 10% (forming) or
-         closed above pivot on volume (formed/breaking out)
-    """
+    """Returns a result dict if the stock has a proper VCP, else None. See header above."""
     if df is None or len(df) < 200:
         return None
-    if not {'Close','High','Low','Volume'}.issubset(df.columns):
+    if not {'Close', 'High', 'Low', 'Volume'}.issubset(df.columns):
         return None
 
     close  = df['Close'].dropna()
@@ -214,159 +219,131 @@ def _is_vcp(df: pd.DataFrame, market: str) -> dict | None:
     vol    = df['Volume'].fillna(0)
 
     if getattr(close.index, 'tz', None) is not None:
-        close.index  = close.index.tz_localize(None)
-        high_s.index = high_s.index.tz_localize(None)
-        low_s.index  = low_s.index.tz_localize(None)
-        vol.index    = vol.index.tz_localize(None)
+        for s_ in (close, high_s, low_s, vol):
+            s_.index = s_.index.tz_localize(None)
 
-    price   = float(close.iloc[-1])
-    hi52    = float(high_s.tail(252).max())
-    lo52    = float(low_s.tail(252).min())
+    price = float(close.iloc[-1])
+    hi52  = float(high_s.tail(252).max())
+    lo52  = float(low_s.tail(252).min())
 
-    # ── Volume liquidity filter ───────────────────────────────────────────────
-    avg_vol_20 = float(vol.tail(20).mean())
-    if avg_vol_20 < 50_000:
+    if float(vol.tail(20).mean()) < 50_000:         # liquidity
         return None
 
-    # ── A: Trend template (≥5 of 6) ──────────────────────────────────────────
-    ma50  = close.rolling(50).mean()
-    ma150 = close.rolling(150).mean()
-    ma200 = close.rolling(200).mean()
-    if ma200.isna().iloc[-1]: return None
-
+    # ── Trend Template (7 price criteria; RS is the 8th, added after ranking) ──
+    ma50, ma150, ma200 = (close.rolling(n).mean() for n in (50, 150, 200))
+    if ma200.isna().iloc[-1]:
+        return None
     m50, m150, m200 = float(ma50.iloc[-1]), float(ma150.iloc[-1]), float(ma200.iloc[-1])
     m200_ago = float(ma200.iloc[-22]) if len(ma200) >= 22 else m200
-
-    trend_checks = [
-        price > m150 and price > m200,   # C1
-        m150 > m200,                      # C2
-        m200 > m200_ago,                  # C3 — MA200 rising
-        m50 > m150 and m50 > m200,        # C4
-        price >= lo52 * 1.30,             # C5 — prior uptrend ≥30%
-        price >= hi52 * 0.75,             # C6 — within 25% of 52W high
+    tt = [
+        price > m150 and price > m200,
+        m150 > m200,
+        m200 > m200_ago,
+        m50 > m150 and m50 > m200,
+        price > m50,
+        price >= lo52 * 1.30,
+        price >= hi52 * 0.75,
     ]
-    trend_score = sum(trend_checks)
-    if trend_score < 5:                   # allow one miss for lenience
+    tt_price_score = int(sum(bool(x) for x in tt))
+    if tt_price_score < MIN_TREND_SCORE:
         return None
 
-    # ── B: Prior uptrend ─────────────────────────────────────────────────────
-    if price < lo52 * 1.25:              # need at least 25% above annual low
+    # ── Contractions on the CURRENT base ──────────────────────────────────────
+    pairs = _detect_contractions(high_s, low_s, vol, lookback_bars=130)
+    if len(pairs) < MIN_CONTRACTIONS:
         return None
 
-    # ── C+D+E: Contractions ───────────────────────────────────────────────────
-    pairs = _detect_contractions(close, vol, lookback_bars=130)
-    if len(pairs) < 2:
-        return None
-
-    # Need at least 2 consecutive tightening pairs
-    # Find the BEST consecutive run of tightening contractions
-    best_run = []
-    current_run = [pairs[0]]
-    for i in range(1, len(pairs)):
-        prev, curr = pairs[i-1], pairs[i]
-        if curr['drop_pct'] < prev['drop_pct']:   # shallower = tightening ✅
-            current_run.append(curr)
+    run = [pairs[-1]]                                  # trailing run that ends at the latest pullback
+    for i in range(len(pairs) - 2, -1, -1):
+        if run[0]['drop_pct'] <= TIGHTEN_RATIO * pairs[i]['drop_pct']:
+            run.insert(0, pairs[i])
         else:
-            if len(current_run) > len(best_run):
-                best_run = current_run[:]
-            current_run = [curr]
-    if len(current_run) > len(best_run):
-        best_run = current_run[:]
-
-    if len(best_run) < 2:
+            break
+    if len(run) < MIN_CONTRACTIONS:
+        return None
+    if run[0]['drop_pct'] > FIRST_MAX_PCT or run[-1]['drop_pct'] > LAST_MAX_PCT:
         return None
 
-    # ── F: First contraction ≤ 35% ───────────────────────────────────────────
-    if best_run[0]['drop_pct'] > 35:
+    # The latest pullback must be recent (the base is live, not a stale pattern)
+    n_bars = min(len(high_s), 130)
+    if n_bars - 1 - run[-1]['trough_idx'] > 25:
         return None
 
-    # ── G: Last contraction ≤ 15% (tight enough) ─────────────────────────────
-    if best_run[-1]['drop_pct'] > 15:
+    base_weeks = round((n_bars - run[0]['peak_idx']) / 5, 1)
+    if not (BASE_MIN_WEEKS <= base_weeks <= BASE_MAX_WEEKS):
         return None
 
-    # ── E: Volume dry-up check across the run ────────────────────────────────
-    vol_50d   = float(vol.rolling(50).mean().iloc[-1]) if not vol.empty else 0
-    trough_vols = [p['vol_at_trough'] for p in best_run]
-    vol_dryup = (
-        all(trough_vols[i] >= trough_vols[i+1]
-            for i in range(len(trough_vols)-1))     # each trough vol < previous
-        or (trough_vols[-1] < 0.65 * vol_50d if vol_50d > 0 else False)
-    )
+    # ── Volume dry-up (required) ──────────────────────────────────────────────
+    v50 = float(vol.iloc[-51:-1].mean()) if len(vol) > 51 else float(vol.mean())
+    v10 = float(vol.iloc[-10:].mean())
+    vol_dry_ratio = round(v10 / v50, 2) if v50 > 0 else None
+    leg_vols = [p['avg_vol'] for p in run]
+    vol_dryup = bool(leg_vols[-1] < leg_vols[0] and vol_dry_ratio is not None and vol_dry_ratio <= VOL_DRY_RATIO)
+    if not vol_dryup:
+        return None
 
-    # ── Base length (needed by smoothness filter below) ──────────────────────
-    base_start_idx = best_run[0]['peak_idx']
-    base_bars      = len(close) - base_start_idx
-    base_weeks     = round(base_bars / 5, 1)
+    # ── Pivot, status, entry / stop / risk ────────────────────────────────────
+    peak_pos = len(high_s) - n_bars + run[-1]['peak_idx']
+    pivot = float(high_s.iloc[peak_pos:-1].max()) if peak_pos < len(high_s) - 1 else float(run[-1]['high'])
+    pct_to_pivot = round((pivot / price - 1) * 100, 2)          # + below pivot, - above
+    vol_ratio = round(float(vol.iloc[-1]) / v50, 2) if v50 > 0 else None
 
-    # ── H: Pivot + status ─────────────────────────────────────────────────────
-    pivot = best_run[-1]['high']    # high of the last (tightest) contraction
-    pullback_from_pivot = round((pivot - price) / pivot * 100, 2)
-
-    vol_today = float(vol.iloc[-1])
-    breakout  = (price > pivot and vol_today > 1.4 * vol_50d)
-    forming   = pullback_from_pivot <= 10   # within 10% of pivot = forming
-    status    = "🔥 Breaking Out" if breakout else ("⚡ Near Pivot" if forming else "🔄 Forming")
-
-    # ── MA200 extension ───────────────────────────────────────────────────────
-    ma200_ext = round(price / m200, 3) if m200 > 0 else 0
-
-    # ROC
-    roc7  = round((float(close.iloc[-1]) / float(close.iloc[-7])  - 1) * 100, 2) if len(close) >= 7  else None
-    roc21 = round((float(close.iloc[-1]) / float(close.iloc[-21]) - 1) * 100, 2) if len(close) >= 21 else None
-
-    # ── Smoothness / Trend Quality filter ────────────────────────────────────
-    # Measures how orderly the price advance is.
-    # High zigzag stocks have large daily swings relative to the net move.
-    #
-    # Method 1 — VOLAR (returns / volatility): high VOLAR = orderly advance.
-    #   VOLAR < 0.8 over 63 days = too choppy to predict.
-    #
-    # Method 2 — R² of price vs linear regression line over base period:
-    #   R² close to 1.0 = price moves in a smooth trend.
-    #   R² < 0.65 = price bounces around with no clear direction.
-    #
-    # Both must pass to keep the stock.
-    c63    = close.tail(63)
-    ret63  = c63.pct_change().dropna()
-    ret_std = float(ret63.std()) if len(ret63) > 1 else 1
-    ret_3m  = (float(c63.iloc[-1]) / float(c63.iloc[0]) - 1)
-    volar_3m = round(abs(ret_3m) / (ret_std + 1e-9), 2)
-
-    # R² of close vs time over the base window (last peak to now)
-    base_close = close.tail(max(int(base_bars), 20))
-    x = np.arange(len(base_close))
-    if len(x) >= 5:
-        coeffs   = np.polyfit(x, base_close.values, 1)
-        y_hat    = np.polyval(coeffs, x)
-        ss_res   = np.sum((base_close.values - y_hat) ** 2)
-        ss_tot   = np.sum((base_close.values - base_close.mean()) ** 2)
-        r_squared = round(1 - ss_res / (ss_tot + 1e-9), 3)
+    if price > pivot:
+        ext = (price / pivot - 1) * 100
+        if ext > EXTENDED_PCT:
+            setup = "Extended"
+        elif vol_ratio is not None and vol_ratio >= BREAKOUT_VOL:
+            setup = "Breakout"
+        else:
+            setup = "Watch"
+    elif pct_to_pivot <= BUY_ZONE_PCT:
+        setup = "Buy Zone"
+    elif pct_to_pivot <= WATCH_PCT:
+        setup = "Watch"
     else:
-        r_squared = 0.0
+        setup = "Forming"
 
-    # Reject high-zigzag stocks
-    if volar_3m < 0.8:   return None   # advance too choppy vs volatility
-    if r_squared < 0.50: return None   # price has no trend direction in the base
+    entry = round(price if setup in ("Breakout", "Extended") else pivot * 1.001, 2)
+    stop_base = run[-1]['low'] * 0.995
+    stop_cap = entry * (1 - MAX_STOP_PCT / 100)
+    stop = round(max(stop_base, stop_cap), 2)
+    stop_basis = "last contraction low" if stop_base >= stop_cap else "8% cap"
+    risk_pct = round((entry - stop) / entry * 100, 2) if entry > stop > 0 else None
+    target_3r = round(entry + 3 * (entry - stop), 2) if risk_pct else None
+
+    # ── Backend-only extras (export) ──────────────────────────────────────────
+    roc7  = round((price / float(close.iloc[-7])  - 1) * 100, 2) if len(close) >= 7  else None
+    roc21 = round((price / float(close.iloc[-21]) - 1) * 100, 2) if len(close) >= 21 else None
+    c63 = close.tail(63)
+    r63 = c63.pct_change().dropna()
+    volar_3m = round(abs(float(c63.iloc[-1]) / float(c63.iloc[0]) - 1) / (float(r63.std()) + 1e-9), 2) if len(r63) > 1 else None
 
     return {
         "price":            round(price, 2),
         "pivot":            round(pivot, 2),
-        "pullback_pct":     pullback_from_pivot,
-        "contractions":     [round(p['drop_pct'], 1) for p in best_run],
-        "n_contractions":   len(best_run),
+        "pct_to_pivot":     pct_to_pivot,
+        "pullback_pct":     max(pct_to_pivot, 0.0),
+        "contractions":     [round(p['drop_pct'], 1) for p in run],
+        "n_contractions":   len(run),
         "vol_dryup":        vol_dryup,
-        "status":           status,
-        "breakout":         breakout,
-        "forming":          forming,
-        "trend_score":      trend_score,
-        "roc7":             roc7,
-        "roc21":            roc21,
-        "ma200_ext":        ma200_ext,
+        "vol_dry_ratio":    vol_dry_ratio,
+        "vol_ratio":        vol_ratio,
+        "setup":            setup,
+        "status":           setup,
+        "entry":            entry,
+        "stop":             stop,
+        "stop_basis":       stop_basis,
+        "risk_pct":         risk_pct,
+        "target_3r":        target_3r,
+        "tt_price_score":   tt_price_score,
+        "trend_score":      tt_price_score,
         "base_weeks":       base_weeks,
         "hi52":             round(hi52, 2),
         "lo52":             round(lo52, 2),
+        "roc7":             roc7,
+        "roc21":            roc21,
+        "ma200_ext":        round(price / m200, 3) if m200 > 0 else 0,
         "volar_3m":         volar_3m,
-        "r_squared":        r_squared,
     }
 
 
@@ -394,6 +371,16 @@ def run_scan(market: str, custom_tickers: list | None = None):
         progress_callback=lambda i, t, s: _set(processed=i, total=t)
     )
     price_data_asof = latest_bar_date(price_data)
+    bench_close = pd.Series(dtype=float)
+    try:
+        bdata, _ = cache.get_price_history_bulk([cfg["benchmark"]], interval='1d', lookback_days=500)
+        bdf = bdata.get(cfg["benchmark"])
+        if bdf is not None and not bdf.empty:
+            bench_close = bdf['Close'].dropna()
+            if getattr(bench_close.index, 'tz', None) is not None:
+                bench_close.index = bench_close.index.tz_localize(None)
+    except Exception as e:
+        print(f"[VCP/{market}] benchmark fetch failed: {e}")
     _ch, _yf = fetch_report['from_cache'], fetch_report['fetched']
 
     print(f"[VCP/{market}] {len(yf_syms)} symbols | Cache:{_ch} | YF:{_yf}")
@@ -401,25 +388,58 @@ def run_scan(market: str, custom_tickers: list | None = None):
     # Screen
     _set(stage="screening")
     results = []
+    rs_raw = {}
     for i, yf_sym in enumerate(yf_syms):
         _set(processed=i)
         meta = sym_meta[yf_sym]
         df   = price_data.get(yf_sym)
+        try:
+            cl = df['Close'].dropna()
+            if getattr(cl.index, 'tz', None) is not None:
+                cl.index = cl.index.tz_localize(None)
+            rs_raw[yf_sym] = raw_rs_score(cl, bench_close)
+        except Exception:
+            rs_raw[yf_sym] = 0.0
         vcp  = _is_vcp(df, market)
         if vcp:
             results.append({
                 "symbol":       meta['symbol'],
+                "symbol_clean": meta['symbol'],
                 "yf_sym":       yf_sym,
                 "sector":       meta['sector'],
                 **vcp,
             })
 
-    # Sort: Breaking Out first, then Near Pivot, then Forming
-    # Within each group sort by n_contractions desc, then pullback_pct asc
-    order = {"🔥 Breaking Out": 0, "⚡ Near Pivot": 1, "🔄 Forming": 2}
-    results.sort(key=lambda x: (order.get(x['status'], 9),
-                                 -x['n_contractions'],
-                                  x['pullback_pct']))
+    # RS Rating = percentile of the raw score across the WHOLE scanned universe (1-99)
+    ratings = (pd.Series(rs_raw).rank(pct=True) * 98 + 1).round(0).clip(1, 99).astype(int).to_dict() if rs_raw else {}
+    for r in results:
+        r["rs_rating"] = int(ratings.get(r["yf_sym"], 1))
+        r["rs_pass"]   = r["rs_rating"] >= RS_PASS
+        r["tt_score"]  = r["tt_price_score"] + int(r["rs_pass"])               # 0-8
+        r["passes_all"] = bool(r["tt_price_score"] == 7 and r["rs_pass"])      # full Trend Template + RS
+
+    # SEPA fundamentals - Trend Template passers only (Yahoo needs the exchange-suffixed symbol)
+    _set(stage="fundamentals")
+    proxies = [dict(symbol=r["yf_sym"], symbol_clean=r["symbol"], passes_all=r["passes_all"]) for r in results]
+    try:
+        fstats = apply_fundamentals(proxies, FUND_CACHE[market], TECHFUND_RESULTS[market]) if proxies else {}
+        print(f"[VCP/{market}] fundamentals: {fstats}")
+        for r, px in zip(results, proxies):
+            for k in ("eps_yoy", "rev_yoy", "eps_accel", "fund_pass", "fund_source", "sepa_candidate"):
+                if k in px:
+                    r[k] = px[k]
+    except Exception as e:
+        print(f"[VCP/{market}] fundamentals failed: {e}")
+    for r in results:
+        r.setdefault("sepa_candidate", False)
+
+    # Sort: Trend Template passers first, then Breakout > Buy Zone > Watch > Forming > Extended, then RS
+    results.sort(key=lambda x: (0 if x.get("passes_all") else 1,
+                                SETUP_ORDER.get(x["setup"], 9),
+                                -x.get("rs_rating", 0)))
+    trend_pass_count = sum(1 for r in results if r.get("passes_all"))
+    sepa_count  = sum(1 for r in results if r.get("sepa_candidate"))
+    ready_count = sum(1 for r in results if r.get("passes_all") and r["setup"] in ("Breakout", "Buy Zone"))
 
     last_time  = datetime.now().strftime("%d-%b-%Y %H:%M:%S")
     snap_file  = f"vcp_{market.lower()}_{uuid.uuid4().hex}.json"
@@ -429,6 +449,10 @@ def run_scan(market: str, custom_tickers: list | None = None):
         "market":          market,
         "scanned_count":   len(yf_syms),
         "passed_count":    len(results),
+        "trend_pass_count": trend_pass_count,
+        "sepa_count":      sepa_count,
+        "ready_count":     ready_count,
+        "market_trend":    market_trend(bench_close),
         "price_data_asof": price_data_asof,
         "cache_hits":      _ch,
         "yf_fetches":      _yf,
@@ -509,6 +533,10 @@ def vcp_view():
         last_time       = data.get("time"),
         scanned_count   = data.get("scanned_count", 0),
         passed_count    = data.get("passed_count", 0),
+        trend_pass_count = data.get("trend_pass_count", 0),
+        sepa_count      = data.get("sepa_count", 0),
+        ready_count     = data.get("ready_count", 0),
+        market_trend    = data.get("market_trend", {}),
         price_data_asof = data.get("price_data_asof"),
         cache_hits      = data.get("cache_hits", 0),
         yf_fetches      = data.get("yf_fetches", 0),
@@ -546,6 +574,10 @@ def vcp_ind_view():
         last_time       = data.get("time"),
         scanned_count   = data.get("scanned_count", 0),
         passed_count    = data.get("passed_count", 0),
+        trend_pass_count = data.get("trend_pass_count", 0),
+        sepa_count      = data.get("sepa_count", 0),
+        ready_count     = data.get("ready_count", 0),
+        market_trend    = data.get("market_trend", {}),
         price_data_asof = data.get("price_data_asof"),
         cache_hits      = data.get("cache_hits", 0),
         yf_fetches      = data.get("yf_fetches", 0),
@@ -572,6 +604,10 @@ def vcp_us_view():
         last_time       = data.get("time"),
         scanned_count   = data.get("scanned_count", 0),
         passed_count    = data.get("passed_count", 0),
+        trend_pass_count = data.get("trend_pass_count", 0),
+        sepa_count      = data.get("sepa_count", 0),
+        ready_count     = data.get("ready_count", 0),
+        market_trend    = data.get("market_trend", {}),
         price_data_asof = data.get("price_data_asof"),
         cache_hits      = data.get("cache_hits", 0),
         yf_fetches      = data.get("yf_fetches", 0),
@@ -701,6 +737,17 @@ def vcp_export():
         return "No data.", 404
     ts   = datetime.now().strftime("%Y%m%d_%H%M%S")
     tmp  = os.path.join(UPLOAD_DIR, f"tmp_vcp_{market}.csv")
-    pd.DataFrame(stocks).to_csv(tmp, index=False)
+    rows = []
+    for st in stocks:
+        r = dict(st)
+        r["contractions"] = "|".join(str(x) for x in r.get("contractions", []))
+        r.pop("status", None); r.pop("trend_score", None)
+        rows.append(r)
+    first = ["symbol", "setup", "passes_all", "sepa_candidate", "price", "entry", "stop", "risk_pct", "target_3r",
+             "pivot", "pct_to_pivot", "rs_rating", "tt_score", "eps_yoy", "rev_yoy", "eps_accel", "fund_pass",
+             "n_contractions", "contractions", "vol_dryup", "vol_dry_ratio", "vol_ratio", "base_weeks"]
+    dfx = pd.DataFrame(rows)
+    dfx = dfx[[c for c in first if c in dfx.columns] + [c for c in dfx.columns if c not in first]]
+    dfx.to_csv(tmp, index=False)
     return send_file(tmp, as_attachment=True,
                      download_name=f"VCP_{market}_{ts}.csv")

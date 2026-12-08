@@ -52,9 +52,8 @@ from app.services.market_data_cache import ind_cache, latest_bar_date
 #   SMA150 > SMA200  AND  SMA200 today > SMA200 ~1 month ago (rising)
 #
 # Condition 3 (boundary_pass):
-#   price ≥ 52W low × 1.25  (at least 25% above the 52-week low)
-#   price ≤ 52W high × 1.25 (within 25% of the 52-week high)
-#   → in Minervini's words: "within 25% of 52-week high"
+#   price ≥ 52W low × 1.30  (at least 30% above the 52-week low)
+#   price ≥ 52W high × 0.75 (within 25% of the 52-week high)
 #
 # Condition 4 (rs_pass):
 #   RS Rating ≥ 70  (computed as a percentile within the scanned universe)
@@ -63,11 +62,160 @@ from app.services.market_data_cache import ind_cache, latest_bar_date
 #   Always True — we don't fetch fundamental data to avoid extra API calls.
 #   Set to False here and override in screen_universe() if you add EPS data.
 
-MA_SLOPE_LOOKBACK = 20        # sessions (~1 month) for "SMA200 rising" check
+MA_SLOPE_LOOKBACK = 22        # sessions (~1 month) for "SMA200 rising" check (Minervini: at least 1 month)
+MIN_ABOVE_52W_LOW = 1.30      # Minervini: at least 30% above the 52-week low
+MAX_BELOW_52W_HIGH = 0.75     # Minervini: within 25% of the 52-week high
+RS_WINDOW         = 252       # RS = relative return over the last 252 sessions (12 months), same as TechFund / VCP
 RS_PASS_THRESHOLD = 70        # RS Rating percentile minimum
 LOOKBACK_DAYS     = 500       # cache lookback — enough for 252-session SMA200 + margin
 
 _noop = lambda *_: None       # default no-op progress callback
+
+
+
+# ── SEPA entry-point helpers (pure) ────────────────────────────────────────
+BASE_DAYS        = 60      # ~12 weeks: the base we measure
+SEG_DAYS         = 15      # 4 segments of 15 sessions to see contraction
+TIGHT_PCT        = 10.0    # last segment range ≤ 10% = tight
+BUY_ZONE_PCT     = 3.0     # within 3% below the pivot
+WATCH_PCT        = 10.0    # within 10% below the pivot
+EXTENDED_PCT     = 5.0     # more than 5% above the pivot = chasing
+BREAKOUT_VOL     = 1.4     # breakout volume ≥ 140% of 50-day average
+DRYUP_RATIO      = 0.85    # 10-day avg volume ≤ 85% of 50-day avg
+MAX_STOP_PCT     = 8.0     # Minervini: never risk more than ~8%
+
+
+def _get_series(df, symbol, name):
+    """Return df[name] for this symbol (handles MultiIndex and flat columns) or None."""
+    try:
+        if isinstance(df.columns, pd.MultiIndex):
+            for cand in (symbol, symbol.replace('.NS', '')):
+                try:
+                    return df[name][cand]
+                except (KeyError, TypeError):
+                    pass
+                try:
+                    return df.xs(cand, level=1, axis=1)[name]
+                except Exception:
+                    pass
+            return None
+        return df[name] if name in df.columns else None
+    except Exception:
+        return None
+
+
+def _seg_range_pct(high, low):
+    hi, lo = float(high.max()), float(low.min())
+    return round((hi - lo) / hi * 100, 2) if hi > 0 else 0.0
+
+
+MIN_TT_SCORE = 6   # list only stocks meeting at least 6 of the 8 Trend Template criteria
+
+
+def keep_quality(records):
+    """Drop stocks below MIN_TT_SCORE. Older results without tt_score keep only full passers."""
+    out = []
+    for s in records:
+        score = s.get('tt_score')
+        if score is None:
+            score = 8 if s.get('passes_all') else -1
+        if score >= MIN_TT_SCORE:
+            out.append(s)
+    return out
+
+
+def setup_metrics(close, high, low, volume):
+    """
+    Pivot / volatility-contraction / volume / stop metrics from the latest ~60 sessions.
+    Approximation of Minervini's VCP: four consecutive 15-session windows whose price
+    ranges shrink, with a tight last window and quiet volume.
+    Returns {} when there is not enough data.
+    """
+    n = len(close)
+    if n < BASE_DAYS + 1 or high is None or low is None:
+        return {}
+    price = float(close.iloc[-1])
+    high = high.reindex(close.index).ffill()
+    low = low.reindex(close.index).ffill()
+    if high.isna().iloc[-BASE_DAYS:].any() or low.isna().iloc[-BASE_DAYS:].any():
+        return {}
+
+    pivot = float(high.iloc[-(BASE_DAYS + 1):-1].max())          # highest high of the base, excl. today
+    pct_to_pivot = round((pivot / price - 1) * 100, 2)           # + = below pivot, - = above
+
+    ranges = []
+    for k in range(4):
+        a = -BASE_DAYS + k * SEG_DAYS
+        b = a + SEG_DAYS
+        hs = high.iloc[a:b] if b < 0 else high.iloc[a:]
+        ls = low.iloc[a:b] if b < 0 else low.iloc[a:]
+        ranges.append(_seg_range_pct(hs, ls))
+    steps = sum(1 for i in range(3) if ranges[i + 1] < ranges[i])
+    vcp = bool(steps >= 2 and ranges[3] <= TIGHT_PCT and ranges[3] < ranges[0])
+    base_depth = _seg_range_pct(high.iloc[-BASE_DAYS:], low.iloc[-BASE_DAYS:])
+
+    vol_ratio = vol_dry = None
+    vol_dryup = False
+    if volume is not None:
+        v = volume.reindex(close.index).fillna(0)
+        avg50 = float(v.iloc[-51:-1].mean()) if len(v) > 51 else float(v.mean())
+        avg10 = float(v.iloc[-10:].mean())
+        if avg50 > 0:
+            vol_ratio = round(float(v.iloc[-1]) / avg50, 2)
+            vol_dry = round(avg10 / avg50, 2)
+            vol_dryup = bool(vol_dry <= DRYUP_RATIO)
+
+    above = price > pivot
+    if above:
+        ext = (price / pivot - 1) * 100
+        if ext > EXTENDED_PCT:
+            status = "Extended"
+        elif vol_ratio is not None and vol_ratio >= BREAKOUT_VOL:
+            status = "Breakout"
+        else:
+            status = "Watch"
+    elif pct_to_pivot <= BUY_ZONE_PCT and vcp:
+        status = "Buy Zone"
+    elif pct_to_pivot <= WATCH_PCT:
+        status = "Watch"
+    else:
+        status = ""
+
+    entry = round(price if status in ("Breakout", "Extended") else pivot * 1.001, 2)
+    swing_low = float(low.iloc[-SEG_DAYS:].min())
+    stop_swing = swing_low * 0.995
+    stop_cap = entry * (1 - MAX_STOP_PCT / 100)
+    stop = round(max(stop_swing, stop_cap), 2)
+    stop_basis = "base low" if stop_swing >= stop_cap else "8% cap"
+    risk_pct = round((entry - stop) / entry * 100, 2) if entry > stop > 0 else None
+    target_3r = round(entry + 3 * (entry - stop), 2) if risk_pct else None
+
+    return {
+        "pivot": round(pivot, 2), "pct_to_pivot": pct_to_pivot,
+        "base_depth_pct": base_depth, "contraction_ranges": ranges, "contraction_steps": steps,
+        "vcp": vcp, "vol_ratio": vol_ratio, "vol_dry_ratio": vol_dry, "vol_dryup": vol_dryup,
+        "setup": status, "entry": entry, "stop": stop, "stop_basis": stop_basis,
+        "risk_pct": risk_pct, "target_3r": target_3r,
+    }
+
+
+def market_trend(bench_close):
+    """Is the broad market in a Stage-2 type uptrend? Used as a page banner, not a per-stock filter."""
+    try:
+        c = bench_close.dropna()
+        if len(c) < 200:
+            return {}
+        p = float(c.iloc[-1]); s50 = float(c.rolling(50).mean().iloc[-1]); s200 = float(c.rolling(200).mean().iloc[-1])
+        if p > s50 and p > s200:
+            state = "Uptrend"
+        elif p > s200:
+            state = "Pullback"
+        else:
+            state = "Downtrend"
+        return {"state": state, "pct_vs_50": round((p / s50 - 1) * 100, 1),
+                "pct_vs_200": round((p / s200 - 1) * 100, 1)}
+    except Exception:
+        return {}
 
 
 # ── per-symbol calculation (pure, no I/O) ─────────────────────────────────
@@ -155,17 +303,18 @@ def _screen_symbol(symbol: str, df: pd.DataFrame, bench_close: pd.Series) -> dic
         pct_above_52w_low  = round((current_price / week52_low  - 1) * 100, 2) if week52_low  > 0 else 0.0
         pct_below_52w_high = round((1 - current_price / week52_high) * 100, 2) if week52_high > 0 else 0.0
 
-        # Condition 3: price ≥ 25% above 52W low AND within 25% of 52W high
+        # Condition 3: price ≥ 30% above 52W low AND within 25% of 52W high
         boundary_pass = bool(
-            current_price >= week52_low * 1.25 and
-            current_price >= week52_high * 0.75
+            current_price >= week52_low * MIN_ABOVE_52W_LOW and
+            current_price >= week52_high * MAX_BELOW_52W_HIGH
         )
 
         # ── Relative Strength raw score ───────────────────────────────────
         # Ratio-of-relatives vs benchmark (Memory #1 — never simple subtraction)
         # ffill fills weekend/holiday gaps; bfill handles any leading NaN so a
         # single gap anywhere doesn't silently zero the score for the whole run.
-        bench_aligned = bench_close.reindex(close.index).ffill().bfill()
+        rs_close      = close.iloc[-RS_WINDOW:]          # last 12 months only, not the whole cached history
+        bench_aligned = bench_close.reindex(rs_close.index).ffill().bfill()
         rs_raw_score  = 0.0
 
         b_start = bench_aligned.iloc[0]  if len(bench_aligned) > 0 else float("nan")
@@ -173,12 +322,27 @@ def _screen_symbol(symbol: str, df: pd.DataFrame, bench_close: pd.Series) -> dic
         if (len(bench_aligned) >= 252
                 and pd.notna(b_start) and pd.notna(b_end)
                 and b_start > 0):
-            stock_ret = (float(close.iloc[-1]) / float(close.iloc[0])) - 1
+            stock_ret = (float(rs_close.iloc[-1]) / float(rs_close.iloc[0])) - 1
             bench_ret = (b_end / b_start) - 1
             if (1 + bench_ret) != 0:
                 rs_raw_score = float(((1 + stock_ret) / (1 + bench_ret)) - 1)
 
+        # Individual Trend Template criteria (1-7 are price based; 8 = RS, added after ranking)
+        tt = [
+            current_price > sma_150 and current_price > sma_200,     # 1 price above 150 & 200
+            sma_150 > sma_200,                                       # 2
+            sma_200 > sma_200_month_ago,                             # 3 200-day rising
+            sma_50 > sma_150 and sma_50 > sma_200,                   # 4
+            current_price > sma_50,                                  # 5
+            current_price >= week52_low * MIN_ABOVE_52W_LOW,         # 6 ≥30% above low
+            current_price >= week52_high * MAX_BELOW_52W_HIGH,       # 7 within 25% of high
+        ]
+        setup = setup_metrics(close, _get_series(df, symbol, 'High'), _get_series(df, symbol, 'Low'),
+                              _get_series(df, symbol, 'Volume'))
+
         return {
+            **setup,
+            "tt_price_score":    int(sum(bool(x) for x in tt)),
             "symbol":            symbol,
             "price":             round(current_price, 2),
             "sma_50":            round(sma_50, 2),
@@ -229,6 +393,7 @@ def _rank_and_finalise(raw_results: list[dict]) -> pd.DataFrame:
     )
 
     df["rs_pass"] = df["rs_rating"] >= RS_PASS_THRESHOLD
+    df["tt_score"] = df["tt_price_score"] + df["rs_pass"].astype(int)     # 0-8 criteria met
 
     df["passes_all"] = (
         df["ma_alignment_pass"] &
@@ -365,5 +530,6 @@ def screen_universe(
         'stale_count':     len(_fl),
         'stale_sample':    _fl[:10],
         'price_data_asof': latest_bar_date(price_data),
+        'market_trend':    market_trend(bench_close),
     }
     return results_df, fetch_stats

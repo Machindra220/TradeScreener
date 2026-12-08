@@ -243,6 +243,18 @@ def _quarterly_growth(symbol):
         return None, None, False
 
 # ── Technical analysis ────────────────────────────────────────────────────────
+# Quality gate: a stock only counts as PASS when its trend and relative strength are decent too
+# (at least 5 of 6 Minervini checks and RS Rating >= 60). The full scan stays in 'all_stocks'.
+QUALITY_MIN_MSCORE = 5
+QUALITY_MIN_RS     = 60
+
+
+def _is_quality(s):
+    return (s.get("result") == "PASS"
+            and (s.get("minervini_score") or 0) >= QUALITY_MIN_MSCORE
+            and (s.get("rs_rating") or 0) >= QUALITY_MIN_RS)
+
+
 def _analyse_us(symbol, df, sector, bench_close):
     try:
         if df is None or df.empty or len(df) < 200:
@@ -477,6 +489,11 @@ def _run_scan_body(symbols, source_name, filters):
         else:
             s["result"] = "FAIL"
 
+    # Quality gate: weak-trend / low-RS stocks do not count as PASS (they stay in all_stocks as FAIL)
+    for s in stocks:
+        if s["result"] == "PASS" and not _is_quality(s):
+            s["result"] = "FAIL"
+
     stocks.sort(key=lambda x: x["rs_rating"], reverse=True)
 
     pass_count  = sum(1 for s in stocks if s["result"] == "PASS")
@@ -633,6 +650,10 @@ def techfund_us_view():
         s.setdefault("dist_52w_high", 0.0)
         s.setdefault("sector", "N/A")
 
+    scan_total = len(stocks)
+    stocks = [s for s in stocks if _is_quality(s)]
+    pass_count = len(stocks)
+
     sector_counts = {}
     for s in stocks:
         sec = s.get('sector', 'N/A')
@@ -671,7 +692,7 @@ def techfund_us_view():
         pass_count=pass_count,
         rs80_count=rs80_count,
         accel_count=accel_count,
-        scan_count=len(stocks),
+        scan_count=scan_total,
         scan_running=scan_running,
         cache_hits=cache_hits,
         yf_fetches=yf_fetches,
@@ -686,6 +707,10 @@ def techfund_us_restore(filename):
     if not os.path.exists(fpath):
         return "Not found", 404
     data = json.load(open(fpath))
+    full = data.get("all_stocks") or data.get("stocks", [])
+    data["all_stocks"] = full
+    data["stocks"] = [x for x in full if _is_quality(x)]     # Signal Convergence reads PASS-quality only
+    data["pass_count"] = len(data["stocks"])
     with open(RESULTS_JSON, 'w') as f:
         json.dump(data, f)
     return "", 204
@@ -695,6 +720,7 @@ def export_techfund_us():
     if os.path.exists(RESULTS_JSON):
         cached = json.load(open(RESULTS_JSON))
         data = (cached.get("all_stocks") or cached.get("stocks", [])) if isinstance(cached, dict) else cached
+        data = [x for x in data if _is_quality(x)]
         df = pd.DataFrame(data)
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         fname = f"TechFund_US_{ts}.csv"

@@ -185,14 +185,12 @@
   <!-- ── Quick filter pills ── -->
   <div class="flex flex-wrap gap-2 mb-4">
     <span class="text-xs text-gray-400 dark:text-slate-500 self-center">Filter:</span>
-    <button onclick="applyFilter('all')"        class="ts-chip filter-pill" data-filter="all">All</button>
     <button onclick="applyFilter('pass')"       class="ts-chip filter-pill active" data-filter="pass">✅ PASS Only</button>
     <button onclick="applyFilter('minervini')"  class="ts-chip filter-pill" data-filter="minervini">📈 Minervini PASS</button>
     <button onclick="applyFilter('accel')"      class="ts-chip filter-pill" data-filter="accel">🚀 EPS Accelerating</button>
     <button onclick="applyFilter('rs80')"       class="ts-chip filter-pill" data-filter="rs80">⭐ RS ≥ 80</button>
     <button onclick="applyFilter('rs90')"       class="ts-chip filter-pill" data-filter="rs90">🏆 RS ≥ 90</button>
     <button onclick="applyFilter('champions')"  class="ts-chip filter-pill" data-filter="champions">🥇 Champions</button>
-    <button onclick="applyFilter('no_data')"    class="ts-chip filter-pill" data-filter="no_data">❓ No Data</button>
     <span class="text-xs text-slate-500 self-center ml-2 text-gray-400 dark:text-slate-500" id="visibleCount">Showing {{ stocks|length }}</span>
   </div>
 
