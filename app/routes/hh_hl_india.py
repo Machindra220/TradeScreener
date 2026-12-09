@@ -13,9 +13,9 @@ from datetime import datetime
 hh_hl_bp = Blueprint("hh_hl_india", __name__)
 
 TF_PARAMS = {
-    "daily":   {"interval":"1d",  "lookback_days":504,  "min_bars":200, "ma_period":200, "rs_prev_offset":20, "label":"Daily"},
-    "weekly":  {"interval":"1wk", "lookback_days":1820, "min_bars":60,  "ma_period":40,  "rs_prev_offset":4,  "label":"Weekly"},
-    "monthly": {"interval":"1mo", "lookback_days":1825, "min_bars":36,  "ma_period":12,  "rs_prev_offset":1,  "label":"Monthly"},
+    "daily":   {"interval":"1d",  "lookback_days":504,  "min_bars":200, "ma_period":200, "rs_prev_offset":20, "annual_bars":252, "rev_ema":100, "label":"Daily"},
+    "weekly":  {"interval":"1wk", "lookback_days":1820, "min_bars":60,  "ma_period":40,  "rs_prev_offset":4,  "annual_bars":52,  "rev_ema":20,  "label":"Weekly"},
+    "monthly": {"interval":"1mo", "lookback_days":1825, "min_bars":36,  "ma_period":12,  "rs_prev_offset":1,  "annual_bars":12,  "rev_ema":5,   "label":"Monthly"},
 }
 
 # ── Path anchoring ───────────────────────────────────────────────────────────
@@ -214,8 +214,20 @@ def _analyse(symbol, df, sector, tf=None):
         if pd.isna(ma200) or ma200 == 0:
             return None
 
-        # ── Filter 1: ±10% of 200-SMA ──────────────────────────────────────
-        if curr_price < ma200 * 0.90 or curr_price > ma200 * 1.10:
+        # ── Filter 1: two routes, both within [-8%, +15%] of the 200-SMA ───────
+        #   Trend           : price above a NOT-falling 200-SMA
+        #   Early Reversal  : price above the 100-EMA but 200-SMA still falling / price still below it
+        if curr_price < ma200 * 0.92 or curr_price > ma200 * 1.15:
+            return None
+        _slope_bars = tf['rs_prev_offset']
+        _ma_clean = ma200_series.dropna()
+        _ma_falling = (len(_ma_clean) > _slope_bars and
+                       float(_ma_clean.iloc[-1]) < float(_ma_clean.iloc[-1 - _slope_bars]))
+        if curr_price > ma200 and not _ma_falling:
+            setup = "Trend"
+        elif curr_price > float(close.ewm(span=tf['rev_ema'], adjust=False).mean().iloc[-1]):
+            setup = "Early Reversal"
+        else:
             return None
 
         # ── Swing-low detection (5-bar pivot) ──────────────────────────────
@@ -254,8 +266,12 @@ def _analyse(symbol, df, sector, tf=None):
         if len(highs_df) >= 2:
             hh_confirmed = float(highs_df['High'].iloc[-1]) > float(highs_df['High'].iloc[-2])
 
+        # ── Filter 4: Higher High is REQUIRED (HH + HL = the uptrend structure) ──
+        if not hh_confirmed:
+            return None
+
         # ── Metrics ────────────────────────────────────────────────────────
-        high_52w    = float(df['High'].max())
+        high_52w    = float(df['High'].tail(tf['annual_bars']).max())   # true 52-week high, not whole fetch
         retracement = round(((high_52w - curr_price) / high_52w) * 100, 2)
         rs_score    = round(curr_price / ma200, 2)
         sl_percent  = round(((curr_price - last_swing_low) / curr_price) * 100, 2)
@@ -290,6 +306,7 @@ def _analyse(symbol, df, sector, tf=None):
             "rs_trend":       rs_trend,
             "rs_change":      rs_change,
             "hh_confirmed":   hh_confirmed,
+            "setup":          setup,
             "pivot_date":     pivot_date_str,
         }
     except Exception as e:
@@ -578,6 +595,7 @@ def hh_hl_view():
     # Schema normalisation — always backfill before passing to template
     for s in stocks:
         s.setdefault("hh_confirmed", False)
+        s.setdefault("setup",        "Trend")
         s.setdefault("ema_dist",     0.0)
         s.setdefault("ma200",        0.0)
         s.setdefault("rs_change",    0.0)

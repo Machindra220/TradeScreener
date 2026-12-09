@@ -108,9 +108,11 @@ def create_app():
     from app.routes.elliott_wave_screener_us import elliott_us_bp
     from app.routes.rsi_breakout_screener import rsi_breakout_bp
     from app.routes.rocket_stocks import rocket_stocks_bp
+    from app.routes.minervini_guide import minervini_guide_bp
 
     flask_app.register_blueprint(rsi_breakout_bp)
     flask_app.register_blueprint(rocket_stocks_bp)
+    flask_app.register_blueprint(minervini_guide_bp)
     flask_app.register_blueprint(quarterly_bp)
     flask_app.register_blueprint(elliott_bp)
     flask_app.register_blueprint(elliott_us_bp)

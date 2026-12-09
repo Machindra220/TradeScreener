@@ -42,6 +42,8 @@ _IND_SCREENERS = [
     ("Gap/Volume India",       "IND", os.path.join(_UPLOADS, "gap_volume_india",     "last_gap_vol_india_results.json"),      "symbol"),
     ("Adaptive Volar India",   "IND", os.path.join(_UPLOADS, "volar_ind_adaptive",   "volar_results_ind_adaptive.json"),      "symbol"),
     ("Minervini India",        "IND", os.path.join(_UPLOADS, "minervini_ind",        "last_minervini_results.json"),          "symbol"),
+    ("VCP India",              "IND", os.path.join(_UPLOADS, "vcp",                  "vcp_ind_results.json"),                 "symbol"),
+    ("Rocket India",           "IND", os.path.join(_UPLOADS, "rocket_screener",      "last_rocket_results_IND.json"),         "symbol"),
     ("Momentum Scanner India", "IND", os.path.join(_UPLOADS, "momentum_scanner",     "last_momentum_results.json"),           "symbol"),
     ("Stage2 Launchpad",       "IND", os.path.join(_UPLOADS, "stage2_launchpad",     "last_launchpad_results.json"),          "symbol"),
     # LL/LH India excluded — it screens Stage 3 (bearish breakdown) stocks
@@ -62,6 +64,9 @@ _US_SCREENERS = [
     ("IBD SmartSelect US",     "US",  os.path.join(_UPLOADS, "ibd_us",               "last_ibd_us_results.json"),             "symbol"),
     ("Gap/Volume US",          "US",  os.path.join(_UPLOADS, "gap_volume",           "last_gap_vol_us_results.json"),         "symbol"),
     ("Adaptive Volar US",      "US",  os.path.join(_UPLOADS, "volar_us_adaptive",    "volar_results_us_adaptive.json"),       "symbol"),
+    ("Minervini US",          "US",  os.path.join(_UPLOADS, "minervini_us",         "last_minervini_us_results.json"),       "symbol"),
+    ("VCP US",                "US",  os.path.join(_UPLOADS, "vcp",                  "vcp_us_results.json"),                  "symbol"),
+    ("Rocket US",             "US",  os.path.join(_UPLOADS, "rocket_screener",      "last_rocket_results_US.json"),          "symbol"),
     ("US Volume Surge",        "US",  os.path.join(_UPLOADS, "us_volume_surge",      "last_us_vol_surge_results.json"),       "symbol"),
     ("TechFund US",            "US",  os.path.join(_UPLOADS, "techfund_us",          "last_techfund_us_results.json"),        "symbol"),
     ("Quant US",               "US",  os.path.join(_UPLOADS, "quant_screeners_us",   "last_quant_us_results.json"),           "symbol"),
@@ -72,6 +77,17 @@ _US_SCREENERS = [
 
 ALL_SCREENERS = _IND_SCREENERS + _US_SCREENERS
 
+
+# Result files that also hold lower-quality rows: only full Trend Template passers count
+_MIN_RS = 70
+_RS_GATED_FILES = {   # file -> RS-percentile field; these files list every stock above their basic filter
+    "last_volar_results.json": "rs_percentile",   "last_volar_us_results.json": "rs_percentile",
+    "last_rs_roc_results.json": "rs_percentile",  "last_rs_roc_us_results.json": "rs_percentile",
+    "last_ibd_india_results.json": "rs_percentile", "last_ibd_us_results.json": "rs_percentile",
+    "volar_results_ind_adaptive.json": "rs3_pct", "volar_results_us_adaptive.json": "rs3_pct",
+}
+_STRICT_FILES = {"last_minervini_results.json", "last_minervini_us_results.json",
+                "vcp_ind_results.json", "vcp_us_results.json"}
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def _normalise_sym(sym: str, market: str) -> str:
@@ -88,10 +104,21 @@ def _load_json(path: str, sym_key: str) -> set:
             data = json.load(f)
         if isinstance(data, dict):
             # Some files wrap results under a key
-            data = data.get("stocks") or data.get("results") or data.get("data") or []
+            if "sections" in data and not (data.get("stocks") or data.get("results")):
+                # Quant / Gap-Volume style: several named lists under "sections"
+                data = [r for sec in data["sections"].values() if isinstance(sec, list) for r in sec]
+            else:
+                data = data.get("stocks") or data.get("results") or data.get("data") or []
+        fname = os.path.basename(path)
+        strict = fname in _STRICT_FILES
+        rs_key = _RS_GATED_FILES.get(fname)
         syms = set()
         for row in data:
             if not isinstance(row, dict):
+                continue
+            if strict and not row.get("passes_all"):
+                continue
+            if rs_key and float(row.get(rs_key) or 0) < _MIN_RS:
                 continue
             raw = row.get(sym_key) or row.get("symbol") or row.get("ticker") or ""
             if raw:
@@ -211,7 +238,7 @@ def _load_scan_results(scan_id):
 _IND_BENCH = "^CRSLDX"
 _US_BENCH  = "^GSPC"
 _LOOKBACK  = 63  # ~3 months of trading days
-ATR_SL_MULT = 2.0   # stop distance in ATRs
+ATR_SL_MULT = {"IND": 1.5, "US": 2.0}   # stop distance in ATRs, per market
 MAX_SL_PCT  = 8.0   # never risk more than 8% below price
 
 
@@ -386,12 +413,12 @@ def _compute_pullback_sl_targets(items):
                 # but never more than MAX_SL_PCT below price. So the stop is never tighter than
                 # 2xATR of normal daily noise and never wider than the 8% risk limit.
                 sl_struct = low_10d
-                sl_atr    = price - ATR_SL_MULT * atr
+                sl_atr    = price - ATR_SL_MULT[market] * atr
                 sl_cap    = price * (1 - MAX_SL_PCT / 100)
                 sl_raw    = min(sl_struct, sl_atr)
                 if sl_raw >= sl_cap:
                     sl = sl_raw
-                    sl_basis = "2xATR" if sl_atr <= sl_struct else "10d low"
+                    sl_basis = f"{ATR_SL_MULT[market]:g}xATR" if sl_atr <= sl_struct else "10d low"
                 else:
                     sl = sl_cap
                     sl_basis = "8% cap"

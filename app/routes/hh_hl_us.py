@@ -208,7 +208,7 @@ def _analyse_us(symbol, df, sector, bench_close, tf=None):
       1. Price above MA (period from tf)
       2. Higher Low  — min(last W bars) > min(prior W bars)
       3. Price above the recent W-bar low
-      4. Higher High — max(last W bars) > max(prior W bars) [informational]
+      4. Higher High — max(last W bars) > max(prior W bars) [required]
 
     Uses window-based min/max comparison instead of single-bar strict pivot.
     """
@@ -266,8 +266,12 @@ def _analyse_us(symbol, df, sector, bench_close, tf=None):
         if curr_price <= recent_low:
             return None
 
-        # ── HH confirmation (informational) ──────────────────────────────
+        # ── HH confirmation (required) ──────────────────────────────
         hh_confirmed = recent_high > prior_high
+
+        # ── Filter 4: Higher High is REQUIRED (HH + HL = the uptrend structure) ──
+        if not hh_confirmed:
+            return None
 
         # ── bars_since_pivot ──────────────────────────────────────────────
         low_window       = low_s.iloc[-W:]

@@ -148,6 +148,8 @@
     <button onclick="setQuickFilter('tightsl')" class="ts-chip qf-btn" data-filter="tightsl">🛡 SL = 8%</button>
     <button onclick="setQuickFilter('hh')"      class="ts-chip qf-btn" data-filter="hh">✅ HH Confirmed</button>
     <button onclick="setQuickFilter('early')"   class="ts-chip qf-btn" data-filter="early">🌱 Early Risers</button>
+    <button onclick="setQuickFilter('trendsetup')" class="ts-chip qf-btn" data-filter="trendsetup">📈 Trend</button>
+    <button onclick="setQuickFilter('reversal')" class="ts-chip qf-btn" data-filter="reversal">🔄 Early Reversal</button>
   </div>
   {% endif %}
 
@@ -189,7 +191,7 @@
             <th class="px-2 py-2 text-[9px] font-bold uppercase text-gray-500 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors text-right" onclick="sortTable(5,'num')">Swing Low ⇅</th>
             <th class="px-2 py-2 text-[9px] font-bold uppercase text-gray-500 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors text-right" onclick="sortTable(6,'num')">SL% ⇅</th>
             <th class="px-2 py-2 text-[9px] font-bold uppercase text-gray-500 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors text-right" onclick="sortTable(7,'num')" data-default-sort="desc">% vs 200-SMA ⇅</th>
-            <th class="px-2 py-2 text-[9px] font-bold uppercase text-gray-500 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors text-right" onclick="sortTable(8,'data')" data-default-sort="desc">RS Trend ⇅</th>
+            <th class="px-2 py-2 text-[9px] font-bold uppercase text-gray-500 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors text-right" onclick="sortTable(8,'data')" data-default-sort="desc">MA Trend ⇅</th>
             <th class="px-2 py-2 text-[9px] font-bold uppercase text-gray-500 dark:text-slate-400 text-center">History</th>
           </tr>
         </thead>
@@ -203,7 +205,8 @@
             data-retrace="{{ stock.retracement }}"
             data-trend="{{ stock.rs_trend }}"
             data-emadist="{{ stock.ema_dist }}"
-            data-hh="{{ 'true' if stock.hh_confirmed else 'false' }}">
+            data-hh="{{ 'true' if stock.hh_confirmed else 'false' }}"
+            data-setup="{{ stock.setup or 'Trend' }}">
 
             <td class="px-2 py-2 text-[10px] text-gray-400 dark:text-slate-500 font-medium row-num sticky left-0 bg-white dark:bg-slate-950">{{ loop.index }}</td>
 
@@ -212,6 +215,9 @@
                 <a target="_blank" href="/analytics-chart-ind?symbol={{ stock.symbol }}" class="ts-sym">{{ stock.symbol }}</a>
                 {% if stock.hh_confirmed %}
                 <span class="px-1.5 py-0.5 text-[8px] font-black uppercase bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 rounded" title="Higher High confirmed">✅ HH</span>
+                {% endif %}
+                {% if stock.setup == 'Early Reversal' %}
+                <span class="px-1.5 py-0.5 text-[8px] font-black uppercase bg-amber-50 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30 rounded" title="Above 100-EMA with HH+HL, but still at/below a falling 200-SMA">🔄 Reversal</span>
                 {% endif %}
                 {% if stock.pivot_date %}
                 <span class="px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 tabular-nums text-[8px] font-bold border border-gray-200 dark:border-slate-700" title="Pivot Low date">📅 {{ stock.pivot_date }}</span>
@@ -352,8 +358,8 @@
     <div class="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs text-slate-300">
 
       <div class="bg-slate-900/60 border border-slate-700/50 p-4 rounded-xl">
-        <h4 style="color:#a5b4fc;" class="font-bold text-sm mb-2">1. ±10% 200-SMA Zone — Early Entry Logic</h4>
-        <p class="leading-relaxed opacity-90">Stocks within ±10% of their 200-day SMA are in the critical transition zone between Stage 1 (base) and Stage 2 (uptrend). Buying as price reclaims and holds above the 200-SMA — while forming a Higher Low — captures the earliest low-risk entry before a full Stage 2 breakout is universally recognized. Stocks just above (0–5%) offer the best risk/reward.</p>
+        <h4 style="color:#a5b4fc;" class="font-bold text-sm mb-2">1. −8% to +15% 200-SMA Zone — Early Entry Logic</h4>
+        <p class="leading-relaxed opacity-90">Stocks between 8% below and 15% above their 200-day SMA are in the critical transition zone between Stage 1 (base) and Stage 2 (uptrend). Buying as price reclaims and holds above the 200-SMA — while forming a Higher Low — captures the earliest low-risk entry before a full Stage 2 breakout is universally recognized. Stocks just above (0–5%) offer the best risk/reward.</p>
       </div>
 
       <div class="bg-slate-900/60 border border-slate-700/50 p-4 rounded-xl">
@@ -439,6 +445,7 @@ function applyFilters() {
     const trend   = row.dataset.trend;
     const emaDist = parseFloat(row.dataset.emadist)  || 0;
     const hh      = row.dataset.hh === 'true';
+    const setup   = row.dataset.setup;
 
     let ok = true;
     if (activeSector && sector !== activeSector) ok = false;
@@ -450,6 +457,8 @@ function applyFilters() {
     if (quickFilter === 'accel')   ok = ok && (trend === 'Accelerating');
     if (quickFilter === 'tightsl') ok = ok && (sl <= 8);
     if (quickFilter === 'hh')      ok = ok && hh;
+    if (quickFilter === 'trendsetup') ok = ok && (setup === 'Trend');
+    if (quickFilter === 'reversal')   ok = ok && (setup === 'Early Reversal');
     if (quickFilter === 'early')   ok = ok && (emaDist >= 0 && emaDist <= 8 && trend === 'Accelerating' && sl <= 8 && retrace <= 20 && hh);
 
     row.style.display = ok ? '' : 'none';

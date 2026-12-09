@@ -67,6 +67,7 @@
     <div class="flex justify-between items-center mb-6">
         <div>
             <h2 class="text-2xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">📈 Minervini Trend Template + RS</h2>
+            <a href="{{ url_for('minervini_guide.minervini_vcp_techfund_guide') }}#minervini" class="ts-btn ts-btn-ghost shrink-0">📖 Guide</a>
             <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-0.5 uppercase tracking-widest flex flex-wrap gap-x-2 gap-y-1">
                 <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_processed_time|default('N/A') }}</span></span>
                 {% if is_default_source|default(true) %}
