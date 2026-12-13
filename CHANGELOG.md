@@ -123,3 +123,26 @@ Added copy-to-clipboard button for stock symbols in all tables
 - Removed legacy `initdb/` folder (obsolete PostgreSQL schema)
 - Removed unused packages from `requirements.txt` (Google AI, HuggingFace, peewee, pillow, mangum, pystray, narwhals, networkx, sympy, mpmath — 22 packages removed)
 - Repo migrated and published to GitHub as `TradeScreener`
+
+## [v2.1.0] - 2026-12-13
+### Added
+- Trendline Breakouts (India and US): relative-strength confirmation — CRS % (Mansfield-style, above 0 = outperforming the index), RS Breakout (CRS line new 60-day high or break of its own falling trendline), "RS Confirmed" when price and RS break out together, and Very High / Confirmed / High + RS confidence levels
+- Trendline Breakouts: Down-Day alpha and Defensive columns (alpha of at least +0.2 and a rising RS line), a Defensive filter chip, and a weak-index banner when the index is below its 50-day average
+- Trendline Breakouts: 0-100 Score column and a "Top 20" shortlist chip (opens by default after a fresh scan); every table column is now sortable
+- Trendline Breakouts Guide (`/trendline-guide`) with page links and a nav entry in Guides
+- Rocket Stocks split into separate pages: US (`/rocket-stocks`) and India (`/rocket-stocks-india`); old `?market=IND` links redirect
+- Shared "Showing X of Y" live row counter for results tables that had none (chips, search, sorting and late-loading tables)
+- Minervini · VCP · TechFund Guide covering the three screeners, with Guide buttons on each screener page; TechFund section expanded (controls, columns, chips, usage, data limits)
+- Shared icon-button styles (edit, delete, view, close, refresh) in the base layout, with titles and "This cannot be undone" delete confirmations
+
+### Changed
+- Icon buttons applied across Dashboard, View Trade, Edit Trade, Watchlist, India/US Watchlists, Resources, Trade Journal, Position Tracker, Cache Admin, Notes (cards and view popup), Trade Playbook, Account and the screener clear/remove buttons; Edit Note and Edit Watchlist headings use proper icons
+- Table headers darkened to match the Volar screener on View Trade and Resources
+- Trade Playbook now follows the light/dark theme
+- Qullamaggie guide and the Candle Pattern, Stage Analysis, Trading Fundamentals and Adaptive Screener guides now follow the light/dark theme
+- Weekly Reversal made strict: prior 20%+ decline, higher swing low, close above the swing high between the two lows, rising 10-week EMA, volume at least 1.2x and a strong close (India 77 → 8 on test data)
+- Trendline Signal Reference text corrected (High Confidence uses 1.2x volume and RSI 55-72; 52W High group is within 10% of the prior high)
+
+### Fixed
+- Rocket Stocks India scan: separate progress per market, errors shown on the page instead of leaving the button stuck, and no more landing on the US tab after an India scan
+- Navigation label showing "&amp;" for the Adaptive Volar & RS 4D Guide
