@@ -253,6 +253,12 @@ pre code { color: var(--fg-2); }
   #main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 }
 </style>
+<script>
+/* follow the app's light/dark switch (same-origin localStorage, updated live) */
+(function(){function a(){var d=false;try{d=localStorage.getItem('darkMode')==='true';}catch(e){}
+document.documentElement.setAttribute('data-theme',d?'dark':'light');}
+a();window.addEventListener('storage',a);})();
+</script>
 </head>
 <body>
 

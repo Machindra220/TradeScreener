@@ -192,14 +192,14 @@
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-left text-xs">
-                <thead class="bg-gray-50/70 dark:bg-slate-800/40 border-b border-gray-100 dark:border-slate-800">
+                <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
                     <tr>
-                        <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400">Symbol</th>
-                        <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Last Bar Date</th>
-                        <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Fetched At (UTC)</th>
-                        <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Status</th>
-                        <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Stale?</th>
-                        <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Actions</th>
+                        <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400">Symbol</th>
+                        <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">Last Bar Date</th>
+                        <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">Fetched At (UTC)</th>
+                        <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">Status</th>
+                        <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">Stale?</th>
+                        <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
@@ -233,17 +233,12 @@
                         </td>
                         <td class="px-5 py-3 text-right">
                             <div class="flex items-center justify-end gap-2">
-                                <button onclick="quickVerify('{{ s.symbol }}')"
-                                        class="text-[9px] font-black uppercase px-2 py-1 rounded border border-indigo-200 dark:border-indigo-800 text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition">
-                                    🔍 Verify
-                                </button>
+                                <button onclick="quickVerify('{{ s.symbol }}')" class="ts-icon-btn ts-icon-btn-edit" title="Verify against live data" aria-label="Verify {{ s.symbol }}"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
                                 <form method="POST" action="{{ url_for('cache_admin.cache_admin_refresh_symbol') }}" class="m-0">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                     <input type="hidden" name="market" value="{{ market }}">
                                     <input type="hidden" name="symbol" value="{{ s.symbol }}">
-                                    <button type="submit" class="text-[9px] font-black uppercase px-2 py-1 rounded border border-emerald-200 dark:border-emerald-800 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition">
-                                        ⚡ Refresh
-                                    </button>
+                                    <button type="submit" class="ts-icon-btn ts-icon-btn-edit" title="Refresh from source" aria-label="Refresh {{ s.symbol }}"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.5 15a7 7 0 0012.5 2M18.5 9A7 7 0 006 7"/></svg></button>
                                 </form>
                                 <!-- Delete symbol + VACUUM -->
                                 <form method="POST" action="{{ url_for('cache_admin.cache_admin_delete_symbol') }}" class="m-0">
@@ -256,11 +251,8 @@
                                                 This removes every OHLCV row and runs VACUUM to shrink the DB file.
                                                 The symbol will be re-fetched next time you run a screener that includes it.
 
-                                                To permanently exclude it, also remove it from your source CSV.');"
-                                            class="text-[9px] font-black uppercase px-2 py-1 rounded border border-red-200 dark:border-red-900 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition"
-                                            title="Delete all data for {{ s.symbol }} from cache + run VACUUM">
-                                        ✕ Delete
-                                    </button>
+                                                To permanently exclude it, also remove it from your source CSV.');" class="ts-icon-btn ts-icon-btn-danger" title="Delete all cached data (runs VACUUM)" aria-label="Delete {{ s.symbol }} from cache"
+                                            title="Delete all data for {{ s.symbol }} from cache + run VACUUM"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
                                 </form>
                             </div>
                         </td>

@@ -252,34 +252,21 @@
 
                 <!-- 🛠️ Action Buttons -->
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="flex gap-2">
+                  <div class="flex items-center gap-1">
                     <!-- View -->
                     <form method="GET" action="{{ url_for('trades.view_trade', trade_id=trade.id) }}">
-                      <button type="submit"
-                              class="px-2.5 py-1.5 bg-gray-600 text-white text-xs rounded-lg hover:bg-gray-700 transition"
-                              title="View Trade">
-                        🔍
-                      </button>
+                      <button type="submit" class="ts-icon-btn ts-icon-btn-edit" title="View Trade" aria-label="View Trade"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
                     </form>
 
                     <!-- Edit -->
                     <form method="GET" action="{{ url_for('trades.edit_trade', trade_id=trade.id) }}">
-                      <button type="submit"
-                              class="px-2.5 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 transition"
-                              title="Edit Trade">
-                        ✏️
-                      </button>
+                      <button type="submit" class="ts-icon-btn ts-icon-btn-edit" title="Edit Trade" aria-label="Edit Trade"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.2-.9L19.5 7.8a1.87 1.87 0 000-2.65l-.65-.65a1.87 1.87 0 00-2.65 0L4.9 15.8 4 20z"/></svg></button>
                     </form>
 
                     <!-- Delete -->
                     <form method="POST" action="{{ url_for('trades.delete_trade', trade_id=trade.id) }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button type="submit"
-                              onclick="return confirm('Delete this trade?')"
-                              class="px-2.5 py-1.5 bg-red-600 text-white text-xs rounded-lg hover:bg-red-700 transition"
-                              title="Delete Trade">
-                        🗑️
-                      </button>
+                      <button type="submit" onclick="return confirm('Delete this trade? This cannot be undone.')" class="ts-icon-btn ts-icon-btn-danger" title="Delete Trade" aria-label="Delete Trade"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
                     </form>
                   </div>
                 </td>
@@ -305,27 +292,17 @@
           {% for t in incomplete_trades %}
             <li class="flex items-center justify-between bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/40 rounded-xl px-4 py-3 shadow-sm">
               {% set _sym = (t.stock_name|upper|replace('.NS','')|replace('.BO',''))|urlencode %}{% set _chart = ('/analytics-chart-us?symbol=' ~ _sym) if t.market == 'US' else ('/analytics-chart-ind?symbol=' ~ _sym ~ '.NS') %}<a href="{{ _chart }}" target="_blank" rel="noopener" title="Open {{ t.stock_name }} chart" class="ts-sym text-xs uppercase">{{ t.stock_name }}</a>
-              <div class="flex gap-2">
+              <div class="flex items-center gap-1">
                 <!-- 🔍 View -->
-                <a href="{{ url_for('trades.view_trade', trade_id=t.id) }}"
-                   class="px-2.5 py-1.5 bg-gray-600 text-white text-xs rounded-lg hover:bg-gray-700 transition">
-                  🔍 
-                </a>
+                <a href="{{ url_for('trades.view_trade', trade_id=t.id) }}" class="ts-icon-btn ts-icon-btn-edit" title="View Trade" aria-label="View Trade"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></a>
 
                 <!-- ✏️ Edit -->
-                <a href="{{ url_for('trades.edit_trade', trade_id=t.id) }}"
-                   class="px-2.5 py-1.5 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700 transition">
-                  ✏️ 
-                </a>
+                <a href="{{ url_for('trades.edit_trade', trade_id=t.id) }}" class="ts-icon-btn ts-icon-btn-edit" title="Edit Trade" aria-label="Edit Trade"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.2-.9L19.5 7.8a1.87 1.87 0 000-2.65l-.65-.65a1.87 1.87 0 00-2.65 0L4.9 15.8 4 20z"/></svg></a>
 
                 <!-- 🗑️ Delete -->
                 <form method="POST" action="{{ url_for('trades.delete_trade', trade_id=t.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <button type="submit"
-                          onclick="return confirm('Delete trade for {{ t.stock_name }}?')"
-                          class="px-2.5 py-1.5 bg-red-600 text-white text-xs rounded-lg hover:bg-red-700 transition">
-                    🗑️ 
-                  </button>
+                  <button type="submit" onclick="return confirm('Delete trade for {{ t.stock_name }}? This cannot be undone.')" class="ts-icon-btn ts-icon-btn-danger" title="Delete Trade" aria-label="Delete Trade"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
                 </form>
               </div>
             </li>

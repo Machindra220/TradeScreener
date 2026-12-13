@@ -104,8 +104,7 @@
       <span class="font-bold text-green-600 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
       <button type="button" onclick="document.getElementById('useDefaultUs').value='1'; document.getElementById('scanForm').requestSubmit();"
               class="px-2 py-0.5 rounded-lg border border-blue-200 dark:border-blue-700 text-blue-600 dark:text-blue-400 font-bold uppercase hover:bg-blue-50 dark:hover:bg-blue-500/10 transition">📊 Use Default</button>
-      <button type="button" onclick="if(confirm('Clear uploaded file? Next scan will use {{ default_label }} default.')) document.getElementById('clearSourceFormUs').submit();"
-              class="px-2 py-0.5 rounded-lg border border-red-200 dark:border-red-800 text-red-500 dark:text-red-400 font-bold uppercase hover:bg-red-50 dark:hover:bg-red-500/10 transition">✕ Clear</button>
+      <button type="button" onclick="if(confirm('Clear uploaded file? Next scan will use {{ default_label }} default.')) document.getElementById('clearSourceFormUs').submit();" class="ts-icon-btn ts-icon-btn-danger" title="Clear uploaded file" aria-label="Clear uploaded file"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
       {% endif %}
     </div>
   </div>
@@ -277,7 +276,7 @@ function addRule(cfg={}){
       <option value="AND" ${lg==='AND'?'selected':''}>AND</option>
       <option value="OR"  ${lg==='OR'?'selected':''}>OR</option>
     </select>
-    <button onclick="this.closest('.rule-row').remove()" class="ml-auto text-red-400 hover:text-red-600 text-xs font-black px-2 py-1 rounded hover:bg-red-50 dark:hover:bg-red-500/10 transition">✕</button>
+    <button type="button" onclick="this.closest('.rule-row').remove()" class="ts-icon-btn ts-icon-btn-danger ml-auto" title="Remove rule" aria-label="Remove rule"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
   `;
   document.getElementById('rulesList').appendChild(div);
   renderPeriodVisibility(id);

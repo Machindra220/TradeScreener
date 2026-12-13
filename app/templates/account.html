@@ -122,7 +122,7 @@
         <span class="text-gray-500 dark:text-slate-400">{{ f.date.strftime('%d-%b-%Y') }}{% if f.note %} · {{ f.note }}{% endif %}</span>
         <span class="flex items-center gap-3">
           <b class="{{ 'text-emerald-500' if f.amount >= 0 else 'text-rose-500' }}">{{ '+' if f.amount >= 0 else '-' }}{{ c }}{{ '{:,.2f}'.format(f.amount|abs) }}</b>
-          <button type="submit" class="text-gray-400 hover:text-rose-500" onclick="return confirm('Delete this entry?')">✕</button>
+          <button type="submit" class="ts-icon-btn ts-icon-btn-danger" onclick="return confirm('Delete this entry? This cannot be undone.')" title="Delete" aria-label="Delete entry"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
         </span>
       </form>
       {% else %}
@@ -155,7 +155,7 @@
         <td>{{ c }}{{ '{:,.2f}'.format(t.estimated) }}</td>
         <td>{{ c }}{{ '{:,.2f}'.format(t.actual) }}</td>
         <td class="{{ 'text-rose-500' if t.adjustment > 0 else 'text-emerald-500' }} font-bold">{{ '+' if t.adjustment > 0 else '-' if t.adjustment < 0 else '' }}{{ c }}{{ '{:,.2f}'.format(t.adjustment|abs) }}</td>
-        <td><form method="POST" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="delete_trueup"><input type="hidden" name="market" value="{{ market }}"><input type="hidden" name="trueup_id" value="{{ t.id }}"><button type="submit" class="text-gray-400 hover:text-rose-500" onclick="return confirm('Delete this true-up?')">✕</button></form></td>
+        <td><form method="POST" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="delete_trueup"><input type="hidden" name="market" value="{{ market }}"><input type="hidden" name="trueup_id" value="{{ t.id }}"><button type="submit" class="ts-icon-btn ts-icon-btn-danger" onclick="return confirm('Delete this true-up? This cannot be undone.')" title="Delete" aria-label="Delete true-up"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button></form></td>
       </tr>
       {% endfor %}
       </tbody></table></div>

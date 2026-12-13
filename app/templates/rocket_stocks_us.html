@@ -1,5 +1,5 @@
-﻿{% extends 'base_authenticated.html' %}
-{% block title %}Eric Wish Rocket Stocks Screener{% endblock %}
+{% extends 'base_authenticated.html' %}
+{% block title %}🇺🇸 Eric Wish Rocket Stocks{% endblock %}
 {% block content %}
 
 {# ── Macros must be defined FIRST before any call ─────────────────────────── #}
@@ -154,55 +154,47 @@
   {# ── Header ────────────────────────────────────────────────────────────── #}
   <div class="mb-2 flex items-start justify-between gap-4">
     <div>
-      <h2 class="ts-page-title">🚀 Eric Wish Rocket Stocks</h2>
+      <h2 class="ts-page-title">🚀 🇺🇸 Eric Wish Rocket Stocks — US</h2>
       <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase tracking-widest">
         Darvas + O'Neil · 10-Year ATH · EPS/Sales Acceleration · Wish PEG · GLB + Blue Dot
       </p>
     </div>
-    <a href="{{ url_for('rocket_stocks.rocket_stocks_guide') }}"
-       class="ts-btn ts-btn-ghost shrink-0">
-      📖 Guide
-    </a>
+    <div class="flex items-center gap-2 shrink-0">
+      <a href="{{ url_for('rocket_stocks.rocket_stocks_india') }}" class="ts-btn ts-btn-ghost">🇮🇳 India page</a>
+      <a href="{{ url_for('rocket_stocks.rocket_stocks_guide') }}" class="ts-btn ts-btn-ghost">📖 Guide</a>
+    </div>
   </div>
 
-  {# ── Scan info bar — volar-ind style, dynamically updated per active tab #}
+  {# ── Scan info bar ── #}
   <p id="infoBar" class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mb-5 uppercase tracking-widest flex flex-wrap gap-x-2 gap-y-1">
-    <span id="infoRunTime">Last Run: <span class="text-blue-600 dark:text-blue-400">—</span></span>
+    <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ cached.last_run_time or '—' }}</span></span>
     <span class="text-gray-300 dark:text-slate-700">|</span>
-    <span id="infoSource">Source: —</span>
+    <span>Source: {{ cached.source_label or 'No scan yet' }}</span>
     <span class="text-gray-300 dark:text-slate-700">|</span>
-    <span id="infoMarket">Market: —</span>
+    <span>Market: 🇺🇸 US</span>
     <span class="text-gray-300 dark:text-slate-700">|</span>
-    <span id="infoCandidates">Candidates: <span class="text-indigo-500 dark:text-indigo-300">—</span></span>
+    <span>Candidates: <span class="text-indigo-500 dark:text-indigo-300">{{ cached.total_candidates if cached.total_candidates is defined else '—' }}</span></span>
     <span class="text-gray-300 dark:text-slate-700">|</span>
-    <span id="infoScanned">Scanned: —</span>
-    <span id="infoCacheSep" class="text-gray-300 dark:text-slate-700">|</span>
-    <span id="infoCache"></span>
+    <span>Scanned: {{ cached.scanned_count if cached.scanned_count is defined else '—' }}</span>
+    {% if cached.cache_hits is defined and cached.cache_fetched is defined %}
+    <span class="text-gray-300 dark:text-slate-700">|</span>
+    <span>💾 Cache: <span class="text-emerald-500 dark:text-emerald-400">{{ cached.cache_hits }} hits</span> <span class="text-gray-400 dark:text-slate-500">·</span> <span class="{{ 'text-amber-500 dark:text-amber-400' if cached.cache_fetched|int > 0 else 'text-gray-400 dark:text-slate-500' }}">{{ cached.cache_fetched }} from yfinance</span></span>
+    {% endif %}
   </p>
 
-  {# ── Upload + Progress card ───────────────────────────────────────────── #}
+  {% if progress.stage == 'error' and progress.error %}
+  <div class="mb-5 px-4 py-3 rounded-xl border border-rose-300 dark:border-rose-700/50 bg-rose-50 dark:bg-rose-500/10 text-xs font-semibold text-rose-700 dark:text-rose-300">
+    ⚠️ The last US scan failed: {{ progress.error }}. Run it again; if it keeps failing, check the console log for the full error.
+  </div>
+  {% endif %}
+
+  {# ── Upload + Progress card ── #}
   <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-5 mb-5 shadow-sm">
     <form method="POST" enctype="multipart/form-data" id="scanForm">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="market" id="marketInput" value="US">
 
-      {# Market toggle + file row #}
       <div class="flex flex-row flex-wrap items-center gap-3">
-        {# Market toggle #}
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" id="btnUS" onclick="setMarket('US')"
-                  class="h-8 px-3 rounded-lg text-[11px] font-black uppercase tracking-wide border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
-            🇺🇸 US
-          </button>
-          <button type="button" id="btnIND" onclick="setMarket('IND')"
-                  class="h-8 px-3 rounded-lg text-[11px] font-black uppercase tracking-wide border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
-            🇮🇳 India
-          </button>
-        </div>
-
-        {# Dropzone — volar-ind style #}
-        <label id="csvDropZone" for="fileInput"
-               class="ts-file">
+        <label id="csvDropZone" for="fileInput" class="ts-file">
           <span class="text-sm leading-none shrink-0">📁</span>
           <span class="ts-file-action">Choose CSV / XLSX</span>
           <span class="text-[11px] text-slate-500 dark:text-slate-400 hidden lg:inline shrink-0">or drag &amp; drop</span>
@@ -211,7 +203,6 @@
                  onchange="document.getElementById('fileLabel').textContent = this.files[0]?.name || 'No file chosen'">
         </label>
 
-        {# Include missing checkbox #}
         <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0">
           <input type="checkbox" name="include_missing" value="1"
                  class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
@@ -221,69 +212,55 @@
         <button type="submit" id="runBtn"
                 class="ts-btn ts-btn-primary shrink-0 relative overflow-hidden disabled:opacity-90 disabled:cursor-not-allowed">
           <span id="runBtnFill" class="absolute inset-0 w-0 bg-black/20 transition-all duration-300 ease-out"></span>
-          <span id="runBtnLabel" class="relative z-10">🔍 Run Scan</span>
+          <span id="runBtnLabel" class="relative z-10">🔍 Run US Scan</span>
         </button>
       </div>
 
-      {# Active source row — matches volar-ind style #}
       <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[9px]">
-        <span class="font-bold text-blue-500 dark:text-blue-400 uppercase">📊 Source: <span id="sourceLabel">S&amp;P 500 (default)</span></span>
+        <span class="font-bold text-blue-500 dark:text-blue-400 uppercase">📊 Source: <span id="sourceLabel">{{ cached.source_label or default_label }}</span></span>
         <span class="text-gray-300 dark:text-slate-700">·</span>
         <span class="font-bold text-gray-400 dark:text-slate-500 uppercase">Upload CSV/XLSX with a <code class="font-mono">symbol</code> column to override</span>
       </div>
     </form>
-
   </div>
 
-  {# ── Results market tabs ───────────────────────────────────────────────── #}
-  <div class="flex items-center gap-2 mb-4">
-    <button id="tabUS" onclick="switchTab('US')"
-            class="h-9 px-5 rounded-xl text-[11px] font-black uppercase tracking-wide border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 transition">
-      🇺🇸 US Results{% if cached_us.total_candidates %} ({{ cached_us.total_candidates }}){% endif %}
-    </button>
-    <button id="tabIND" onclick="switchTab('IND')"
-            class="h-9 px-5 rounded-xl text-[11px] font-black uppercase tracking-wide border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 transition">
-      🇮🇳 India Results{% if cached_ind.total_candidates %} ({{ cached_ind.total_candidates }}){% endif %}
-    </button>
-  </div>
-
-  {# ── US Panel ─────────────────────────────────────────────────────────── #}
+  {# ── Results ── #}
   <div id="panelUS">
-    {% if cached_us %}
-      {% set ms_us = cached_us.market_status or {} %}
+    {% if cached and cached.stocks is defined %}
+      {% set ms = cached.market_status or {} %}
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5">
         <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
           <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1">Market Regime</p>
-          <p class="text-sm font-black {% if ms_us.uptrend %}text-emerald-600 dark:text-emerald-400{% elif ms_us.uptrend == false %}text-rose-600 dark:text-rose-400{% else %}text-slate-500{% endif %}">
-            {% if ms_us.uptrend %}Above 50D SMA{% elif ms_us.uptrend == false %}Below 50D SMA{% else %}—{% endif %}
+          <p class="text-sm font-black {% if ms.uptrend %}text-emerald-600 dark:text-emerald-400{% elif ms.uptrend == false %}text-rose-600 dark:text-rose-400{% else %}text-slate-500{% endif %}">
+            {% if ms.uptrend %}Above 50D SMA{% elif ms.uptrend == false %}Below 50D SMA{% else %}—{% endif %}
           </p>
-          <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 tabular-nums">{{ ms_us.detail or '—' }}</p>
+          <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 tabular-nums">{{ ms.detail or '—' }}</p>
         </div>
         <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
           <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1">Rocket Candidates</p>
-          <p class="text-2xl font-black text-indigo-700 dark:text-indigo-300 tabular-nums">{{ cached_us.total_candidates or 0 }}</p>
-          <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">of {{ cached_us.scanned_count or 0 }} scanned</p>
+          <p class="text-2xl font-black text-indigo-700 dark:text-indigo-300 tabular-nums">{{ cached.total_candidates or 0 }}</p>
+          <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">of {{ cached.scanned_count or 0 }} scanned</p>
         </div>
         <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
           <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1">1-Year Doublers</p>
-          <p class="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">{{ cached_us.doublers_count or 0 }}</p>
+          <p class="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">{{ cached.doublers_count or 0 }}</p>
           <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">≥ 100% gain in 12M</p>
         </div>
         <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
           <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1">High-Value Growth</p>
-          <p class="text-2xl font-black text-amber-600 dark:text-amber-400 tabular-nums">{{ cached_us.high_value_count or 0 }}</p>
+          <p class="text-2xl font-black text-amber-600 dark:text-amber-400 tabular-nums">{{ cached.high_value_count or 0 }}</p>
           <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">PEG &lt; 1.0 or P/S &lt; 2.0</p>
         </div>
       </div>
 
-      {% if cached_us.stocks %}
+      {% if cached.stocks %}
       <div class="flex flex-wrap items-center gap-3 mb-3">
         <div class="flex-1">
-          {% if ms_us.uptrend is not none %}
+          {% if ms.uptrend is not none %}
           <span class="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border
-            {% if ms_us.uptrend %}bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700/40
+            {% if ms.uptrend %}bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700/40
             {% else %}bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-700/40{% endif %}">
-            {% if ms_us.uptrend %}🟢{% else %}🔴{% endif %} {{ ms_us.label }}
+            {% if ms.uptrend %}🟢{% else %}🔴{% endif %} {{ ms.label }}
           </span>
           {% endif %}
         </div>
@@ -314,91 +291,13 @@
       </div>
       {% endif %}
 
-      {{ render_table(cached_us.stocks, 'US') }}
-      {{ render_history(history_us, 'US') }}
+      {{ render_table(cached.stocks, 'US') }}
+      {{ render_history(history, 'US') }}
     {% else %}
       <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-10 text-center shadow-sm mb-6">
         <div class="text-3xl mb-2 text-slate-300 dark:text-slate-600">🇺🇸</div>
         <p class="text-sm font-black text-slate-400 dark:text-slate-500">No US scan results yet</p>
         <p class="text-[11px] text-slate-300 dark:text-slate-600 mt-1">Select US market above and run the screener.</p>
-      </div>
-    {% endif %}
-  </div>
-
-  {# ── IND Panel ────────────────────────────────────────────────────────── #}
-  <div id="panelIND" style="display:none">
-    {% if cached_ind %}
-      {% set ms_ind = cached_ind.market_status or {} %}
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5">
-        <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-          <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1">Market Regime</p>
-          <p class="text-sm font-black {% if ms_ind.uptrend %}text-emerald-600 dark:text-emerald-400{% elif ms_ind.uptrend == false %}text-rose-600 dark:text-rose-400{% else %}text-slate-500{% endif %}">
-            {% if ms_ind.uptrend %}Above 50D SMA{% elif ms_ind.uptrend == false %}Below 50D SMA{% else %}—{% endif %}
-          </p>
-          <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 tabular-nums">{{ ms_ind.detail or '—' }}</p>
-        </div>
-        <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-          <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1">Rocket Candidates</p>
-          <p class="text-2xl font-black text-orange-600 dark:text-orange-400 tabular-nums">{{ cached_ind.total_candidates or 0 }}</p>
-          <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">of {{ cached_ind.scanned_count or 0 }} scanned</p>
-        </div>
-        <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-          <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1">1-Year Doublers</p>
-          <p class="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">{{ cached_ind.doublers_count or 0 }}</p>
-          <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">≥ 100% gain in 12M</p>
-        </div>
-        <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-          <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1">High-Value Growth</p>
-          <p class="text-2xl font-black text-amber-600 dark:text-amber-400 tabular-nums">{{ cached_ind.high_value_count or 0 }}</p>
-          <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">PEG &lt; 1.0 or P/S &lt; 2.0</p>
-        </div>
-      </div>
-
-      {% if cached_ind.stocks %}
-      <div class="flex flex-wrap items-center gap-3 mb-3">
-        <div class="flex-1">
-          {% if ms_ind.uptrend is not none %}
-          <span class="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full border
-            {% if ms_ind.uptrend %}bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700/40
-            {% else %}bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-700/40{% endif %}">
-            {% if ms_ind.uptrend %}🟢{% else %}🔴{% endif %} {{ ms_ind.label }}
-          </span>
-          {% endif %}
-        </div>
-        <button id="filterAthBtnIND" onclick="toggleFilter('IND','10yr-ath')"
-                class="h-8 px-4 rounded-xl text-[10px] font-black uppercase tracking-wide border transition
-                       bg-amber-500 hover:bg-amber-600 text-white border-amber-500">
-          🏆 10Y ATH
-        </button>
-        <button id="filterDoublerBtnIND" onclick="toggleFilter('IND','doubler')"
-                class="h-8 px-4 rounded-xl text-[10px] font-black uppercase tracking-wide border transition
-                       bg-teal-600 hover:bg-teal-700 text-white border-teal-600">
-          🚀 1Y Doublers
-        </button>
-        <button id="filterHighValueBtnIND" onclick="toggleFilter('IND','high-value')"
-                class="h-8 px-4 rounded-xl text-[10px] font-black uppercase tracking-wide border transition
-                       bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600">
-          💎 High Value Growth
-        </button>
-        <button id="filterRocketsBtnIND" onclick="toggleFilter('IND','true-rocket')"
-                class="h-8 px-4 rounded-xl text-[10px] font-black uppercase tracking-wide border transition
-                       bg-orange-500 hover:bg-orange-600 text-white border-orange-500">
-          🎯 True Rockets
-        </button>
-        <a href="{{ url_for('rocket_stocks.rocket_stocks_export', market='IND') }}"
-           class="ts-btn ts-btn-secondary">
-          📥 Export CSV
-        </a>
-      </div>
-      {% endif %}
-
-      {{ render_table(cached_ind.stocks, 'IND') }}
-      {{ render_history(history_ind, 'IND') }}
-    {% else %}
-      <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-10 text-center shadow-sm mb-6">
-        <div class="text-3xl mb-2 text-slate-300 dark:text-slate-600">🇮🇳</div>
-        <p class="text-sm font-black text-slate-400 dark:text-slate-500">No India scan results yet</p>
-        <p class="text-[11px] text-slate-300 dark:text-slate-600 mt-1">Select India market above and run the screener.</p>
       </div>
     {% endif %}
   </div>
@@ -422,49 +321,7 @@
 </div>
 
 <script>
-// ── Info bar data (Jinja-injected) ────────────────────────────────────────────
-const _INFO = {
-  US: {
-    runTime:    {{ cached_us.last_run_time | default('—') | tojson }},
-    source:     {{ cached_us.source_label | default('No scan yet') | tojson }},
-    market:     "🇺🇸 US",
-    candidates: {{ cached_us.total_candidates | default('—') | tojson }},
-    scanned:    {{ cached_us.scanned_count | default('—') | tojson }},
-    cacheHits:  {{ cached_us.cache_hits | default('') | tojson }},
-    cacheFetch: {{ cached_us.cache_fetched | default('') | tojson }},
-  },
-  IND: {
-    runTime:    {{ cached_ind.last_run_time | default('—') | tojson }},
-    source:     {{ cached_ind.source_label | default('No scan yet') | tojson }},
-    market:     "🇮🇳 India",
-    candidates: {{ cached_ind.total_candidates | default('—') | tojson }},
-    scanned:    {{ cached_ind.scanned_count | default('—') | tojson }},
-    cacheHits:  {{ cached_ind.cache_hits | default('') | tojson }},
-    cacheFetch: {{ cached_ind.cache_fetched | default('') | tojson }},
-  },
-};
-
-function _updateInfoBar(mkt) {
-  const d = _INFO[mkt];
-  if (!d) return;
-  document.getElementById('infoRunTime').innerHTML   = `Last Run: <span class="text-blue-600 dark:text-blue-400">${d.runTime}</span>`;
-  document.getElementById('infoSource').textContent   = `Source: ${d.source}`;
-  document.getElementById('infoMarket').textContent   = `Market: ${d.market}`;
-  document.getElementById('infoCandidates').innerHTML = `Candidates: <span class="text-indigo-500 dark:text-indigo-300">${d.candidates}</span>`;
-  // Also update the form's source label to reflect last scan source for active market
-  const sl = document.getElementById('sourceLabel');
-  if (sl && d.source && d.source !== 'No scan yet') sl.textContent = d.source;
-  document.getElementById('infoScanned').textContent  = `Scanned: ${d.scanned}`;
-  const cacheEl = document.getElementById('infoCache');
-  const cacheSep = document.getElementById('infoCacheSep');
-  const hasCache = d.cacheHits !== '' && d.cacheFetch !== '';
-  if (cacheEl) {
-    cacheEl.innerHTML = hasCache
-      ? `💾 Cache: <span class="text-emerald-500 dark:text-emerald-400">${d.cacheHits} hits</span> <span class="text-gray-400 dark:text-slate-500">·</span> <span class="${parseInt(d.cacheFetch) > 0 ? 'text-amber-500 dark:text-amber-400' : 'text-gray-400 dark:text-slate-500'}">${d.cacheFetch} from yfinance</span>`
-      : '';
-  }
-  if (cacheSep) cacheSep.style.display = hasCache ? '' : 'none';
-}
+const MKT = "US";
 
 // ── Copy ticker: silent, brief green-pulse confirmation ──────────────────────
 function copyTicker(btn, symbol) {
@@ -474,42 +331,6 @@ function copyTicker(btn, symbol) {
   }).catch(() => {});
 }
 
-// ── Market form toggle ────────────────────────────────────────────────────────
-function setMarket(m) {
-  document.getElementById('marketInput').value = m;
-  const btnUS  = document.getElementById('btnUS');
-  const btnIND = document.getElementById('btnIND');
-  btnUS.classList.toggle('market-btn-active-us',  m === 'US');
-  btnUS.classList.toggle('market-btn-active-ind', false);
-  btnIND.classList.toggle('market-btn-active-ind', m === 'IND');
-  btnIND.classList.toggle('market-btn-active-us',  false);
-  const sl = document.getElementById('sourceLabel');
-  if (sl) sl.textContent = m === 'US' ? 'S&P 500 (default)' : 'Nifty 500 (default)';
-}
-
-// ── Results panel tabs ────────────────────────────────────────────────────────
-function switchTab(mkt) {
-  document.getElementById('panelUS').style.display  = mkt === 'US'  ? '' : 'none';
-  document.getElementById('panelIND').style.display = mkt === 'IND' ? '' : 'none';
-  const tabUS  = document.getElementById('tabUS');
-  const tabIND = document.getElementById('tabIND');
-  tabUS.classList.toggle('tab-active-us',  mkt === 'US');
-  tabUS.classList.toggle('tab-active-ind', false);
-  tabIND.classList.toggle('tab-active-ind', mkt === 'IND');
-  tabIND.classList.toggle('tab-active-us',  false);
-  _updateInfoBar(mkt);
-}
-
-// Init — honour ?market=IND URL param (used by NSE nav link)
-const _urlMarket = new URLSearchParams(window.location.search).get('market');
-const _initMarket = (_urlMarket === 'IND') ? 'IND' : 'US';
-setMarket(_initMarket);
-{% if not cached_us and cached_ind %}
-switchTab('IND');
-{% else %}
-switchTab(_initMarket);
-{% endif %}
-
 // ── Progress polling — drives button fill ─────────────────────────────────────
 let pollTimer = null;
 function startPoll() {
@@ -518,17 +339,23 @@ function startPoll() {
   const lbl  = document.getElementById('runBtnLabel');
   const fill = document.getElementById('runBtnFill');
   if (btn)  btn.disabled = true;
+  const url = "{{ url_for('rocket_stocks.rocket_stocks_progress') }}?market=" + MKT;
   pollTimer = setInterval(async () => {
     try {
-      const r = await fetch("{{ url_for('rocket_stocks.rocket_stocks_progress') }}");
+      const r = await fetch(url);
       const d = await r.json();
       const pct = Math.max(5, d.percent || 0);
       if (fill) fill.style.width = pct + '%';
+      if (d.stage === 'error') {
+        clearInterval(pollTimer); pollTimer = null;
+        location.reload();                       // page shows the error banner
+        return;
+      }
       if (lbl) {
         if (!d.running && d.stage === 'done') {
           lbl.textContent = '✅ Done! Reloading…';
-        } else if (d.stage === 'fetching') {
-          lbl.textContent = `⏳ Fetching… ${pct}%`;
+        } else if (d.stage === 'starting' || d.stage === 'fetching') {
+          lbl.textContent = `⏳ Fetching prices… ${d.stage === 'fetching' ? pct + '%' : ''}`;
         } else {
           lbl.textContent = `🔍 ${d.current || 0}/${d.total || '?'} · ${pct}%`;
         }
@@ -550,7 +377,6 @@ document.getElementById('scanForm').addEventListener('submit', () => {
   if (btn)  btn.disabled = true;
   if (lbl)  lbl.textContent = '⏳ Starting…';
   if (fill) fill.style.width = '8%';
-  setTimeout(startPoll, 1800);
 });
 
 // ── Predefined filters (mutually exclusive per market) ───────────────────────

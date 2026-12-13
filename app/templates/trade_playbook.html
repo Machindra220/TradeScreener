@@ -2,7 +2,96 @@
 {% block title %}Trade Playbook{% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-slate-950 text-slate-200 p-4">
+<style>
+  /* Theme-aware playbook: light by default, original dark palette under .dark */
+  .pb-root .bg-slate-950 { background-color:#f8fafc; }
+  .pb-root .bg-slate-900 { background-color:#ffffff; }
+  .pb-root .bg-slate-800 { background-color:#f1f5f9; }
+  .pb-root .bg-slate-700 { background-color:#e2e8f0; }
+  .pb-root .hover\:bg-slate-800:hover { background-color:#f1f5f9; }
+  .pb-root .hover\:bg-slate-700:hover { background-color:#e2e8f0; }
+  .pb-root .hover\:bg-slate-600:hover { background-color:#cbd5e1; }
+  .pb-root .hover\:bg-slate-800\/30:hover { background-color:rgba(241,245,249,.7); }
+  .pb-root .border-slate-700\/50 { border-color:#e2e8f0; }
+  .pb-root .border-slate-800\/50 { border-color:#f1f5f9; }
+  .pb-root .border-slate-800 { border-color:#e2e8f0; }
+  .pb-root .border-slate-700 { border-color:#cbd5e1; }
+  .pb-root .border-slate-600 { border-color:#cbd5e1; }
+  .pb-root .text-slate-200 { color:#1e293b; }
+  .pb-root .text-slate-300 { color:#334155; }
+  .pb-root .text-slate-400 { color:#64748b; }
+  .pb-root .text-slate-500 { color:#64748b; }
+  .pb-root .text-slate-600 { color:#475569; }
+  .pb-root .text-white { color:#0f172a; }
+  .pb-root .hover\:text-white:hover { color:#0f172a; }
+  .pb-root .text-emerald-300 { color:#047857; }
+  .pb-root .text-emerald-400 { color:#059669; }
+  .pb-root .text-green-400 { color:#16a34a; }
+  .pb-root .text-red-300 { color:#b91c1c; }
+  .pb-root .text-red-400 { color:#dc2626; }
+  .pb-root .text-yellow-300 { color:#92400e; }
+  .pb-root .text-yellow-400 { color:#b45309; }
+  .pb-root .text-blue-400 { color:#2563eb; }
+  .pb-root .text-purple-400 { color:#7c3aed; }
+  .pb-root .bg-red-900\/50 { background-color:#fee2e2; }
+  .pb-root .bg-red-900\/60 { background-color:#fee2e2; }
+  .pb-root .bg-red-900\/30 { background-color:#fef2f2; }
+  .pb-root .bg-emerald-900\/50 { background-color:#d1fae5; }
+  .pb-root .bg-emerald-800\/60 { background-color:#d1fae5; }
+  .pb-root .bg-yellow-900\/60 { background-color:#fef3c7; }
+  .pb-root .bg-blue-900\/50 { background-color:#dbeafe; }
+  .pb-root .border-red-700\/50 { border-color:#fecaca; }
+  .dark .pb-root .bg-slate-950 { background-color:#020617; }
+  .dark .pb-root .bg-slate-900 { background-color:#0f172a; }
+  .dark .pb-root .bg-slate-800 { background-color:#1e293b; }
+  .dark .pb-root .bg-slate-700 { background-color:#334155; }
+  .dark .pb-root .hover\:bg-slate-800:hover { background-color:#1e293b; }
+  .dark .pb-root .hover\:bg-slate-700:hover { background-color:#334155; }
+  .dark .pb-root .hover\:bg-slate-600:hover { background-color:#475569; }
+  .dark .pb-root .hover\:bg-slate-800\/30:hover { background-color:rgba(30,41,59,.3); }
+  .dark .pb-root .border-slate-700\/50 { border-color:rgba(51,65,85,.5); }
+  .dark .pb-root .border-slate-800\/50 { border-color:rgba(30,41,59,.5); }
+  .dark .pb-root .border-slate-800 { border-color:#1e293b; }
+  .dark .pb-root .border-slate-700 { border-color:#334155; }
+  .dark .pb-root .border-slate-600 { border-color:#475569; }
+  .dark .pb-root .text-slate-200 { color:#e2e8f0; }
+  .dark .pb-root .text-slate-300 { color:#cbd5e1; }
+  .dark .pb-root .text-slate-400 { color:#94a3b8; }
+  .dark .pb-root .text-slate-500 { color:#64748b; }
+  .dark .pb-root .text-slate-600 { color:#475569; }
+  .dark .pb-root .text-white { color:#ffffff; }
+  .dark .pb-root .hover\:text-white:hover { color:#ffffff; }
+  .dark .pb-root .text-emerald-300 { color:#6ee7b7; }
+  .dark .pb-root .text-emerald-400 { color:#34d399; }
+  .dark .pb-root .text-green-400 { color:#4ade80; }
+  .dark .pb-root .text-red-300 { color:#fca5a5; }
+  .dark .pb-root .text-red-400 { color:#f87171; }
+  .dark .pb-root .text-yellow-300 { color:#fde047; }
+  .dark .pb-root .text-yellow-400 { color:#facc15; }
+  .dark .pb-root .text-blue-400 { color:#60a5fa; }
+  .dark .pb-root .text-purple-400 { color:#c084fc; }
+  .dark .pb-root .bg-red-900\/50 { background-color:rgba(127,29,29,.5); }
+  .dark .pb-root .bg-red-900\/60 { background-color:rgba(127,29,29,.6); }
+  .dark .pb-root .bg-red-900\/30 { background-color:rgba(127,29,29,.3); }
+  .dark .pb-root .bg-emerald-900\/50 { background-color:rgba(6,78,59,.5); }
+  .dark .pb-root .bg-emerald-800\/60 { background-color:rgba(6,95,70,.6); }
+  .dark .pb-root .bg-yellow-900\/60 { background-color:rgba(113,63,18,.6); }
+  .dark .pb-root .bg-blue-900\/50 { background-color:rgba(30,58,138,.5); }
+  .dark .pb-root .border-red-700\/50 { border-color:rgba(185,28,28,.5); }
+  /* keep white text on solid coloured buttons */
+  .pb-root .bg-blue-600.text-white { color:#ffffff; }
+  .pb-root .bg-blue-500.text-white { color:#ffffff; }
+  .pb-root .hover\:bg-blue-500:hover.text-white { color:#ffffff; }
+  .pb-root .bg-emerald-600.text-white { color:#ffffff; }
+  .pb-root .bg-emerald-500.text-white { color:#ffffff; }
+  .pb-root .hover\:bg-emerald-500:hover.text-white { color:#ffffff; }
+  .pb-root .tab-btn.active { background:#e0e7ff; color:#3730a3; border:1px solid #6366f1; }
+  .pb-root .filter-btn.active-filter { background:#e0e7ff; color:#3730a3; border-color:#6366f1; }
+  .dark .pb-root .tab-btn.active { background:#1e3a5f; color:#93c5fd; border:1px solid #1d4ed8; }
+  .dark .pb-root .filter-btn.active-filter { background:#1e40af; color:#93c5fd; border-color:#2563eb; }
+</style>
+
+<div class="pb-root min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 p-4 rounded-2xl">
 
   <!-- Header -->
   <div class="mb-6">
@@ -715,13 +804,10 @@ function tradeRow(r, price) {
     ${rTd}
     <td class="pr-3 text-xs font-medium ${statusColor[r.status] || 'text-slate-400'}">${r.status}</td>
     <td>
-      <div class="flex gap-1 flex-wrap">
-        ${open ? `<button onclick="openCloseModal(${r.id})"
-            class="text-xs bg-yellow-700/50 hover:bg-yellow-700 text-yellow-300 px-2 py-1 rounded transition-colors">Close</button>` : ''}
-        ${open ? `<button onclick="pushToJournal(${r.id})"
-            class="text-xs bg-indigo-700/50 hover:bg-indigo-700 text-indigo-300 px-2 py-1 rounded transition-colors" title="Push to Trade Journal">→ Journal</button>` : ''}
-        <button onclick="deleteTrade(${r.id})"
-          class="text-xs bg-red-900/50 hover:bg-red-800 text-red-300 px-2 py-1 rounded transition-colors">Del</button>
+      <div class="flex items-center gap-1">
+        ${open ? `<button onclick="openCloseModal(${r.id})" class="ts-icon-btn ts-icon-btn-edit pb-icon" title="Close trade" aria-label="Close trade"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></button>` : ''}
+        ${open ? `<button onclick="pushToJournal(${r.id})" class="ts-icon-btn ts-icon-btn-edit pb-icon" title="Push to Trade Journal" aria-label="Push to Trade Journal"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4zM9 9h6M9 13h6"/></svg></button>` : ''}
+        <button onclick="deleteTrade(${r.id})" class="ts-icon-btn ts-icon-btn-danger pb-icon" title="Delete trade" aria-label="Delete trade"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
       </div>
     </td>
   </tr>`;
@@ -787,7 +873,7 @@ async function submitClose() {
 }
 
 async function deleteTrade(id) {
-  if (!confirm('Delete this trade?')) return;
+  if (!confirm('Delete this trade? This cannot be undone.')) return;
   await fetch('/api/playbook/trades/' + id, {
     method: 'DELETE',
     headers: { 'X-CSRFToken': '{{ csrf_token }}' },

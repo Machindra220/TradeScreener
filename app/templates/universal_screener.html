@@ -477,7 +477,7 @@ function addMARule(cfg={}){
     <select class="ts-input r-rt" onchange="updateMARule(${id})" ${['RISING','FALLING'].includes(op)?'style="display:none"':''}><option value="EMA" ${rr.type=='EMA'?'selected':''}>EMA</option><option value="SMA" ${rr.type=='SMA'?'selected':''}>SMA</option><option value="PRICE" ${rr.type=='PRICE'?'selected':''}>Price</option></select>
     <input type="number" class="ts-input r-rp w-16 tabular-nums" value="${rr.period||50}" min="1" max="500" ${['RISING','FALLING'].includes(op)||rr.type=='PRICE'?'style="display:none"':''}>
     <select class="ts-input r-lg"><option value="AND" ${(cfg.logic||'AND')=='AND'?'selected':''}>AND</option><option value="OR" ${cfg.logic=='OR'?'selected':''}>OR</option></select>
-    <button onclick="this.closest('[data-id]').remove()" class="text-red-400 hover:text-red-600 font-black text-xs px-2 py-1 rounded hover:bg-red-50 transition">✕</button>
+    <button type="button" onclick="this.closest('[data-id]').remove()" class="ts-icon-btn ts-icon-btn-danger" title="Remove rule" aria-label="Remove rule"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
   `;
   document.getElementById('maRulesList').appendChild(div);
 }

@@ -50,20 +50,26 @@ os.makedirs(SNAPSHOT_DIR,  exist_ok=True)
 
 ALLOWED_EXT = {'csv', 'xls', 'xlsx'}
 
-# ── Progress state ────────────────────────────────────────────────────────────
-_lock     = threading.Lock()
-_progress = {"running": False, "current": 0, "total": 0, "percent": 0,
-             "symbol": "", "stage": "idle", "error": None, "market": ""}
+# ── Progress state (one per market, so US and India scans never mix) ──────────
+_lock = threading.Lock()
 
 
-def _set(**kw):
+def _blank_progress(market: str) -> dict:
+    return {"running": False, "current": 0, "total": 0, "percent": 0,
+            "symbol": "", "stage": "idle", "error": None, "market": market}
+
+
+_progress = {"US": _blank_progress("US"), "IND": _blank_progress("IND")}
+
+
+def _set(market: str, **kw):
     with _lock:
-        _progress.update(kw)
+        _progress[market].update(kw)
 
 
-def _get():
+def _get(market: str) -> dict:
     with _lock:
-        return dict(_progress)
+        return dict(_progress[market])
 
 
 # ── History helpers ───────────────────────────────────────────────────────────
@@ -310,24 +316,34 @@ def _screen_one_from_df(symbol: str, df: pd.DataFrame, include_missing_fundament
 
 # ── Background scan ───────────────────────────────────────────────────────────
 def _run_scan(filepath, include_missing, market="US", source_label=""):
+    """Thread entry point: never leaves the market stuck in "running" if something fails."""
+    try:
+        _run_scan_inner(filepath, include_missing, market, source_label)
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        _set(market, running=False, stage="error", error=f"{type(exc).__name__}: {exc}")
+
+
+def _run_scan_inner(filepath, include_missing, market="US", source_label=""):
     symbols = _load_symbols(filepath, market)
     total   = len(symbols)
-    _set(running=True, current=0, total=total, percent=0, symbol="",
-         stage="fetching", error=None, market=market)
+    _set(market, running=True, current=0, total=total, percent=0, symbol="",
+         stage="fetching", error=None)
 
     is_india = (market == "IND")
     cache    = ind_cache if is_india else us_cache
 
     # Bulk-fetch price history from cache (10 years = ~3650 days)
-    _set(stage="fetching")
+    _set(market, stage="fetching")
     price_data, fetch_report = cache.get_price_history_bulk(symbols, interval="1d", lookback_days=3650)
 
     market_status = _check_market_trend(is_india)
-    _set(stage="screening")
+    _set(market, stage="screening")
 
     results = []
     for i, sym in enumerate(symbols, 1):
-        _set(current=i, total=total, percent=int(i / total * 100), symbol=sym)
+        _set(market, current=i, total=total, percent=int(i / total * 100), symbol=sym)
         df  = price_data.get(sym)
         row = _screen_one_from_df(sym, df, include_missing)
         if row:
@@ -366,17 +382,24 @@ def _run_scan(filepath, include_missing, market="US", source_label=""):
         json.dump(payload, f, default=str)
 
     _save_history(market, payload)
-    _set(running=False, percent=100, stage="done")
+    _set(market, running=False, percent=100, stage="done")
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
-@rocket_stocks_bp.route("/rocket-stocks", methods=["GET", "POST"])
-def rocket_stocks():
+PAGE = {
+    "US":  "rocket_stocks.rocket_stocks",
+    "IND": "rocket_stocks.rocket_stocks_india",
+}
+TEMPLATE = {
+    "US":  "rocket_stocks_us.html",
+    "IND": "rocket_stocks_india.html",
+}
+
+
+def _handle(market: str):
+    """Shared GET/POST handler for the two market pages."""
     if request.method == "POST":
         include_missing = request.form.get("include_missing") == "1"
-        market = request.form.get("market", "US").upper()
-        if market not in ("US", "IND"):
-            market = "US"
         file = request.files.get("file")
 
         if file and file.filename and _allowed(file.filename):
@@ -408,33 +431,41 @@ def rocket_stocks():
                 filepath     = DEFAULT_CSV[market]
                 source_label = DEFAULT_LABEL[market]
 
-        prog = _get()
-        if prog["running"]:
-            return redirect(url_for("rocket_stocks.rocket_stocks"))
+        # claim the market under the lock so a double-click cannot start two scans
+        with _lock:
+            already = _progress[market]["running"]
+            if not already:
+                _progress[market].update(_blank_progress(market), running=True, stage="starting")
+        if not already:
+            threading.Thread(
+                target=_run_scan,
+                args=(filepath, include_missing, market, source_label),
+                daemon=True,
+            ).start()
+        return redirect(url_for(PAGE[market]))
 
-        t = threading.Thread(
-            target=_run_scan,
-            args=(filepath, include_missing, market, source_label),
-            daemon=True,
-        )
-        t.start()
-        return redirect(url_for("rocket_stocks.rocket_stocks"))
-
-    # GET — load both markets' cached results and histories
-    cached_us  = _load_results("US")
-    cached_ind = _load_results("IND")
-    history_us  = _load_history("US")
-    history_ind = _load_history("IND")
-
+    cached = _load_results(market)
     return render_template(
-        "rocket_stocks.html",
-        cached_us=cached_us,
-        cached_ind=cached_ind,
-        history_us=history_us,
-        history_ind=history_ind,
-        progress=_get(),
-        default_labels=DEFAULT_LABEL,
+        TEMPLATE[market],
+        market=market,
+        cached=cached,
+        history=_load_history(market),
+        progress=_get(market),
+        default_label=DEFAULT_LABEL[market],
     )
+
+
+@rocket_stocks_bp.route("/rocket-stocks", methods=["GET", "POST"])
+def rocket_stocks():
+    """US Rocket Stocks (old ?market=IND links go to the India page)."""
+    if request.method == "GET" and request.args.get("market", "").upper() == "IND":
+        return redirect(url_for("rocket_stocks.rocket_stocks_india"))
+    return _handle("US")
+
+
+@rocket_stocks_bp.route("/rocket-stocks-india", methods=["GET", "POST"])
+def rocket_stocks_india():
+    return _handle("IND")
 
 
 def _load_results(market: str) -> dict:
@@ -450,7 +481,8 @@ def _load_results(market: str) -> dict:
 
 @rocket_stocks_bp.route("/rocket-stocks/progress")
 def rocket_stocks_progress():
-    return jsonify(_get())
+    market = request.args.get("market", "US").upper()
+    return jsonify(_get(market if market in ("US", "IND") else "US"))
 
 
 @rocket_stocks_bp.route("/rocket-stocks/restore/<market>/<snap_id>")
@@ -462,11 +494,11 @@ def rocket_stocks_restore(market, snap_id):
     history = _load_history(market)
     entry   = next((h for h in history if h["id"] == snap_id), None)
     if not entry:
-        return redirect(url_for("rocket_stocks.rocket_stocks"))
+        return redirect(url_for(PAGE[market]))
 
     snap_file = os.path.join(SNAPSHOT_DIR, entry["filename"])
     if not os.path.exists(snap_file):
-        return redirect(url_for("rocket_stocks.rocket_stocks"))
+        return redirect(url_for(PAGE[market]))
 
     try:
         with open(snap_file) as f:
@@ -477,7 +509,7 @@ def rocket_stocks_restore(market, snap_id):
     except Exception:
         pass
 
-    return redirect(url_for("rocket_stocks.rocket_stocks"))
+    return redirect(url_for(PAGE[market]))
 
 
 @rocket_stocks_bp.route("/rocket-stocks/export")
@@ -489,7 +521,7 @@ def rocket_stocks_export():
     cached = _load_results(market)
     stocks = cached.get("stocks", [])
     if not stocks:
-        return redirect(url_for("rocket_stocks.rocket_stocks"))
+        return redirect(url_for(PAGE[market]))
 
     output = io.StringIO()
     writer = csv.writer(output)

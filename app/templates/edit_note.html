@@ -1,5 +1,5 @@
 {% extends "base_authenticated.html" %}
-{% block title %}✏️ Edit Note{% endblock %}
+{% block title %}<span class="inline-flex items-center gap-2"><span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"><span class="w-4 h-4 inline-block"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.2-.9L19.5 7.8a1.87 1.87 0 000-2.65l-.65-.65a1.87 1.87 0 00-2.65 0L4.9 15.8 4 20z"/></svg></span></span> Edit Note</span>{% endblock %}
 {% block content %}
 
 <link href="{{ url_for('static', filename='css/vendor/quill.snow.css') }}" rel="stylesheet">
@@ -23,7 +23,7 @@
   <!-- Header -->
   <div class="flex items-center justify-between mb-5">
     <h2 class="text-xl font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-tight">
-      ✏️ Edit Note
+      <span class="inline-flex items-center gap-2"><span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"><span class="w-4 h-4 inline-block"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.2-.9L19.5 7.8a1.87 1.87 0 000-2.65l-.65-.65a1.87 1.87 0 00-2.65 0L4.9 15.8 4 20z"/></svg></span></span> Edit Note</span>
     </h2>
     <a href="{{ url_for('notes.notes_page') }}"
        class="px-3 py-1.5 text-xs font-bold border border-gray-300 dark:border-slate-700 rounded-xl text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition">

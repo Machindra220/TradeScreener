@@ -173,14 +173,14 @@
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
-            <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
+            <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
               <tr>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Date</th>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Qty</th>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Price</th>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Invested</th>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Note</th>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Actions</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Date</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">Qty</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Price</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Invested</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Note</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400 text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-50 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
@@ -192,13 +192,13 @@
                 <td class="px-6 py-4 font-black text-indigo-600 dark:text-indigo-400">{{ currency }}{{ "%.2f"|format(e.invested_amount|float) }}</td>
                 <td class="px-6 py-4 text-gray-500 dark:text-slate-400 italic max-w-xs truncate" title="{{ e.note }}">{{ e.note or '—' }}</td>
                 <td class="px-6 py-4 text-right whitespace-nowrap">
-                  <div class="flex justify-end gap-1">
+                  <div class="flex justify-end items-center gap-1">
                     <form method="GET" action="{{ url_for('trades.edit_entry', entry_id=e.id) }}">
-                      <button type="submit" class="p-1.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg transition text-xs" title="Edit">✏️</button>
+                      <button type="submit" class="ts-icon-btn ts-icon-btn-edit" title="Edit" aria-label="Edit"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.2-.9L19.5 7.8a1.87 1.87 0 000-2.65l-.65-.65a1.87 1.87 0 00-2.65 0L4.9 15.8 4 20z"/></svg></button>
                     </form>
                     <form method="POST" action="{{ url_for('trades.delete_entry', entry_id=e.id) }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button type="submit" onclick="return confirm('Delete?')" class="p-1.5 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition text-xs" title="Delete">🗑️</button>
+                      <button type="submit" onclick="return confirm('Delete this record? This cannot be undone.')" class="ts-icon-btn ts-icon-btn-danger" title="Delete" aria-label="Delete"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
                     </form>
                   </div>
                 </td>
@@ -222,14 +222,14 @@
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
-            <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
+            <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
               <tr>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Date</th>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Qty</th>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Price</th>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Exited</th>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Note</th>
-                <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Actions</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Date</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">Qty</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Price</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Exited</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Note</th>
+                <th class="px-6 py-4 font-bold uppercase text-slate-600 dark:text-slate-400 text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-50 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
@@ -241,13 +241,13 @@
                 <td class="px-6 py-4 font-black text-rose-600 dark:text-rose-400">{{ currency }}{{ "%.2f"|format(x.exit_amount|float) }}</td>
                 <td class="px-6 py-4 text-gray-500 dark:text-slate-400 italic max-w-xs truncate" title="{{ x.note }}">{{ x.note or '—' }}</td>
                 <td class="px-6 py-4 text-right whitespace-nowrap">
-                  <div class="flex justify-end gap-1">
+                  <div class="flex justify-end items-center gap-1">
                     <form method="GET" action="{{ url_for('trades.edit_exit', exit_id=x.id) }}">
-                      <button type="submit" class="p-1.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg transition text-xs">✏️</button>
+                      <button type="submit" class="ts-icon-btn ts-icon-btn-edit" title="Edit" aria-label="Edit"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.2-.9L19.5 7.8a1.87 1.87 0 000-2.65l-.65-.65a1.87 1.87 0 00-2.65 0L4.9 15.8 4 20z"/></svg></button>
                     </form>
                     <form method="POST" action="{{ url_for('trades.delete_exit', exit_id=x.id) }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button type="submit" onclick="return confirm('Delete?')" class="p-1.5 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition text-xs">🗑️</button>
+                      <button type="submit" onclick="return confirm('Delete this record? This cannot be undone.')" class="ts-icon-btn ts-icon-btn-danger" title="Delete" aria-label="Delete"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
                     </form>
                   </div>
                 </td>

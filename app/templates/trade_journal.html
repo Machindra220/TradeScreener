@@ -118,20 +118,20 @@
     <!-- Trades table -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-8 ts-table-wrap">
         <table class="min-w-full text-left text-xs">
-            <thead class="bg-gray-50/70 dark:bg-slate-800/40 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10">
+            <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Symbol</th>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Entry Date</th>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Exit Date</th>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums">Entry (₹)</th>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums">Exit (₹)</th>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums">Qty</th>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums">P&L (₹)</th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Symbol</th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Entry Date</th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Exit Date</th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400 text-right tabular-nums">Entry (₹)</th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400 text-right tabular-nums">Exit (₹)</th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400 text-right tabular-nums">Qty</th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400 text-right tabular-nums">P&L (₹)</th>
                     <th class="px-5 py-4 font-bold uppercase text-indigo-400 dark:text-indigo-300 text-center">R-Multiple</th>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Days</th>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Entry RS</th>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Exit Reason</th>
-                    <th class="px-5 py-4 font-bold uppercase text-gray-400 dark:text-slate-400"></th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">Days</th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">Entry RS</th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400">Exit Reason</th>
+                    <th class="px-5 py-4 font-bold uppercase text-slate-600 dark:text-slate-400"></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
@@ -169,8 +169,7 @@
                     <td class="px-5 py-4 text-right">
                         <form method="POST" action="{{ url_for('trade_journal.trade_journal_delete', trade_id=t.id) }}" class="m-0">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                            <button type="submit" onclick="return confirm('Delete this trade record?');"
-                                    class="text-[8px] px-2 py-0.5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 rounded font-bold uppercase transition">🗑</button>
+                            <button type="submit" onclick="return confirm('Delete this trade record? This cannot be undone.');" class="ts-icon-btn ts-icon-btn-danger" title="Delete" aria-label="Delete trade record"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
                         </form>
                     </td>
                 </tr>

@@ -145,35 +145,74 @@
   <!-- ── TechFund ── -->
   <section id="techfund" class="{{ card }}">
     <h2 class="{{ h2 }}">3 · TechFund — Technical + Fundamental</h2>
-    <p class="{{ p }}">Pages: <strong>TechFund India</strong> and <strong>TechFund US</strong>.</p>
+    <p class="{{ p }}">Pages: <strong>TechFund India</strong> (Nifty 500 default list, RS measured against the Nifty 50) and <strong>TechFund US</strong>
+      (S&amp;P 500 default list, RS measured against the S&amp;P 500). Both pages use identical rules.</p>
+    <p class="{{ p }} mt-2">TechFund keeps only stocks that are in a confirmed uptrend <em>and</em> are growing earnings and sales.
+      Use it as a <strong>shortlist builder</strong> — it tells you which stocks deserve a chart check, not when to buy.</p>
 
     <h3 class="{{ h3 }}">What it checks</h3>
     <div class="overflow-x-auto">
       <table class="min-w-full text-left text-xs">
         <thead class="bg-gray-50 dark:bg-slate-800/60"><tr><th class="{{ th }}">Layer</th><th class="{{ th }}">Default rule</th></tr></thead>
         <tbody class="divide-y divide-gray-100 dark:divide-slate-800">
-          <tr><td class="{{ td }}">Trend</td><td class="{{ td }}">Minervini Trend Template (6 checks) — required</td></tr>
+          <tr><td class="{{ td }}">Trend</td><td class="{{ td }}">Minervini Trend Template, 6 checks (price above the 150- and 200-day averages, 150 above 200, 200-day rising, 50-day above both, price above the 50-day, at least 25% above the 52-week low). All 6 are required while "Require Minervini Trend Template" is ticked</td></tr>
           <tr><td class="{{ td }}">Near highs</td><td class="{{ td }}">Within 25% of the 52-week high</td></tr>
-          <tr><td class="{{ td }}">Earnings</td><td class="{{ td }}">Latest-quarter EPS growth ≥ 20% year-over-year</td></tr>
+          <tr><td class="{{ td }}">Earnings</td><td class="{{ td }}">Latest-quarter EPS growth ≥ 20% year-over-year (net income is used when per-share EPS is missing)</td></tr>
           <tr><td class="{{ td }}">Sales</td><td class="{{ td }}">Latest-quarter revenue growth ≥ 10% year-over-year</td></tr>
           <tr><td class="{{ td }}">Quality gate</td><td class="{{ td }}">At least 5 of 6 Trend Template checks and RS Rating ≥ 60 to count as PASS</td></tr>
         </tbody>
       </table>
     </div>
     <p class="{{ p }} mt-2">Results: <strong>PASS</strong> (technical and fundamental both OK), <strong>FAIL</strong>, or <strong>NO_DATA</strong> (technical OK but no financials available).
-      An <strong>EPS acceleration</strong> flag shows when this quarter's growth beats last quarter's.</p>
+      If only EPS or only revenue is available, the stock is judged on the one that exists. An <strong>EPS acceleration 🚀</strong> flag shows when this quarter's growth beats last quarter's.
+      The table lists PASS stocks only. With the Minervini box unticked, 5/6 stocks can pass too; they show as "✗ 5/6".</p>
+    <p class="{{ p }} mt-2"><strong>RS Rating</strong> (1–99) is the stock's 12-month return against the index, ranked within the list you scanned. A rating of 90 in a 50-stock list is not the same as 90 in a 500-stock list.</p>
+
+    <h3 class="{{ h3 }}">Scan controls</h3>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-xs">
+        <thead class="bg-gray-50 dark:bg-slate-800/60"><tr><th class="{{ th }}">Control</th><th class="{{ th }}">Default</th><th class="{{ th }}">When to change it</th></tr></thead>
+        <tbody class="divide-y divide-gray-100 dark:divide-slate-800">
+          <tr><td class="{{ td }} font-bold">Min EPS Growth %</td><td class="{{ td }}">20</td><td class="{{ td }}">Raise to 30–40 for fewer, faster growers; lower to 10–15 for steady large caps.</td></tr>
+          <tr><td class="{{ td }} font-bold">Min Revenue Growth %</td><td class="{{ td }}">10</td><td class="{{ td }}">Raise to 15–20 to demand real sales growth behind the profits.</td></tr>
+          <tr><td class="{{ td }} font-bold">Max 52w High Distance %</td><td class="{{ td }}">25</td><td class="{{ td }}">Use 10–15 for stocks close to breaking out; 25 also shows early recoveries.</td></tr>
+          <tr><td class="{{ td }} font-bold">Max Tickers</td><td class="{{ td }}">500</td><td class="{{ td }}">Lower it for a quick test run. The fundamentals step is the slowest part.</td></tr>
+          <tr><td class="{{ td }} font-bold">Require Minervini</td><td class="{{ td }}">On</td><td class="{{ td }}">Leave on. Untick it only to see 5/6 near-miss trends in a thin market.</td></tr>
+          <tr><td class="{{ td }} font-bold">Choose CSV / XLSX</td><td class="{{ td }}">Built-in list</td><td class="{{ td }}">Scan your own list (file with a <code>symbol</code> or <code>ticker</code> column), such as one sector, so RS ranks stocks against their peers.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="{{ h3 }}">Reading the table</h3>
+    <ul class="{{ p }} list-disc ml-5 space-y-1">
+      <li><strong>RS Rating</strong> — badge colour rises at 70, 80 and 90. 80+ is a market leader. Sorted highest first.</li>
+      <li><strong>52w High Dist%</strong> — green ≤ 10% (near highs), amber ≤ 20%, grey beyond.</li>
+      <li><strong>Minervini</strong> — "✓ PASS" means 6/6 checks; hover a "✗ 5/6" to see which check failed.</li>
+      <li><strong>EPS / Rev Growth %</strong> — green at 25%+ for EPS and 15%+ for revenue. Be wary of huge EPS growth from a tiny base or after a loss.</li>
+      <li><strong>EPS Accel 🚀</strong> — earnings growth is speeding up: the strongest fundamental sign.</li>
+      <li>Click any column header to sort. Symbols open the chart. The last 5 scans are kept in History with a Restore button.</li>
+    </ul>
+
+    <h3 class="{{ h3 }}">Filter chips</h3>
+    <ul class="{{ p }} list-disc ml-5 space-y-1">
+      <li><strong>✅ PASS Only</strong> — the default list. <strong>📈 Minervini PASS</strong> — 6/6 trend only. <strong>🚀 EPS Accelerating</strong> — improving earnings.</li>
+      <li><strong>⭐ RS ≥ 80 / 🏆 RS ≥ 90</strong> — top performers. <strong>🥇 Champions</strong> — PASS + 6/6 trend + EPS accelerating + RS ≥ 80: the tightest shortlist.</li>
+      <li>The sector chips can be combined with any of the above.</li>
+    </ul>
 
     <h3 class="{{ h3 }}">How to use it</h3>
     <ol class="{{ p }} list-decimal ml-5 space-y-1">
-      <li>Treat <strong>PASS</strong> as your core "quality leaders" list — growing business and a strong chart.</li>
-      <li>Rank by RS Rating and EPS acceleration; accelerating earnings are the strongest fuel for a move.</li>
-      <li>Look at <strong>sector</strong> grouping: several PASS stocks in one sector is a strong theme.</li>
+      <li>Scan after the close (refresh prices first), and again in earnings season, when growth figures change.</li>
+      <li>Start on <strong>🥇 Champions</strong>. If it is empty, widen to <strong>⭐ RS ≥ 80</strong>, then <strong>✅ PASS Only</strong>. A short list in a weak market is the screener telling you to be patient.</li>
+      <li>Look at <strong>sector</strong> grouping: several PASS stocks in one sector is a strong theme; a lone name in a weak sector is a weaker pick.</li>
+      <li>Open the chart. Prefer a stock near its high with a tight, quiet base; skip ones far above their 50-day average.</li>
       <li>Cross-check with VCP / Minervini for the entry: TechFund tells you <em>what</em> to own, VCP tells you <em>when</em>.</li>
-      <li>Use <strong>NO_DATA</strong> names with care — verify earnings yourself (common for newly listed or thinly covered stocks).</li>
+      <li>Too many results: raise EPS to 30, revenue to 15 and set the high distance to 10–15. Too few: widen the stock list before you weaken the trend rules.</li>
     </ol>
     <div class="mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-100 dark:border-amber-700/40">
-      <p class="{{ p }}"><strong>Important:</strong> earnings data comes from Yahoo Finance quarterly statements and can be missing or restated, and the numbers are
-      not "as known on the day" in the past, so TechFund can't be backtested point-in-time. Re-run after earnings season so growth figures are fresh.</p>
+      <p class="{{ p }}"><strong>Important:</strong> earnings data comes from Yahoo Finance quarterly statements and can be late, missing or restated, and the numbers are
+      not "as known on the day" in the past, so TechFund can't be backtested point-in-time. Year-over-year growth needs 5 quarters of data, so new listings show "—".
+      Growth from a loss or a tiny base reads as a huge percentage. Confirm a candidate's results in the company's own filing before relying on them.</p>
     </div>
   </section>
 

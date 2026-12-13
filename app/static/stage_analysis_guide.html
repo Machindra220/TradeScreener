@@ -32,6 +32,26 @@
   --ema200: #c084fc;
 
   color-scheme: dark;
+  --bg:#0a0d12;
+  --surface:#12161f;
+  --card:#181d28;
+  --card2:#1e2535;
+  --border:#1e2535;
+  --border2:#2a3245;
+  --text:#e8edf5;
+  --muted:#7a869a;
+  --dim:#3a4255;
+  --s1:#94a3b8;
+  --s2:#22d3a0;
+  --s3:#f97316;
+  --s4:#f43f5e;
+  --ema50:#facc15;
+  --ema150:#60a5fa;
+  --ema200:#c084fc;
+  --hero-bg:linear-gradient(160deg, #0a0d12 0%, #111827 50%, #0d1322 100%);
+  --code-bg:#0a0e14;
+  --text-2:#c0cad8;
+  --tag-blue:#93c5fd;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -46,7 +66,7 @@ body {
 
 /* ── HERO ── */
 .hero {
-  background: linear-gradient(160deg, #0a0d12 0%, #111827 50%, #0d1322 100%);
+  background: var(--hero-bg);
   border-bottom: 1px solid var(--border2);
   padding: 44px 32px 36px;
   position: relative;
@@ -214,7 +234,7 @@ body {
 
 /* ── BIG STAGE CYCLE CHART ── */
 .chart-container {
-  background: #0a0e14;
+  background: var(--code-bg);
   border: 1px solid var(--border2);
   border-radius: 14px;
   padding: 24px;
@@ -272,7 +292,7 @@ body {
   gap: 8px;
   align-items: start;
   font-size: 12px;
-  color: #c0cad8;
+  color: var(--text-2);
   line-height: 1.45;
 }
 .check-item .ico {
@@ -321,7 +341,7 @@ body {
   padding: 9px 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
-  color: #c0cad8;
+  color: var(--text-2);
   line-height: 1.5;
 }
 .criteria tr:last-child td { border-bottom: none; }
@@ -369,7 +389,7 @@ body {
   display: flex;
   gap: 10px;
   font-size: 12px;
-  color: #c0cad8;
+  color: var(--text-2);
   line-height: 1.45;
 }
 .rule-num {
@@ -454,12 +474,12 @@ body {
   margin: 1px 2px;
 }
 .tag.orange { background: rgba(249,115,22,.12); color: var(--s3); border-color: rgba(249,115,22,.2); }
-.tag.blue   { background: rgba(96,165,250,.12);  color: #93c5fd;   border-color: rgba(96,165,250,.2); }
+.tag.blue   { background: rgba(96,165,250,.12);  color: var(--tag-blue);   border-color: rgba(96,165,250,.2); }
 .tag.red    { background: rgba(244,63,94,.12);   color: var(--s4); border-color: rgba(244,63,94,.2); }
 
 /* ── REAL CANDLESTICK ANALYSIS ── */
 .candle-mini {
-  background: #0a0e14;
+  background: var(--code-bg);
   border: 1px solid var(--border2);
   border-radius: 10px;
   padding: 16px;
@@ -505,7 +525,7 @@ body {
   border-radius: 8px;
   padding: 12px 14px;
   font-size: 11.5px;
-  color: #c0cad8;
+  color: var(--text-2);
   line-height: 1.5;
 }
 .qr-pill strong {
@@ -533,7 +553,41 @@ body {
 @media (max-width: 400px) {
   .stage-overview { grid-template-columns: 1fr; }
 }
+
+:root[data-theme="light"] {
+  --bg:#f8fafc;
+  --surface:#ffffff;
+  --card:#ffffff;
+  --card2:#f1f5f9;
+  --border:#e2e8f0;
+  --border2:#cbd5e1;
+  --text:#1e293b;
+  --muted:#64748b;
+  --dim:#94a3b8;
+  --s1:#64748b;
+  --s2:#059669;
+  --s3:#ea580c;
+  --s4:#e11d48;
+  --ema50:#ca8a04;
+  --ema150:#2563eb;
+  --ema200:#9333ea;
+  --hero-bg:linear-gradient(160deg,#eef2ff 0%,#f8fafc 60%,#f1f5f9 100%);
+  --code-bg:#f1f5f9;
+  --text-2:#334155;
+  --tag-blue:#1d4ed8;
+  color-scheme: light;
+}
+[data-theme="light"] svg [stroke="#1e2535"] { stroke:#e2e8f0; }
+[data-theme="light"] svg [stroke="#2a3245"] { stroke:#cbd5e1; }
+[data-theme="light"] svg [fill="#3a4255"] { fill:#94a3b8; }
+[data-theme="light"] .criteria tr:hover td { background:rgba(15,23,42,.03); }
 </style>
+<script>
+/* follow the app's light/dark switch (same-origin localStorage, updated live) */
+(function(){function a(){var d=false;try{d=localStorage.getItem('darkMode')==='true';}catch(e){}
+document.documentElement.setAttribute('data-theme',d?'dark':'light');}
+a();window.addEventListener('storage',a);})();
+</script>
 </head>
 <body>
 

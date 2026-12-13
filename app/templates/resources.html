@@ -76,15 +76,15 @@
     <!-- ── Main table ──────────────────────────────────────────────────────── -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm ts-table-wrap">
         <table class="min-w-full text-left text-xs" id="resTable">
-            <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800 sticky top-0 z-10">
+            <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
-                    <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 w-8">#</th>
-                    <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400">Title</th>
-                    <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400">Category</th>
-                    <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400">Note</th>
-                    <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">📌</th>
-                    <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400">Last Accessed</th>
-                    <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Actions</th>
+                    <th class="px-4 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 w-8">#</th>
+                    <th class="px-4 py-3 font-bold uppercase text-slate-600 dark:text-slate-400">Title</th>
+                    <th class="px-4 py-3 font-bold uppercase text-slate-600 dark:text-slate-400">Category</th>
+                    <th class="px-4 py-3 font-bold uppercase text-slate-600 dark:text-slate-400">Note</th>
+                    <th class="px-4 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">📌</th>
+                    <th class="px-4 py-3 font-bold uppercase text-slate-600 dark:text-slate-400">Last Accessed</th>
+                    <th class="px-4 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
@@ -138,19 +138,17 @@
                     </td>
 
                     <td class="px-4 py-3 text-right">
-                        <div class="flex items-center justify-end gap-1.5">
+                        <div class="flex items-center justify-end gap-1">
                             <!-- Edit -->
                             <button type="button"
                                     onclick="openEditModal({{ r.id }}, '{{ r.title|replace("'", "\\'") }}', '{{ r.url }}', '{{ r.category or '' }}', `{{ r.note|default('')|replace('`','\\`') }}`, {{ 'true' if r.pinned else 'false' }})"
-                                    class="px-2.5 py-1.5 bg-slate-600 text-white rounded-lg hover:bg-slate-700 text-[9px] font-black uppercase transition">
-                                ✏️
-                            </button>
+                                    class="ts-icon-btn ts-icon-btn-edit" title="Edit" aria-label="Edit {{ r.title }}"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.2-.9L19.5 7.8a1.87 1.87 0 000-2.65l-.65-.65a1.87 1.87 0 00-2.65 0L4.9 15.8 4 20z"/></svg></button>
                             <!-- Delete -->
                             <form method="POST" action="{{ url_for('resources.delete_resource', id=r.id) }}" class="m-0">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                <button type="submit" onclick="return confirm('Delete {{ r.title|replace("'","\\'") }}?')"
-                                        class="px-2.5 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 text-[9px] font-black uppercase transition">
-                                    🗑️
+                                <button type="submit" onclick="return confirm('Delete {{ r.title|replace("'","\\'") }}? This cannot be undone.')"
+                                        class="ts-icon-btn ts-icon-btn-danger" title="Delete" aria-label="Delete {{ r.title }}">
+                                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>
                                 </button>
                             </form>
                         </div>

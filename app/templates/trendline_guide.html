@@ -1,0 +1,249 @@
+{% extends 'base_authenticated.html' %}
+{% block title %}Trendline Breakouts Guide{% endblock %}
+{% block content %}
+{% set card = "bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8 scroll-mt-6" %}
+{% set h2 = "text-base font-black uppercase text-indigo-950 dark:text-indigo-300 mb-1" %}
+{% set h3 = "text-xs font-black uppercase tracking-wider text-gray-800 dark:text-slate-200 mt-5 mb-2" %}
+{% set p = "text-xs text-gray-600 dark:text-slate-400 leading-relaxed" %}
+{% set th = "px-4 py-2 font-bold uppercase text-gray-500 dark:text-slate-400" %}
+{% set td = "px-4 py-2 text-gray-700 dark:text-slate-300 align-top" %}
+{% set thead = "bg-gray-50 dark:bg-slate-800/60" %}
+{% set tbody = "divide-y divide-gray-100 dark:divide-slate-800" %}
+<div class="max-w-5xl mx-auto px-4 py-8">
+
+  <div class="mb-6 pb-6 border-b border-gray-100 dark:border-slate-800">
+    <h1 class="ts-page-title">📘 Trendline Breakouts — Guide</h1>
+    <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">
+      Finds stocks that <strong>today</strong> broke above a resistance line or are trading at their 52-week highs, then ranks them using volume, momentum and
+      <strong>relative strength against the index</strong>, so you can focus on the few that are most likely to keep rising.
+    </p>
+    <div class="flex flex-wrap gap-2 mt-4">
+      <a href="{{ url_for('trendline_screener.trendline_us_view') }}" class="ts-btn ts-btn-primary">🇺🇸 Open Trendline US</a>
+      <a href="{{ url_for('trendline_screener.trendline_india_view') }}" class="ts-btn ts-btn-primary">🇮🇳 Open Trendline India</a>
+    </div>
+    <div class="flex flex-wrap gap-2 mt-3">
+      <a href="#overview" class="ts-btn ts-btn-ghost">Overview</a>
+      <a href="#signals" class="ts-btn ts-btn-ghost">Signals &amp; sections</a>
+      <a href="#strength" class="ts-btn ts-btn-ghost">Relative strength</a>
+      <a href="#score" class="ts-btn ts-btn-ghost">Score &amp; Top 20</a>
+      <a href="#weekly" class="ts-btn ts-btn-ghost">Weekly tables</a>
+      <a href="#table" class="ts-btn ts-btn-ghost">Reading the table</a>
+      <a href="#usage" class="ts-btn ts-btn-ghost">How to use it</a>
+      <a href="#falling" class="ts-btn ts-btn-ghost">Falling markets</a>
+      <a href="#limits" class="ts-btn ts-btn-ghost">Limits</a>
+    </div>
+  </div>
+
+  <!-- ── Overview ── -->
+  <section id="overview" class="{{ card }}">
+    <h2 class="{{ h2 }}">Overview</h2>
+    <p class="{{ p }}">
+      A stock that has been held down by a falling resistance line is stuck because sellers keep appearing at lower and lower prices. When the price closes above that line,
+      the sellers have run out, and that is often where a new move starts. The same is true of a stock pushing into new 52-week highs: there is no overhead supply left.
+      This page scans for both, and checks whether the market is backing the move.
+    </p>
+    <div class="overflow-x-auto mt-3">
+      <table class="min-w-full text-left text-xs">
+        <thead class="{{ thead }}"><tr><th class="{{ th }}">Market</th><th class="{{ th }}">Default list</th><th class="{{ th }}">Strength measured against</th><th class="{{ th }}">Page</th></tr></thead>
+        <tbody class="{{ tbody }}">
+          <tr><td class="{{ td }} font-bold">🇺🇸 US</td><td class="{{ td }}">S&amp;P 500</td><td class="{{ td }}">S&amp;P 500 index</td><td class="{{ td }}">Trendline Breakouts (US)</td></tr>
+          <tr><td class="{{ td }} font-bold">🇮🇳 India</td><td class="{{ td }}">Nifty 500</td><td class="{{ td }}">Nifty 500 index</td><td class="{{ td }}">Trendline Breakouts (India)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="{{ p }} mt-2">Both pages work the same way. You can scan your own CSV / XLSX list (a file with a <code>symbol</code> column) instead of the default.
+      Stocks with fewer than 100 days of data, or an average volume under 100,000 shares over 20 days, are skipped.</p>
+    <div class="mt-3 p-3 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-700/40">
+      <p class="{{ p }}"><strong>Timing matters:</strong> the breakout is tested on the <em>latest bar only</em>. Scan after the close, with fresh prices
+      (check "Price Data As Of" at the top of the page). A signal from an old scan is already stale.</p>
+    </div>
+  </section>
+
+  <!-- ── Signals ── -->
+  <section id="signals" class="{{ card }}">
+    <h2 class="{{ h2 }}">Signals and sections</h2>
+
+    <h3 class="{{ h3 }}">1 · Price breakout (the "Trendline" signal)</h3>
+    <p class="{{ p }}">Either of these on the latest daily bar counts as a price breakout:</p>
+    <ul class="{{ p }} list-disc ml-5 space-y-1 mt-2">
+      <li><strong>Descending trendline break</strong> — a straight line is fitted through the stock's swing highs of the last ~180 days (at least two highs, spaced 12+ days apart). The line must be falling or flat.
+        The signal fires when yesterday's close was on or below the line and today's close is above it.</li>
+      <li><strong>Horizontal resistance break</strong> — today's close is above the highest close of the period from 60 to 5 days ago, and the stock is up on the day. This catches stocks that kept stalling at the same price but have no falling line.</li>
+    </ul>
+
+    <h3 class="{{ h3 }}">2 · 52-week-high zone</h3>
+    <p class="{{ p }}">Any one of these puts a stock in the 52W High group:</p>
+    <ul class="{{ p }} list-disc ml-5 space-y-1 mt-2">
+      <li>The price is within 10% of its prior 52-week high (so this group includes stocks <em>approaching</em> the high, not only those above it).</li>
+      <li>A new 52-week high today.</li>
+      <li>A new 20-day closing high while above the 200-day average and up on the day.</li>
+    </ul>
+
+    <h3 class="{{ h3 }}">The three daily groups</h3>
+    <div class="overflow-x-auto mt-2">
+      <table class="min-w-full text-left text-xs">
+        <thead class="{{ thead }}"><tr><th class="{{ th }}">Group</th><th class="{{ th }}">Meaning</th><th class="{{ th }}">How to treat it</th></tr></thead>
+        <tbody class="{{ tbody }}">
+          <tr><td class="{{ td }} font-bold">🔥 High Alpha</td><td class="{{ td }}">Price breakout <em>and</em> in the 52-week-high zone.</td><td class="{{ td }}">Strongest setups: the stock is breaking out with no heavy overhead supply.</td></tr>
+          <tr><td class="{{ td }} font-bold">📈 Trendline Only</td><td class="{{ td }}">Price breakout, but still well below its 52-week high.</td><td class="{{ td }}">Early-stage turn. More room to run, but a longer way to the old highs.</td></tr>
+          <tr><td class="{{ td }} font-bold">🏔️ 52W High</td><td class="{{ td }}">In the high zone with no breakout today.</td><td class="{{ td }}">Strong stocks to watch. Wait for a tight base or a fresh breakout before acting.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="{{ h3 }}">🛡️ High Confidence (trendline breakouts)</h3>
+    <p class="{{ p }}">A descending-trendline break gets this flag when it comes with real participation and healthy momentum:
+      volume above 1.2× the 20-day average (and at least 0.8× the average volume seen at the swing highs), <strong>and</strong> RSI(14) between 55 and 72 — strong but not overheated.</p>
+  </section>
+
+  <!-- ── Relative strength ── -->
+  <section id="strength" class="{{ card }}">
+    <h2 class="{{ h2 }}">Relative strength (CRS) &amp; confidence</h2>
+    <p class="{{ p }}">
+      A breakout is more reliable when the stock is also beating the market. The page draws a <strong>CRS line</strong>: stock price ÷ index price.
+      When the line rises, the stock is outperforming the index.
+    </p>
+    <div class="overflow-x-auto mt-3">
+      <table class="min-w-full text-left text-xs">
+        <thead class="{{ thead }}"><tr><th class="{{ th }}">Item</th><th class="{{ th }}">What it means</th></tr></thead>
+        <tbody class="{{ tbody }}">
+          <tr><td class="{{ td }} font-bold">CRS %</td><td class="{{ td }}">How far the CRS line is above (+) or below (−) its own 200-day average. <strong>Above 0 = outperforming the index.</strong></td></tr>
+          <tr><td class="{{ td }} font-bold">RS Breakout</td><td class="{{ td }}">Within the last 5 days the CRS line either made a new 60-day high ("RS 60D High") or crossed above its own falling resistance line ("RS Trendline").</td></tr>
+          <tr><td class="{{ td }} font-bold">📊 RS Confirmed</td><td class="{{ td }}">The <em>price</em> breakout and the <em>RS</em> breakout both happened in the same timeframe. Price and relative strength agree.</td></tr>
+          <tr><td class="{{ td }} font-bold">Very High confidence</td><td class="{{ td }}">RS Confirmed <em>and</em> CRS above 0: the highest confidence level.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3 class="{{ h3 }}">Confidence levels (last column)</h3>
+    <ol class="{{ p }} list-decimal ml-5 space-y-1">
+      <li><strong>Very High</strong> — price breakout + RS breakout + CRS above 0.</li>
+      <li><strong>Confirmed</strong> — price breakout + RS breakout.</li>
+      <li><strong>High + RS</strong> — High Confidence volume/RSI and CRS above 0.</li>
+      <li><strong>Partial</strong> — only one of High Confidence or CRS above 0.</li>
+      <li>No badge — price signal only. Check the chart carefully.</li>
+    </ol>
+
+    <h3 class="{{ h3 }}">🛡️ Defensive strength (for weak markets)</h3>
+    <p class="{{ p }}">
+      <strong>Down-Day α</strong> is the average of (stock return − index return) on the days the index fell, over the last 40 sessions, in percentage points.
+      A positive number means the stock falls less than the market, or rises when it falls. A stock is flagged <strong>Defensive</strong> when Down-Day α is at least +0.2 <em>and</em>
+      its CRS line has risen over the last 20 sessions.
+    </p>
+  </section>
+
+  <!-- ── Score ── -->
+  <section id="score" class="{{ card }}">
+    <h2 class="{{ h2 }}">Score and the Top 20 shortlist</h2>
+    <p class="{{ p }}">Every daily signal gets a score from 0 to 100 so you can read 20 stocks instead of 140. After a fresh scan, the page opens on <strong>⭐ Top 20</strong>; click <strong>All</strong> to see everything.</p>
+    <div class="overflow-x-auto mt-3">
+      <table class="min-w-full text-left text-xs">
+        <thead class="{{ thead }}"><tr><th class="{{ th }}">Component</th><th class="{{ th }}">Points</th></tr></thead>
+        <tbody class="{{ tbody }}">
+          <tr><td class="{{ td }}">Price breakout today (trendline or horizontal)</td><td class="{{ td }}">15</td></tr>
+          <tr><td class="{{ td }}">Price + RS breakout together (RS Confirmed)</td><td class="{{ td }}">20 (25 if Very High)</td></tr>
+          <tr><td class="{{ td }}">CRS above 0 (outperforming the index)</td><td class="{{ td }}">15</td></tr>
+          <tr><td class="{{ td }}">Within 5% of the 52-week high, or above it</td><td class="{{ td }}">15</td></tr>
+          <tr><td class="{{ td }}">Volume at least 1.5× the 20-day average (1.2× gives 8)</td><td class="{{ td }}">15</td></tr>
+          <tr><td class="{{ td }}">RSI between 55 and 72</td><td class="{{ td }}">10</td></tr>
+          <tr><td class="{{ td }}">Defensive strength</td><td class="{{ td }}">5</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="{{ p }} mt-2">Score 70+ (green) is a strong setup; 45–69 (amber) is average. Rows are ranked by score first. The score is a rule-based ranking, not a prediction: it tells you where to look first.</p>
+  </section>
+
+  <!-- ── Weekly ── -->
+  <section id="weekly" class="{{ card }}">
+    <h2 class="{{ h2 }}">Weekly tables</h2>
+    <p class="{{ p }}">The weekly timeframe filters out daily noise, so these signals are fewer and more durable.</p>
+    <ul class="{{ p }} list-disc ml-5 space-y-1 mt-2">
+      <li><strong>📅 Weekly DT Break</strong> — the weekly close crossed above a falling resistance line drawn through the last 52 weeks of swing highs (at least two, 4+ weeks apart).</li>
+      <li><strong>🔄 Weekly Reversal</strong> — a downtrend that has really turned. All of these are required: a decline of at least 20% from the 52-week high to the last 13-week low; a higher swing low (within the last 8 weeks); a weekly close above the swing high between the last two lows; a close above a rising 10-week average; volume at least 1.2× the 10-week average; and a close in the top 40% of the week's range. Stocks already in the DT Break list are not repeated here.</li>
+    </ul>
+    <p class="{{ p }} mt-2">Weekly lists can be empty for weeks. That is normal, especially in a rising market. They are best used to find <em>bases to watch</em>, not to chase.</p>
+  </section>
+
+  <!-- ── Table ── -->
+  <section id="table" class="{{ card }}">
+    <h2 class="{{ h2 }}">Reading the table</h2>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-xs">
+        <thead class="{{ thead }}"><tr><th class="{{ th }}">Column</th><th class="{{ th }}">Meaning</th></tr></thead>
+        <tbody class="{{ tbody }}">
+          <tr><td class="{{ td }} font-bold">Signal</td><td class="{{ td }}">High Alpha, Trendline, or 52W High group.</td></tr>
+          <tr><td class="{{ td }} font-bold">Score</td><td class="{{ td }}">0–100 shortlist score (see above).</td></tr>
+          <tr><td class="{{ td }} font-bold">RSI / Vol Ratio</td><td class="{{ td }}">14-day RSI; today's volume as a multiple of the 20-day average.</td></tr>
+          <tr><td class="{{ td }} font-bold">Down-Day α / Defensive</td><td class="{{ td }}">How the stock behaves when the index falls.</td></tr>
+          <tr><td class="{{ td }} font-bold">CRS % / RS Breakout</td><td class="{{ td }}">Strength against the index, and whether the CRS line is breaking out.</td></tr>
+          <tr><td class="{{ td }} font-bold">52W High / % vs High</td><td class="{{ td }}">The prior 52-week high and how far the price is from it.</td></tr>
+          <tr><td class="{{ td }} font-bold">Confidence</td><td class="{{ td }}">Very High · Confirmed · High + RS · partial.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="{{ p }} mt-2">Click any header to sort (in the daily and both weekly tables); click again to reverse. The <strong>Showing X of Y</strong> counter updates with the chips and search.
+      Chips: <strong>Top 20</strong>, <strong>All</strong>, the three groups, <strong>🛡️ High Conf.</strong>, <strong>📊 RS Confirmed</strong>, <strong>🛡️ Defensive</strong>.
+      Saved scans: the last 5 are in History with a Restore button; Export CSV downloads the current list.</p>
+  </section>
+
+  <!-- ── Usage ── -->
+  <section id="usage" class="{{ card }}">
+    <h2 class="{{ h2 }}">How to use it well</h2>
+    <ol class="{{ p }} list-decimal ml-5 space-y-1.5">
+      <li><strong>Refresh prices, then scan after the close.</strong> The signal is for today's bar only.</li>
+      <li><strong>Check the index first.</strong> If the amber banner says the index is below its 50-day average, breakouts fail more often. Be choosier, or use the Defensive filter.</li>
+      <li>Start on <strong>⭐ Top 20</strong>. Then try <strong>📊 RS Confirmed</strong> for the highest-agreement setups.</li>
+      <li>Open each chart. Good breakouts: a long, clean base; the breakout bar closes near its high on strong volume; the price is not far above its 50-day average.</li>
+      <li>Skip stocks that already ran 15–20% in the past few days; the best entry has passed. Put them on a watchlist for a pullback instead.</li>
+      <li>Use the 52W High group as a <strong>watchlist</strong>: wait for a tight pattern (see the VCP screener) and a clean break above the high on volume.</li>
+      <li>Decide the stop <em>before</em> you buy. A common place is just below the broken trendline or the breakout day's low. A close back under the line means the breakout failed.</li>
+      <li>Cross-check with the TechFund and Minervini screeners, or Signal Convergence, for stocks flagged by several.</li>
+    </ol>
+    <h3 class="{{ h3 }}">Reading the quality of a signal</h3>
+    <div class="overflow-x-auto mt-2">
+      <table class="min-w-full text-left text-xs">
+        <thead class="{{ thead }}"><tr><th class="{{ th }}">Stronger</th><th class="{{ th }}">Weaker (look closer)</th></tr></thead>
+        <tbody class="{{ tbody }}">
+          <tr><td class="{{ td }}">Very High / Confirmed, CRS above 0</td><td class="{{ td }}">Price breakout while CRS is negative (stock still lagging the index)</td></tr>
+          <tr><td class="{{ td }}">Volume 1.5×+, RSI 55–72</td><td class="{{ td }}">Volume below average, or RSI above 75 (stretched)</td></tr>
+          <tr><td class="{{ td }}">Within 5% of its 52-week high</td><td class="{{ td }}">Far below the high with heavy resistance above</td></tr>
+          <tr><td class="{{ td }}">Several stocks from one sector on the list</td><td class="{{ td }}">A lone name in a weak sector</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── Falling markets ── -->
+  <section id="falling" class="{{ card }}">
+    <h2 class="{{ h2 }}">When the market is falling</h2>
+    <p class="{{ p }}">Stocks that hold up or rise while the index falls often lead the next advance. To find them:</p>
+    <ol class="{{ p }} list-decimal ml-5 space-y-1 mt-2">
+      <li>Turn on <strong>🛡️ Defensive</strong> and sort by <strong>Down-Day α</strong> (highest first).</li>
+      <li>Prefer stocks that are also <strong>📊 RS Confirmed</strong> or have a rising CRS %: they are gaining strength against the market, not just falling less.</li>
+      <li>Expect a short list and treat entries cautiously: smaller size, closer stops, and wait for the index to stabilise before adding.</li>
+    </ol>
+  </section>
+
+  <!-- ── Limits ── -->
+  <section id="limits" class="{{ card }}">
+    <h2 class="{{ h2 }}">Limits to keep in mind</h2>
+    <ul class="{{ p }} list-disc ml-5 space-y-1.5">
+      <li><strong>Trendlines are drawn by an algorithm</strong> through the swing highs it finds. Always check the chart: a line through only two highs is weak, and the fit can be off.</li>
+      <li><strong>Breakouts fail often</strong>, especially in weak markets and on low volume. The score and confidence levels improve the odds; they do not guarantee anything.</li>
+      <li><strong>It is a snapshot</strong> of one day. Saved results age quickly; rescan before acting.</li>
+      <li><strong>No fundamentals.</strong> This page looks at price, volume and relative strength only. Use TechFund for earnings and sales growth.</li>
+      <li><strong>Defensive strength</strong> uses only 40 sessions and needs at least 5 index down days; it can be noisy, and in a rising market many stocks qualify.</li>
+      <li><strong>The 52W High group is wide</strong>: it includes stocks within 10% of the high, so many are only approaching it.</li>
+    </ul>
+    <div class="mt-3 p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-700/40">
+      <p class="{{ p }}"><strong>Risk:</strong> decide your stop and position size before entering, and never risk more than a small fixed share of your capital on one trade.
+      This guide is educational, not investment advice.</p>
+    </div>
+  </section>
+
+  <div class="flex flex-wrap gap-2">
+    <a href="{{ url_for('trendline_screener.trendline_us_view') }}" class="ts-btn ts-btn-primary">🇺🇸 Trendline US</a>
+    <a href="{{ url_for('trendline_screener.trendline_india_view') }}" class="ts-btn ts-btn-primary">🇮🇳 Trendline India</a>
+  </div>
+
+</div>
+{% endblock %}

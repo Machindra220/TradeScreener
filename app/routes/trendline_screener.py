@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime
 from scipy.signal import find_peaks
+from flask_login import login_required
 from flask import Blueprint, render_template, request, redirect, url_for, jsonify, send_file
 
 from app.services.market_data_cache import ind_cache, us_cache, latest_bar_date
@@ -41,6 +42,7 @@ MARKET_CFG = {
         "cache":         None,   # set at runtime — us_cache
         "suffix":        "",
         "currency":      "$",
+        "benchmark":     "^GSPC",
     },
     "INDIA": {
         "results_json":  os.path.join(UPLOAD_FOLDER, 'trendline_india_results.json'),
@@ -50,6 +52,7 @@ MARKET_CFG = {
         "cache":         None,   # set at runtime — ind_cache
         "suffix":        ".NS",
         "currency":      "₹",
+        "benchmark":     "^CRSLDX",
     },
 }
 HISTORY_LIMIT = 5
@@ -220,6 +223,120 @@ def check_52w_breakout(df):
     return curr >= hi52 * 0.90, round(hi52, 2)
 
 
+# ── Relative-strength (CRS) helpers ────────────────────────────────────────────
+# CRS line = stock close / benchmark close (comparative relative strength).
+#   crs            Mansfield-style: (RS / 200-bar average of RS - 1) * 100  → > 0 = outperforming
+#   rs_new_high    RS line closed above its prior 60-bar high within the last 5 bars
+#   rs_tl_break    RS line crossed above its own descending resistance line within the last 5 bars
+#   rs_breakout    either of the two above ("CRS line above its plot line / breakout")
+#   down_alpha     avg (stock - index) daily return, in % points, on the index's down days (last 40 sessions)
+#   rs_chg_20      % change of the RS line over 20 sessions
+#   defensive      down_alpha >= 0.2 AND RS line rising  → holding up / gaining while the index falls
+RS_RECENT_BARS = 5
+RS_HIGH_LOOKBACK = 60
+DEF_MIN_ALPHA = 0.2     # min down-day alpha (% points) for the Defensive badge
+DEF_WINDOW = 40          # sessions used for down-day alpha
+
+
+def _rs_trendline_break(rs: np.ndarray) -> bool:
+    """Descending/flat resistance line through RS swing highs, crossed within the last RS_RECENT_BARS bars."""
+    n = len(rs)
+    if n < 80:
+        return False
+    peaks, _ = find_peaks(rs, distance=8, prominence=float(rs.mean()) * 0.01)
+    peaks = [p for p in peaks if (n - p) <= 180 and (n - p) > RS_RECENT_BARS]
+    if len(peaks) < 2:
+        return False
+    slope, intercept = np.polyfit(np.array(peaks), rs[peaks], 1)
+    if slope > float(rs.mean()) * 0.0005:          # rising line = support, not resistance
+        return False
+    for k in range(1, RS_RECENT_BARS + 1):
+        i = n - k
+        if rs[i - 1] <= slope * (i - 1) + intercept and rs[i] > slope * i + intercept:
+            return True
+    return False
+
+
+def rs_metrics(close: pd.Series, bench_close) -> dict:
+    """Comparative-strength metrics of `close` vs the benchmark. Empty dict when not computable."""
+    if bench_close is None or len(bench_close) < 100:
+        return {}
+    try:
+        c = close.copy()
+        b = bench_close.copy()
+        if getattr(c.index, 'tz', None) is not None:
+            c.index = c.index.tz_localize(None)
+        if getattr(b.index, 'tz', None) is not None:
+            b.index = b.index.tz_localize(None)
+        b = b.reindex(c.index, method='ffill')
+        both = pd.concat([c, b], axis=1).dropna()
+        if len(both) < 120:
+            return {}
+        rs = (both.iloc[:, 0] / both.iloc[:, 1]).values
+        n = len(rs)
+        ma = float(rs[-200:].mean()) if n >= 200 else float(rs.mean())
+        crs = round((float(rs[-1]) / ma - 1) * 100, 2) if ma > 0 else 0.0
+        new_high = any(
+            (n - k - RS_HIGH_LOOKBACK) >= 0 and
+            rs[n - k] > rs[n - k - RS_HIGH_LOOKBACK:n - k].max()
+            for k in range(1, RS_RECENT_BARS + 1))
+        tl_break = _rs_trendline_break(rs)
+        rs_breakout = bool(new_high or tl_break)
+
+        # Defensive strength: how the stock behaves on the index's down days (last 40 sessions)
+        sret = both.iloc[:, 0].pct_change().values[-DEF_WINDOW:]
+        bret = both.iloc[:, 1].pct_change().values[-DEF_WINDOW:]
+        down = bret < 0
+        down_alpha = None
+        if int(down.sum()) >= 5:
+            down_alpha = round(float((sret[down] - bret[down]).mean()) * 100, 2)
+        rs_chg_20 = round((float(rs[-1]) / float(rs[-21]) - 1) * 100, 2) if n > 21 else None
+        defensive = bool(down_alpha is not None and down_alpha >= DEF_MIN_ALPHA and rs_chg_20 is not None and rs_chg_20 > 0)
+        return {
+            "down_alpha":   down_alpha,
+            "rs_chg_20":    rs_chg_20,
+            "defensive":    defensive,
+            "crs":          crs,
+            "crs_positive": bool(crs > 0),
+            "rs_new_high":  bool(new_high),
+            "rs_tl_break":  bool(tl_break),
+            "rs_breakout":  rs_breakout,
+            "rs_break_type": ("RS Trendline" if tl_break else ("RS 60D High" if new_high else "")),
+        }
+    except Exception as e:
+        print(f"[trendline] rs_metrics error: {e}")
+        return {}
+
+
+def _confidence(has_break: bool, high_conf: bool, rs: dict) -> dict:
+    """RS-aware confidence. rs_confirmed = price breakout AND RS-line breakout in the same (daily) timeframe."""
+    rs_breakout = bool(rs.get("rs_breakout"))
+    crs_pos = bool(rs.get("crs_positive"))
+    rs_confirmed = bool(has_break and rs_breakout)
+    very_high = bool(rs_confirmed and crs_pos)
+    score = 4 if very_high else 3 if rs_confirmed else 2 if (high_conf and crs_pos) else 1 if (high_conf or crs_pos) else 0
+    return {"rs_confirmed": rs_confirmed, "very_high": very_high, "confidence_score": score}
+
+
+def _pick_score(has_break: bool, vol_ratio: float, rsi: float, dist_52w_pct: float, rs: dict, conf: dict) -> int:
+    """
+    0-100 "most probable upward trend" score used to shortlist the daily list.
+      price breakout today ......... 15      RS-line + price breakout ...... 20  (Very High 25)
+      CRS (RS vs index) above 0 .... 15      within 5% of 52W high (or above) 15
+      volume >= 1.5x (>=1.2x: 8) ... 15      RSI between 55 and 72 ......... 10
+      defensive strength ............ 5
+    """
+    s = 0
+    s += 15 if has_break else 0
+    s += 25 if conf.get("very_high") else 20 if conf.get("rs_confirmed") else 0
+    s += 15 if rs.get("crs_positive") else 0
+    s += 15 if dist_52w_pct >= -5.0 else 0
+    s += 15 if vol_ratio >= 1.5 else 8 if vol_ratio >= 1.2 else 0
+    s += 10 if 55 <= rsi <= 72 else 0
+    s += 5 if rs.get("defensive") else 0
+    return int(min(s, 100))
+
+
 # ── Per-symbol analysis ────────────────────────────────────────────────────────
 
 def highs_mean_proxy(df) -> float:
@@ -265,7 +382,7 @@ def check_horizontal_breakout(df):
     return True, round(resistance, 2), vol_ratio
 
 
-def _analyse(yf_sym: str, df: pd.DataFrame, suffix: str, market: str = "US") -> dict | None:
+def _analyse(yf_sym: str, df: pd.DataFrame, suffix: str, market: str = "US", bench_close=None) -> dict | None:
     """Run both checks on a single normalised DataFrame."""
     # Normalise MultiIndex columns (us_cache bulk fetch can return MultiIndex)
     df = _normalise_df(df, yf_sym)
@@ -337,7 +454,16 @@ def _analyse(yf_sym: str, df: pd.DataFrame, suffix: str, market: str = "US") -> 
     if suffix and display_sym.endswith(suffix):
         display_sym = display_sym[:-len(suffix)]
 
+    has_break = bool(has_tl or has_horiz)
+    rs = rs_metrics(df['Close'], bench_close)
+    conf = _confidence(has_break, high_conf, rs)
+    dist_52w_pct = (curr_c / hi52_all - 1) * 100 if hi52_all > 0 else -100.0
+    pick = _pick_score(has_break, float(vol_ratio), float(rsi), dist_52w_pct, rs, conf)
+
     return {
+        **rs,
+        **conf,
+        "pick_score":          pick,
         "symbol":              display_sym,
         "price":               round(curr_price, 2),
         "has_trendline_break": has_tl or has_horiz,
@@ -412,37 +538,67 @@ def detect_weekly_downtrend_break(df_weekly: pd.DataFrame) -> tuple[bool, float,
     return is_breakout, round(tl_today, 2), round(slope, 4)
 
 
+# Strict weekly-reversal thresholds
+REV_MIN_DRAWDOWN   = 0.20   # prior decline: 52W high -> lowest low of the last 13 weeks
+REV_MAX_SWING_AGE  = 8      # the higher-low swing must be within the last 8 weeks
+REV_MIN_VOL_RATIO  = 1.2    # this week's volume vs 10-week average
+REV_MIN_CLOSE_POS  = 0.60   # close in the top 40% of the week's range
+
+
 def detect_weekly_reversal(df_weekly: pd.DataFrame) -> tuple[bool, str]:
     """
-    Detect weekly trendline reversal patterns:
-    - Higher Low on weekly: last low > prior low AND close > prior week close
-    - Weekly close above 10-week EMA after being below it (momentum flip)
+    Strict weekly trend reversal (a downtrend that has actually turned), all required:
+      1. Prior downtrend: price fell >= 20% from its 52-week high to the lowest low of the last 13 weeks.
+      2. Higher low: the latest weekly swing low is above the previous swing low (selling is drying up).
+      3. Structure break: this week closes above the swing high that sits between those two lows
+         (first higher high = the downtrend is broken).
+      4. Momentum turn: close above a rising 10-week EMA.
+      5. Participation: volume >= 1.2x the 10-week average and a strong close (top 40% of the range).
     Returns (is_reversal, pattern_label).
     """
-    if len(df_weekly) < 12:
+    n = len(df_weekly)
+    if n < 30:
         return False, ""
 
     closes = df_weekly['Close'].values
+    highs  = df_weekly['High'].values
     lows   = df_weekly['Low'].values
+    vols   = df_weekly['Volume'].values
 
-    # Pattern 1: Higher Low + Close improving (2-week comparison)
-    higher_low = (lows[-1] > lows[-2] and
-                  lows[-2] < lows[-3] and     # prior week was a swing low
-                  closes[-1] > closes[-2])
+    # 1. prior downtrend
+    hi52 = float(highs[-52:].max())
+    low13 = float(lows[-13:].min())
+    if hi52 <= 0 or (hi52 - low13) / hi52 < REV_MIN_DRAWDOWN:
+        return False, ""
 
-    # Pattern 2: EMA10 cross from below (weekly momentum flip)
-    ema10_s = pd.Series(closes).ewm(span=10, adjust=False).mean()
-    ema_cross = (closes[-2] <= ema10_s.iloc[-2] and
-                 closes[-1] > ema10_s.iloc[-1])
+    # 2. higher low between the last two swing lows (a swing low = lowest low within +/-2 weeks)
+    swing_lows, _ = find_peaks(-lows, distance=3, prominence=float(np.mean(highs - lows)) * 0.8)
+    swing_lows = [i for i in swing_lows if i <= n - 3]            # needs 2 later weeks to be confirmed
+    if len(swing_lows) < 2:
+        return False, ""
+    l1, l2 = swing_lows[-2], swing_lows[-1]
+    if (n - 1 - l2) > REV_MAX_SWING_AGE or lows[l2] <= lows[l1]:
+        return False, ""
 
-    if higher_low and ema_cross:
-        return True, "Higher Low + EMA10 Cross"
-    elif ema_cross:
-        return True, "Weekly EMA10 Cross"
-    elif higher_low:
-        return True, "Weekly Higher Low"
+    # 3. close above the swing high between the two lows (structure break)
+    between_high = float(highs[l1:l2 + 1].max())
+    if closes[-1] <= between_high:
+        return False, ""
 
-    return False, ""
+    # 4. momentum turn: close above a rising 10-week EMA
+    ema10 = pd.Series(closes).ewm(span=10, adjust=False).mean().values
+    if not (closes[-1] > ema10[-1] and ema10[-1] > ema10[-3]):
+        return False, ""
+
+    # 5. participation + strong close
+    avg_vol10 = float(vols[-11:-1].mean()) if n >= 11 else float(vols.mean())
+    if avg_vol10 <= 0 or vols[-1] < REV_MIN_VOL_RATIO * avg_vol10:
+        return False, ""
+    rng = float(highs[-1] - lows[-1])
+    if rng <= 0 or (closes[-1] - lows[-1]) / rng < REV_MIN_CLOSE_POS:
+        return False, ""
+
+    return True, "Confirmed Reversal (HL + Structure Break)"
 
 
 def _analyse_weekly(yf_sym: str, raw_df: pd.DataFrame,
@@ -557,7 +713,8 @@ def _format_section_weekly(rows: list) -> list:
 def _format_section(rows: list) -> list:
     if not rows: return []
     df = pd.DataFrame(rows)
-    df.sort_values(["high_confidence","volume_ratio"], ascending=[False,False], inplace=True)
+    sort_cols = [c for c in ("pick_score", "confidence_score", "high_confidence", "volume_ratio") if c in df.columns]
+    df.sort_values(sort_cols, ascending=[False] * len(sort_cols), inplace=True)
     df.reset_index(drop=True, inplace=True)
     df["rank"] = df.index + 1
     return df.to_dict(orient="records")
@@ -608,6 +765,23 @@ def _run_scan_inner(market: str, source_name: str, symbols=None):
     _ch, _yf = fetch_report["from_cache"], fetch_report["fetched"]
     print(f"[Trendline/{market}] {len(yf_symbols)} syms | Cache:{_ch} | YF:{_yf}")
 
+    # Benchmark for the comparative-strength (CRS) line
+    bench_close = None
+    try:
+        bsym = cfg["benchmark"]
+        bdata, _ = cache.get_price_history_bulk([bsym], interval="1d", lookback_days=400)
+        bdf = _normalise_df(bdata.get(bsym), bsym)
+        if bdf is not None and 'Close' in bdf.columns:
+            bench_close = bdf['Close'].dropna()
+            print(f"[Trendline/{market}] Benchmark {bsym}: {len(bench_close)} bars")
+    except Exception as e:
+        print(f"[Trendline/{market}] benchmark fetch failed (CRS skipped): {e}")
+
+    market_weak, bench_ret_20d = False, None
+    if bench_close is not None and len(bench_close) >= 60:
+        market_weak = bool(float(bench_close.iloc[-1]) < float(bench_close.tail(50).mean()))
+        bench_ret_20d = round((float(bench_close.iloc[-1]) / float(bench_close.iloc[-21]) - 1) * 100, 2)
+
     _set(stage="screening", processed=0)
     both, tl_only, hi52_only = [], [], []
 
@@ -623,7 +797,7 @@ def _run_scan_inner(market: str, source_name: str, symbols=None):
         if len(raw_df) < 100:
             _dbg["too_short"] += 1
             continue
-        res = _analyse(yf_sym, raw_df, suffix, market)
+        res = _analyse(yf_sym, raw_df, suffix, market, bench_close)
         if not res:
             _dbg["no_breakout"] += 1
             # Debug first 5 failures to diagnose zero-result issues
@@ -702,6 +876,8 @@ def _run_scan_inner(market: str, source_name: str, symbols=None):
         "scanned_count":   len(yf_symbols),
         "passed_count":    len(both) + len(tl_only) + len(hi52_only) + len(weekly_dtbreak) + len(weekly_reversal),
         "price_data_asof": price_data_asof,
+        "market_weak":     market_weak,
+        "bench_ret_20d":   bench_ret_20d,
         "cache_hits":      _ch,
         "yf_fetches":      _yf,
     }
@@ -793,6 +969,8 @@ def trendline_scan_process():
         scanned_count       = data.get("scanned_count", 0),
         passed_count        = data.get("passed_count", 0),
         price_data_asof     = data.get("price_data_asof"),
+        market_weak         = data.get("market_weak", False),
+        bench_ret_20d       = data.get("bench_ret_20d"),
         cache_hits          = data.get("cache_hits", 0),
         yf_fetches          = data.get("yf_fetches", 0),
         market              = market,
@@ -862,6 +1040,12 @@ def _render_dedicated(market, template):
 @trendline_bp.route("/trendline-scan-india", methods=["GET"])
 def trendline_india_view():
     return _render_dedicated("INDIA", "trendline_screener_india.html")
+
+
+@trendline_bp.route("/trendline-guide")
+@login_required
+def trendline_guide():
+    return render_template("trendline_guide.html")
 
 
 @trendline_bp.route("/trendline-scan-us", methods=["GET"])

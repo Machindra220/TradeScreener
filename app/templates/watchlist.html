@@ -193,18 +193,13 @@
             </td>
 
             <td class="px-5 py-4 whitespace-nowrap">
-              <div class="flex gap-2">
+              <div class="flex items-center gap-1">
                 <a href="{{ url_for('watchlist.edit', item_id=item.id) }}"
-                   class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[9px] font-black uppercase transition">
-                  ✏️
-                </a>
+                   class="ts-icon-btn ts-icon-btn-edit" title="Edit" aria-label="Edit {{ item.stock_name }}"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.86 4.49l2.65 2.65M4 20l4.2-.9L19.5 7.8a1.87 1.87 0 000-2.65l-.65-.65a1.87 1.87 0 00-2.65 0L4.9 15.8 4 20z"/></svg></a>
                 <form method="POST" action="{{ url_for('watchlist.delete', item_id=item.id) }}"
-                      onsubmit="return confirm('Remove {{ item.stock_name }}?');">
+                      onsubmit="return confirm('Remove {{ item.stock_name }} from the watchlist?');">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <button type="submit"
-                          class="px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-[9px] font-black uppercase transition">
-                    🗑
-                  </button>
+                  <button type="submit" class="ts-icon-btn ts-icon-btn-danger" title="Remove" aria-label="Remove {{ item.stock_name }}"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
                 </form>
               </div>
             </td>

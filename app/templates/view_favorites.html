@@ -151,10 +151,7 @@
                     </td>
 
                     <td class="px-5 py-4 text-right">
-                        <button onclick="removeFavorite('{{ sym }}')"
-                                class="text-[9px] font-black uppercase text-red-400 hover:text-red-600 transition px-2 py-1 rounded border border-red-200 dark:border-red-900 hover:bg-red-50 dark:hover:bg-red-500/10">
-                            🗑 Remove
-                        </button>
+                        <button type="button" onclick="removeFavorite('{{ sym }}')" class="ts-icon-btn ts-icon-btn-danger" title="Remove from watchlist" aria-label="Remove {{ sym }}"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
                     </td>
                 </tr>
                 {% else %}

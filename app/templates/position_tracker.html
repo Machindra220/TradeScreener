@@ -62,20 +62,20 @@
             <a href="{{ url_for('trade_journal.trade_journal_view') }}" class="text-[9px] font-black uppercase text-indigo-500 hover:text-indigo-700 transition">📖 Trade Journal →</a>
         </div>
         <table class="min-w-full text-left text-xs">
-            <thead class="bg-gray-50/70 dark:bg-slate-800/40 border-b border-gray-100 dark:border-slate-800">
+            <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
                 <tr>
-                    <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400">Symbol</th>
-                    <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums">Entry (₹)</th>
-                    <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums">CMP (₹)</th>
-                    <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums">Unreal P&L</th>
+                    <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400">Symbol</th>
+                    <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-right tabular-nums">Entry (₹)</th>
+                    <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-right tabular-nums">CMP (₹)</th>
+                    <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-right tabular-nums">Unreal P&L</th>
                     <th class="px-5 py-3 font-bold uppercase text-indigo-400 dark:text-indigo-300 text-center" title="R-Multiple: how many times your initial risk you've made">R-Multiple</th>
                     <th class="px-5 py-3 font-bold uppercase text-blue-400 text-center" title="RS percentile vs Nifty 500 of open positions">RS Live</th>
                     <th class="px-5 py-3 font-bold uppercase text-amber-400 text-center" title="Today's volume vs 20-day avg">Vol Ratio</th>
-                    <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-center" title="Close % of last bar range — weak close on high vol = distribution">Close %</th>
-                    <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Dist. Days</th>
-                    <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right tabular-nums">Stop Dist.</th>
-                    <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-center">Days</th>
-                    <th class="px-5 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-right">Actions</th>
+                    <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-center" title="Close % of last bar range — weak close on high vol = distribution">Close %</th>
+                    <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">Dist. Days</th>
+                    <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-right tabular-nums">Stop Dist.</th>
+                    <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-center">Days</th>
+                    <th class="px-5 py-3 font-bold uppercase text-slate-600 dark:text-slate-400 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-50 dark:divide-slate-800">
@@ -147,17 +147,11 @@
                     <td class="px-5 py-4 text-right">
                         <div class="flex flex-col items-end gap-1.5">
                             <!-- Close position -->
-                            <button type="button" onclick="openCloseModal('{{ p.id }}','{{ p.symbol }}','{{ p.current_price }}')"
-                                    class="text-[8px] px-2.5 py-1 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 rounded font-black uppercase hover:bg-emerald-100 transition border border-emerald-200 dark:border-emerald-900 whitespace-nowrap">
-                                ✅ Close
-                            </button>
+                            <button type="button" onclick="openCloseModal('{{ p.id }}','{{ p.symbol }}','{{ p.current_price }}')" class="ts-icon-btn ts-icon-btn-edit" title="Close position" aria-label="Close position"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></button>
                             <!-- Delete -->
                             <form method="POST" action="{{ url_for('position_tracker.position_delete', position_id=p.id) }}" class="m-0">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                <button type="submit" onclick="return confirm('Delete {{ p.symbol }}? This won\'t be journaled.');"
-                                        class="text-[8px] px-2.5 py-1 bg-gray-50 dark:bg-slate-800 text-gray-400 dark:text-slate-500 rounded font-bold uppercase hover:bg-red-50 hover:text-red-500 transition whitespace-nowrap">
-                                    🗑 Delete
-                                </button>
+                                <button type="submit" onclick="return confirm('Delete {{ p.symbol }}? This won\'t be journaled.');" class="ts-icon-btn ts-icon-btn-danger" title="Delete (not journaled)" aria-label="Delete {{ p.symbol }}"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button>
                             </form>
                         </div>
                     </td>

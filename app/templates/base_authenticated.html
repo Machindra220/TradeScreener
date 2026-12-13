@@ -89,6 +89,18 @@
     .ts-btn-ghost:hover { background:#eef2ff; }
     .dark .ts-btn-ghost { color:#a5b4fc; }
     .dark .ts-btn-ghost:hover { background:rgba(99,102,241,.15); }
+    .ts-btn-danger { background:#dc2626; color:#fff; }
+    .ts-btn-danger:hover { background:#b91c1c; }
+    .dark .ts-btn-danger:hover { background:#ef4444; }
+    /* icon-only row actions (edit / delete in tables) */
+    .ts-icon-btn { display:inline-flex; align-items:center; justify-content:center; width:1.75rem; height:1.75rem; border-radius:.375rem; border:1px solid transparent; background:transparent; color:#64748b; cursor:pointer; transition:background-color .15s, color .15s, border-color .15s; }
+    .ts-icon-btn svg { width:.9rem; height:.9rem; }
+    .ts-icon-btn:focus-visible { outline:2px solid #6366f1; outline-offset:2px; }
+    .ts-icon-btn-edit:hover { background:#eef2ff; color:#4f46e5; border-color:#c7d2fe; }
+    .ts-icon-btn-danger:hover { background:#fef2f2; color:#dc2626; border-color:#fecaca; }
+    .dark .ts-icon-btn { color:#94a3b8; }
+    .dark .ts-icon-btn-edit:hover { background:rgba(99,102,241,.15); color:#a5b4fc; border-color:rgba(99,102,241,.4); }
+    .dark .ts-icon-btn-danger:hover { background:rgba(239,68,68,.15); color:#f87171; border-color:rgba(239,68,68,.4); }
 
     /* ---- shared: page title, progress, empty states, inputs ---- */
     .ts-page-title { font-size:1.25rem; line-height:1.75rem; font-weight:800; letter-spacing:-.01em; color:#0f172a; }
@@ -371,12 +383,7 @@
         {{ navlink('chart_engine_ind.chart_ind_dashboard',          '🇮🇳 RS Chart',           'chart-box') }}
         {{ navlink('techfund_ind.techfund_ind_view',          '🇮🇳 TechFund India',           'chart-box') }}
         {{ navlink('minervini_ind.minervini_process',         '🇮🇳 Minervini India',          'trending-up') }}
-        {% set _rocket_ind_active = (request.endpoint == 'rocket_stocks.rocket_stocks' and request.args.get('market') == 'IND') %}
-        <a href="{{ url_for('rocket_stocks.rocket_stocks', market='IND') }}"
-           class="side-navlink flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group {{ 'side-navlink-active shadow-lg shadow-blue-900/20' if _rocket_ind_active else '' }}">
-          <span class="side-navlink-icon flex-shrink-0 {{ 'text-white' if _rocket_ind_active else 'text-slate-500 dark:text-slate-400' }} transition-colors duration-200">{{ navicon('lightning-bolt') }}</span>
-          <span x-show="sidebarOpen" x-cloak class="text-sm font-medium">🇮🇳 Rocket Stocks</span>
-        </a>
+        {{ navlink('rocket_stocks.rocket_stocks_india',      '🇮🇳 Rocket Stocks',           'lightning-bolt') }}
         {{ navlink('pattern.pattern_screener_ind',         '🇮🇳 Pattern Screener',         'filter') }}
         {{ navlink('candle.candle_india',                  '🇮🇳 Candle Screener',           'eye') }}
         {{ navlink('vcp.vcp_ind_view',                     '🇮🇳 VCP Screener',              'triangle-outline') }}
@@ -536,9 +543,10 @@
           <span class="side-navlink-icon flex-shrink-0 {{ 'text-white' if request.path == '/trading-basics' else 'text-slate-500 dark:text-slate-400' }} transition-colors duration-200">{{ navicon('carousel') }}</span>
           <span x-show="sidebarOpen" x-cloak class="text-sm font-medium">Trading Basics</span>
         </a>
-        {{ navlink('volar_ind_adaptive_bp.adaptive_screener_guide', 'Adaptive Volar &amp; RS 4D Guide', 'carousel') }}
+        {{ navlink('volar_ind_adaptive_bp.adaptive_screener_guide', 'Adaptive Volar & RS 4D Guide', 'carousel') }}
         {{ navlink('rocket_stocks.rocket_stocks_guide', 'Rocket Stocks Guide', 'carousel') }}
         {{ navlink('minervini_guide.minervini_vcp_techfund_guide', 'Minervini · VCP · TechFund Guide', 'carousel') }}
+        {{ navlink('trendline_screener.trendline_guide', 'Trendline Breakouts Guide', 'carousel') }}
         {{ navlink('qullamaggie.q_method_view',                      'Qullamaggie Method',               'book-open') }}
         </div>
       </div>
@@ -717,6 +725,78 @@ window.tsSector = function(name){
       }
     }, { passive: true });
   })();
+</script>
+<script>
+/* Live "Showing X of Y" row counter for every results table that has no counter of its own.
+   Sits next to the table's search box (or above the table when there is none) and follows
+   chips, search, sorting and re-renders. Opt out with data-no-row-counter on the <table>. */
+(function () {
+  var MIN_ROWS = 8;
+  var HAS_COUNTER = /\bShowing\b|\b\d[\d,]*\s*(?:\/|of)\s*\d[\d,]*\b|\b\d[\d,]*\s+(?:stocks?|results?|rows?|matches|signals?|symbols?|hits|trades|entries|records|items|names|tickers|companies)\b/i;
+
+  function dataRows(tbody) {
+    return Array.prototype.filter.call(tbody.rows, function (r) {
+      return r.cells.length > 1 && !r.querySelector('td[colspan]') && !r.classList.contains('ts-empty');
+    });
+  }
+  function isShown(r) {
+    if (r.hidden || r.classList.contains('hidden')) return false;
+    return r.style.display !== 'none' && getComputedStyle(r).display !== 'none';
+  }
+  function setup(table) {
+    if (table.dataset.rowCounter || table.hasAttribute('data-no-row-counter')) return;
+    var tbody = table.tBodies[0];
+    if (!tbody || !table.tHead || dataRows(tbody).length < MIN_ROWS) return;
+    var card = table.closest('.rounded-2xl, .rounded-xl, section') || table.parentElement;
+    // a counter already exists in this card (static text or its own live element)
+    var head = card ? Array.prototype.map.call(card.querySelectorAll('h1,h2,h3,h4,p,span,div,button,a'), function (e) {
+      return e.children.length === 0 ? e.textContent : '';
+    }).join(' | ') : '';
+    if (HAS_COUNTER.test(head)) return;
+
+    table.dataset.rowCounter = '1';
+    var span = document.createElement('span');
+    span.className = 'ts-row-counter text-[10px] font-black text-gray-500 dark:text-slate-400 tabular-nums whitespace-nowrap';
+    span.setAttribute('aria-live', 'polite');
+    var search = card && card.querySelector('input[type="search"], input[type="text"][placeholder*="earch" i], input[placeholder*="ilter" i], input[placeholder*="ymbol" i]');
+    if (search && search.parentElement) {
+      search.parentElement.insertBefore(span, search);
+      span.style.marginLeft = 'auto';
+      span.style.marginRight = '.5rem';
+    } else {
+      var wrap = table.closest('.ts-table-wrap, .overflow-x-auto') || table;
+      var bar = document.createElement('div');
+      bar.className = 'px-4 py-1.5 text-right';
+      bar.appendChild(span);
+      wrap.parentElement.insertBefore(bar, wrap);
+    }
+    var queued = false;
+    function update() {
+      queued = false;
+      var rows = dataRows(tbody), shown = 0;
+      for (var i = 0; i < rows.length; i++) if (isShown(rows[i])) shown++;
+      span.textContent = 'Showing ' + shown + ' of ' + rows.length;
+    }
+    function schedule() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+    new MutationObserver(schedule).observe(tbody, {childList: true, subtree: true, attributes: true,
+                                                    attributeFilter: ['style', 'class', 'hidden']});
+    update();
+  }
+  function run() { document.querySelectorAll('table').forEach(setup); }
+  window.addEventListener('load', function () {
+    run(); setTimeout(run, 800);
+    // tables that JS fills in later (after a fetch / scan result)
+    var t = null;
+    new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var tgt = muts[i].target;
+        if (tgt && tgt.closest && tgt.closest('table') && !(tgt.classList && tgt.classList.contains('ts-row-counter'))) {
+          clearTimeout(t); t = setTimeout(run, 400); return;
+        }
+      }
+    }).observe(document.body, {childList: true, subtree: true});
+  });
+})();
 </script>
 </body>
 </html>

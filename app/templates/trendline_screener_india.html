@@ -27,12 +27,15 @@
         {% endif %}
       </p>
     </div>
-    {% if both_stocks or tl_stocks or high_52w_stocks %}
-    <a href="{{ url_for('trendline_screener.export_trendline_csv', market=market) }}"
-       class="ts-btn ts-btn-secondary">
-      📥 Export CSV
-    </a>
-    {% endif %}
+    <div class="flex items-center gap-2">
+      <a href="{{ url_for('trendline_screener.trendline_guide') }}" class="ts-btn ts-btn-ghost">📖 Guide</a>
+      {% if both_stocks or tl_stocks or high_52w_stocks %}
+      <a href="{{ url_for('trendline_screener.export_trendline_csv', market=market) }}"
+         class="ts-btn ts-btn-secondary">
+        📥 Export CSV
+      </a>
+      {% endif %}
+    </div>
   </div>
 
   {# ── Alerts ── #}
@@ -125,6 +128,12 @@
     {% endfor %}
   </div>
 
+  {% if market_weak %}
+  <div class="mb-4 px-4 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-500/10 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+    ⚠️ Index is below its 50-day average{% if bench_ret_20d is not none %} ({{ '%+.1f'|format(bench_ret_20d) }}% over 20 sessions){% endif %}. Use the <strong>🛡️ Defensive</strong> filter and sort by <strong>Down-Day α</strong> to find stocks holding up or breaking out against the market.
+  </div>
+  {% endif %}
+
   {# ── Daily Signals Table ── #}
   {% if both_stocks or tl_stocks or high_52w_stocks %}
   <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mb-10 overflow-hidden">
@@ -132,41 +141,49 @@
       <h3 class="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-slate-300 mr-auto">Daily Signals</h3>
       {# Filter chips #}
       <div class="flex flex-wrap gap-2" id="filterChips">
-        <button onclick="setFilter('all',this)" class="ts-chip filter-chip">All ({{ n_both + n_tl + n_52w }})</button>
+        <button id="topChip" onclick="setFilter('top',this)" class="ts-chip filter-chip" title="The 20 highest-scoring setups (score shown in the Score column)">⭐ Top 20</button>
+        <button id="allChip" onclick="setFilter('all',this)" class="ts-chip filter-chip">All ({{ n_both + n_tl + n_52w }})</button>
         <button onclick="setFilter('both',this)" class="ts-chip filter-chip">🔥 High Alpha ({{ n_both }})</button>
         <button onclick="setFilter('tl',this)" class="ts-chip filter-chip">📈 Trendline ({{ n_tl }})</button>
         <button onclick="setFilter('52w',this)" class="ts-chip filter-chip">🏔️ 52W High ({{ n_52w }})</button>
         <button onclick="setFilter('hc',this)" class="ts-chip filter-chip">🛡️ High Conf.</button>
+        <button onclick="setFilter('rs',this)" class="ts-chip filter-chip" title="Price breakout + RS-line breakout together">📊 RS Confirmed</button>
+        <button onclick="setFilter('def',this)" class="ts-chip filter-chip" title="Down-day alpha of at least +0.2 and a rising RS line: holding up while the index falls">🛡️ Defensive</button>
       </div>
       {# Symbol search #}
+      <span id="rowCount" class="text-[10px] font-black text-gray-500 dark:text-slate-400 tabular-nums"></span>
       <input id="symSearch" type="text" placeholder="Search symbol…"
         class="ts-input ml-auto w-28 sm:w-36">
     </div>
 
     <div class="ts-table-wrap">
       <table class="min-w-full text-xs" id="dailyTable">
-        <thead class="bg-gray-50/60 dark:bg-slate-800/40 border-b-2 border-slate-300 dark:border-slate-800">
+        <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
           <tr>
-            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-gray-400 dark:text-slate-400 w-10 cursor-pointer" data-sort="rank" data-type="num"># ↕</th>
-            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-gray-400 dark:text-slate-400 cursor-pointer" data-sort="sym" data-type="str">Symbol ↕</th>
-            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-gray-400 dark:text-slate-400">Signal</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-gray-400 dark:text-slate-400 cursor-pointer" data-sort="price" data-type="num">Price ↕</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-gray-400 dark:text-slate-400 cursor-pointer" data-sort="rsi" data-type="num">RSI ↕</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-gray-400 dark:text-slate-400 cursor-pointer" data-sort="vol" data-type="num">Vol Ratio ↕</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-gray-400 dark:text-slate-400 cursor-pointer" data-sort="high52" data-type="num">52W High ↕</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-gray-400 dark:text-slate-400 cursor-pointer" data-sort="pct" data-type="num">% vs High ↕</th>
-            <th class="px-4 py-2.5 text-center text-[9px] font-black uppercase text-gray-400 dark:text-slate-400">Confidence</th>
+            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400 w-10">#</th>
+            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Symbol</th>
+            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Signal</th>
+            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="0-100 shortlist score: price breakout, RS-line breakout, CRS above 0, near 52W high, volume, RSI zone, defensive strength.">Score</th>
+            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Price</th>
+            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">RSI</th>
+            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Vol Ratio</th>
+            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Down-day alpha: average (stock return - index return) on the index's down days over the last 40 sessions, in % points. Positive = holds up better than the market when it falls.">Down-Day α</th>
+            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Defensive: down-day alpha of at least +0.2 AND RS line rising over 20 sessions. Strength that shows up while the market is weak.">Defensive</th>
+            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Comparative Relative Strength vs Nifty 500 (Mansfield): RS line vs its 200-bar average. Above 0 = outperforming the index.">CRS %</th>
+            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="CRS line breaking out: new 60-day high of the RS line or a break above its own descending trendline (last 5 bars).">RS Breakout</th>
+            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">52W High</th>
+            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">% vs High</th>
+            <th class="px-4 py-2.5 text-center text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Very High = price breakout + RS-line breakout + CRS &gt; 0. High + RS = price breakout + RS-line breakout.">Confidence</th>
           </tr>
         </thead>
         <tbody id="dailyTbody" class="divide-y divide-gray-200 dark:divide-slate-800">
-          {# both_stocks → data-type="both" #}
-          {% for s in both_stocks %}
+          {% macro daily_row(s, typ, badge_cls, badge_txt) %}
+          {% set _crs = s.crs if (s.crs is defined and s.crs is not none) else none %}
+          {% set _score = s.confidence_score if s.confidence_score is defined else (2 if s.high_confidence else 0) %}
           <tr class="screener-row hover:bg-indigo-50/20 dark:hover:bg-indigo-500/10 transition-colors group"
-              data-type="both" data-hc="{{ 'true' if s.high_confidence else 'false' }}"
-              data-sym="{{ s.symbol }}"
-              data-rank="{{ s.rank }}" data-price="{{ s.price }}" data-rsi="{{ s.rsi }}"
-              data-vol="{{ s.volume_ratio }}" data-high52="{{ s.past_52w_high|default(0) }}"
-              data-pct="{{ ((s.price - s.past_52w_high) / s.past_52w_high * 100)|round(1) if s.past_52w_high else 0 }}">
+              data-type="{{ typ }}" data-hc="{{ 'true' if s.high_confidence else 'false' }}"
+              data-score="{{ s.pick_score if s.pick_score is defined else -1 }}" data-rs="{{ 'true' if s.rs_confirmed else 'false' }}" data-def="{{ 'true' if s.defensive else 'false' }}"
+              data-sym="{{ s.symbol }}">
             <td class="px-4 py-3 text-gray-400 dark:text-slate-500 tabular-nums font-bold">#{{ s.rank }}</td>
             <td class="px-4 py-3">
               <div class="flex items-center gap-1.5">
@@ -179,99 +196,46 @@
               </div>
             </td>
             <td class="px-4 py-3">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">🔥 High Alpha</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase {{ badge_cls }}">{{ badge_txt }}</span>
             </td>
+            <td class="px-4 py-3 text-right tabular-nums font-black {{ 'text-emerald-600 dark:text-emerald-400' if (s.pick_score or 0) >= 70 else ('text-amber-600 dark:text-amber-400' if (s.pick_score or 0) >= 45 else 'text-gray-400 dark:text-slate-500') }}" data-sv="{{ s.pick_score if s.pick_score is defined else -1 }}">{{ s.pick_score if s.pick_score is defined else '—' }}</td>
             <td class="px-4 py-3 text-right font-black tabular-nums text-gray-800 dark:text-slate-100">₹{{ "{:,.2f}".format(s.price) }}</td>
             <td class="px-4 py-3 text-right tabular-nums">
               <span class="px-1.5 py-0.5 rounded text-[9px] font-black {{ 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' if s.rsi >= 55 and s.rsi <= 75 else 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400' }}">{{ s.rsi }}</span>
             </td>
             <td class="px-4 py-3 text-right tabular-nums font-black text-gray-700 dark:text-slate-300">{{ s.volume_ratio }}×</td>
+            {% set _da = s.down_alpha if (s.down_alpha is defined and s.down_alpha is not none) else none %}
+            <td class="px-4 py-3 text-right tabular-nums font-black {{ 'text-gray-300 dark:text-slate-600' if _da is none else ('text-emerald-600 dark:text-emerald-400' if _da > 0 else 'text-red-500 dark:text-red-400') }}" data-sv="{{ _da if _da is not none else -9999 }}">
+              {% if _da is none %}—{% else %}{{ '%+.2f'|format(_da) }}%{% endif %}
+            </td>
+            <td class="px-4 py-3" data-sv="{{ s.rs_chg_20 if (s.defensive and s.rs_chg_20 is not none) else -9999 }}">
+              {% if s.defensive %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-sky-100 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300" title="RS line {{ '%+.1f'|format(s.rs_chg_20) }}% over 20 sessions">🛡️ Defensive</span>
+              {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
+            </td>
+            <td class="px-4 py-3 text-right tabular-nums font-black {{ 'text-gray-300 dark:text-slate-600' if _crs is none else ('text-emerald-600 dark:text-emerald-400' if _crs > 0 else 'text-red-500 dark:text-red-400') }}" data-sv="{{ _crs if _crs is not none else -9999 }}">
+              {% if _crs is none %}—{% else %}{{ '%+.1f'|format(_crs) }}%{% endif %}
+            </td>
+            <td class="px-4 py-3" data-sv="{{ 1 if s.rs_breakout else 0 }}">
+              {% if s.rs_break_type %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300">{{ '🚀' if s.rs_break_type == 'RS 60D High' else '↗' }} {{ s.rs_break_type }}</span>
+              {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
+            </td>
             <td class="px-4 py-3 text-right tabular-nums text-gray-400 dark:text-slate-500">{% if s.past_52w_high %}₹{{ "{:,.2f}".format(s.past_52w_high) }}{% else %}—{% endif %}</td>
             <td class="px-4 py-3 text-right tabular-nums font-bold {% if s.past_52w_high and s.price >= s.past_52w_high %}text-emerald-600 dark:text-emerald-400{% else %}text-gray-500 dark:text-slate-400{% endif %}">
               {% if s.past_52w_high %}{{ ((s.price - s.past_52w_high) / s.past_52w_high * 100)|round(1) }}%{% else %}—{% endif %}
             </td>
-            <td class="px-4 py-3 text-center">
-              {% if s.high_confidence %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-600 text-white animate-pulse">🛡️ Confirmed</span>
+            <td class="px-4 py-3 text-center" data-sv="{{ _score }}">
+              {% if s.very_high %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-600 text-white animate-pulse">🛡️ Very High · RS</span>
+              {% elif s.rs_confirmed %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">⭐ High + RS</span>
+              {% elif s.high_confidence %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-600 text-white">🛡️ Confirmed</span>
               {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
             </td>
           </tr>
-          {% endfor %}
-          {# tl_stocks → data-type="tl" #}
-          {% for s in tl_stocks %}
-          <tr class="screener-row hover:bg-indigo-50/20 dark:hover:bg-indigo-500/10 transition-colors group"
-              data-type="tl" data-hc="{{ 'true' if s.high_confidence else 'false' }}"
-              data-sym="{{ s.symbol }}"
-              data-rank="{{ s.rank }}" data-price="{{ s.price }}" data-rsi="{{ s.rsi }}"
-              data-vol="{{ s.volume_ratio }}" data-high52="{{ s.past_52w_high|default(0) }}"
-              data-pct="{{ ((s.price - s.past_52w_high) / s.past_52w_high * 100)|round(1) if s.past_52w_high else 0 }}">
-            <td class="px-4 py-3 text-gray-400 dark:text-slate-500 tabular-nums font-bold">#{{ s.rank }}</td>
-            <td class="px-4 py-3">
-              <div class="flex items-center gap-1.5">
-                <a target="_blank" href="/analytics-chart-ind?symbol={{ s.symbol }}"
-                   class="ts-sym">{{ s.symbol }}</a>
-                <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" title="Copy ticker"
-                  class="ts-copy">
-                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
-                </button>
-              </div>
-            </td>
-            <td class="px-4 py-3">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">📈 Trendline</span>
-            </td>
-            <td class="px-4 py-3 text-right font-black tabular-nums text-gray-800 dark:text-slate-100">₹{{ "{:,.2f}".format(s.price) }}</td>
-            <td class="px-4 py-3 text-right tabular-nums">
-              <span class="px-1.5 py-0.5 rounded text-[9px] font-black {{ 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' if s.rsi >= 55 and s.rsi <= 75 else 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400' }}">{{ s.rsi }}</span>
-            </td>
-            <td class="px-4 py-3 text-right tabular-nums font-black text-gray-700 dark:text-slate-300">{{ s.volume_ratio }}×</td>
-            <td class="px-4 py-3 text-right tabular-nums text-gray-400 dark:text-slate-500">{% if s.past_52w_high %}₹{{ "{:,.2f}".format(s.past_52w_high) }}{% else %}—{% endif %}</td>
-            <td class="px-4 py-3 text-right tabular-nums font-bold {% if s.past_52w_high and s.price >= s.past_52w_high %}text-emerald-600 dark:text-emerald-400{% else %}text-gray-500 dark:text-slate-400{% endif %}">
-              {% if s.past_52w_high %}{{ ((s.price - s.past_52w_high) / s.past_52w_high * 100)|round(1) }}%{% else %}—{% endif %}
-            </td>
-            <td class="px-4 py-3 text-center">
-              {% if s.high_confidence %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-600 text-white animate-pulse">🛡️ Confirmed</span>
-              {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-          {# high_52w_stocks → data-type="52w" #}
-          {% for s in high_52w_stocks %}
-          <tr class="screener-row hover:bg-indigo-50/20 dark:hover:bg-indigo-500/10 transition-colors group"
-              data-type="52w" data-hc="{{ 'true' if s.high_confidence else 'false' }}"
-              data-sym="{{ s.symbol }}"
-              data-rank="{{ s.rank }}" data-price="{{ s.price }}" data-rsi="{{ s.rsi }}"
-              data-vol="{{ s.volume_ratio }}" data-high52="{{ s.past_52w_high|default(0) }}"
-              data-pct="{{ ((s.price - s.past_52w_high) / s.past_52w_high * 100)|round(1) if s.past_52w_high else 0 }}">
-            <td class="px-4 py-3 text-gray-400 dark:text-slate-500 tabular-nums font-bold">#{{ s.rank }}</td>
-            <td class="px-4 py-3">
-              <div class="flex items-center gap-1.5">
-                <a target="_blank" href="/analytics-chart-ind?symbol={{ s.symbol }}"
-                   class="ts-sym">{{ s.symbol }}</a>
-                <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" title="Copy ticker"
-                  class="ts-copy">
-                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
-                </button>
-              </div>
-            </td>
-            <td class="px-4 py-3">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300">🏔️ 52W High</span>
-            </td>
-            <td class="px-4 py-3 text-right font-black tabular-nums text-gray-800 dark:text-slate-100">₹{{ "{:,.2f}".format(s.price) }}</td>
-            <td class="px-4 py-3 text-right tabular-nums">
-              <span class="px-1.5 py-0.5 rounded text-[9px] font-black {{ 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' if s.rsi >= 55 and s.rsi <= 75 else 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400' }}">{{ s.rsi }}</span>
-            </td>
-            <td class="px-4 py-3 text-right tabular-nums font-black text-gray-700 dark:text-slate-300">{{ s.volume_ratio }}×</td>
-            <td class="px-4 py-3 text-right tabular-nums text-gray-400 dark:text-slate-500">{% if s.past_52w_high %}₹{{ "{:,.2f}".format(s.past_52w_high) }}{% else %}—{% endif %}</td>
-            <td class="px-4 py-3 text-right tabular-nums font-bold {% if s.past_52w_high and s.price >= s.past_52w_high %}text-emerald-600 dark:text-emerald-400{% else %}text-gray-500 dark:text-slate-400{% endif %}">
-              {% if s.past_52w_high %}{{ ((s.price - s.past_52w_high) / s.past_52w_high * 100)|round(1) }}%{% else %}—{% endif %}
-            </td>
-            <td class="px-4 py-3 text-center">
-              {% if s.high_confidence %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-600 text-white animate-pulse">🛡️ Confirmed</span>
-              {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
-            </td>
-          </tr>
-          {% endfor %}
+          {% endmacro %}
+          {% for s in both_stocks %}{{ daily_row(s, 'both', 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300', '🔥 High Alpha') }}{% endfor %}
+          {% for s in tl_stocks %}{{ daily_row(s, 'tl', 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', '📈 Trendline') }}{% endfor %}
+          {% for s in high_52w_stocks %}{{ daily_row(s, '52w', 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300', '🏔️ 52W High') }}{% endfor %}
           {% if not both_stocks and not tl_stocks and not high_52w_stocks %}
-          <tr><td colspan="9" class="ts-empty">No daily signals found. Run a scan to populate results.</td></tr>
+          <tr><td colspan="14" class="ts-empty">No daily signals found. Run a scan to populate results.</td></tr>
           {% endif %}
         </tbody>
       </table>
@@ -380,10 +344,13 @@
       {% set guides = [
         ('🔥','High Alpha — Both Signals','rose','Stock simultaneously breaks its descending trendline AND crosses its 52W high. Dual confirmation = strongest conviction setup.'),
         ('📈','Trendline Breakout','emerald','Price cuts above a verified descending trendline with volume expansion. Early-stage breakout before the 52W high is taken out.'),
-        ('🏔️','52W High Breakout','blue','Stock closes at or above its historical 52W high. Momentum continuation — price discovery with no overhead resistance.'),
-        ('🛡️','High Confidence','violet','Volume-weighted confirmation: breakout bar volume > 1.5× 20D avg. Signals institutional participation, not retail noise.'),
+        ('🏔️','52W High Breakout','blue','Stock is within 10% of its prior 52W high, or is making a new 52W / 20-day closing high. Momentum continuation with little overhead resistance.'),
+        ('🛡️','High Confidence','violet','Trendline breakout on volume above 1.2× the 20-day average with RSI between 55 and 72: real participation without an overheated stock.'),
         ('📅','Weekly DT Break','amber','Descending trendline break on the weekly chart. Higher timeframe = more durable trend change, fewer false signals.'),
-        ('🔄','Weekly Reversal','indigo','Bullish reversal candlestick pattern (hammer, engulfing, etc.) on weekly timeframe at a key support level.'),
+        ('⭐','Score & Top 20','amber','Score (0-100) ranks setups by probability of continuing up: price breakout 15, RS-line + price breakout 20 (Very High 25), CRS above 0 15, within 5% of the 52W high 15, volume 1.5x+ 15 (1.2x+ 8), RSI 55-72 10, defensive strength 5. The page opens on the Top 20; click All to see everything.'),
+        ('📊','RS Confirmed (CRS)','violet','Comparative Relative Strength = stock ÷ Nifty 500. CRS % above 0 means the stock outperforms the index. RS Breakout = the RS line makes a new 60-day high or breaks its own descending trendline. When the price trendline breakout and the RS breakout happen together the signal is marked High + RS; with CRS above 0 as well it is Very High.'),
+        ('🛡️','Defensive Strength','sky','Down-Day α = average of (stock return minus index return) on the index\'s down days over the last 40 sessions. Positive means the stock falls less than the market or rises when it falls. Defensive = Down-Day α of at least +0.2 and a rising RS line (20 sessions). Most useful when the index is weak.'),
+        ('🔄','Weekly Reversal','indigo','Strict weekly reversal: prior decline of 20%+, a higher swing low, a weekly close above the swing high between the last two lows (structure break), close above a rising 10-week EMA, volume at least 1.2x the 10-week average and a strong close.'),
       ] %}
       {% for icon,title,color,desc in guides %}
       <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 p-4">
@@ -471,9 +438,21 @@ function copyTicker(btn, sym) {
 
 // ── Filter + Sort ──
 let activeFilter = 'all';
+const TOP_N = 20;
+const topSet = new Set();
 const rows = Array.from(document.querySelectorAll('.screener-row'));
 const noMsg = document.getElementById('noRowsMsg');
 const searchEl = document.getElementById('symSearch');
+
+function buildTop() {
+  topSet.clear();
+  Array.from(document.querySelectorAll('.screener-row'))
+    .map(r => ({r, s: parseFloat(r.dataset.score)}))
+    .filter(x => x.s >= 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, TOP_N).forEach(x => topSet.add(x.r));
+}
+buildTop();
 
 function applyFilters() {
   const q = (searchEl ? searchEl.value.trim().toUpperCase() : '');
@@ -484,11 +463,16 @@ function applyFilters() {
     else if (activeFilter === 'tl') pass = r.dataset.type === 'tl';
     else if (activeFilter === '52w') pass = r.dataset.type === '52w';
     else if (activeFilter === 'hc') pass = r.dataset.hc === 'true';
+    else if (activeFilter === 'rs') pass = r.dataset.rs === 'true';
+    else if (activeFilter === 'top') pass = topSet.has(r);
+    else if (activeFilter === 'def') pass = r.dataset.def === 'true';
     if (q) pass = pass && r.dataset.sym.includes(q);
     r.style.display = pass ? '' : 'none';
     if (pass) visible++;
   });
   if (noMsg) noMsg.classList.toggle('hidden', visible > 0);
+  const rc = document.getElementById('rowCount');
+  if (rc) rc.textContent = 'Showing ' + visible + ' of ' + rows.length;
 }
 
 function setFilter(f, btn) {
@@ -501,23 +485,61 @@ function setFilter(f, btn) {
 }
 
 if (searchEl) searchEl.addEventListener('input', applyFilters);
+if (topSet.size) {                      // default to the shortlist when scores exist (fresh scan)
+  activeFilter = 'top';
+  document.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('ts-chip-active'));
+  document.getElementById('topChip').classList.add('ts-chip-active');
+} else {
+  const tc = document.getElementById('topChip'); if (tc) tc.style.display = 'none';
+  document.getElementById('allChip').classList.add('ts-chip-active');
+}
+applyFilters();
 
-// ── Sort ──
-let sortCol = null, sortDir = 1;
-document.querySelectorAll('#dailyTable th[data-sort]').forEach(th => {
-  th.addEventListener('click', () => {
-    const col = th.dataset.sort, type = th.dataset.type;
-    sortDir = (sortCol === col) ? -sortDir : 1;
-    sortCol = col;
-    const tbody = document.getElementById('dailyTbody');
-    const sorted = rows.slice().sort((a,b) => {
-      let av = a.dataset[col], bv = b.dataset[col];
-      if (type === 'num') { av = parseFloat(av)||0; bv = parseFloat(bv)||0; }
-      return av < bv ? -sortDir : av > bv ? sortDir : 0;
+// ── Sort (every column of every results table) ──
+(function setupSorting() {
+  const style = document.createElement('style');
+  style.textContent = '.ts-sortable{cursor:pointer;user-select:none;white-space:nowrap}' +
+    '.ts-sortable:hover{color:#4f46e5}' +
+    '.ts-sortable::after{content:" \\2195";opacity:.35;font-size:8px}' +
+    '.ts-sortable[aria-sort=ascending]::after{content:" \\25B2";opacity:1}' +
+    '.ts-sortable[aria-sort=descending]::after{content:" \\25BC";opacity:1}';
+  document.head.appendChild(style);
+
+  function cellVal(td) {
+    if (!td) return {n: null, s: ''};
+    const raw = td.dataset.sv !== undefined ? td.dataset.sv : td.textContent.trim();
+    const n = parseFloat(String(raw).replace(/[₹$,%×#\s]/g, '').replace(/^\+/, ''));
+    return {n: (isNaN(n) || raw === '—') ? null : n, s: String(raw).toLowerCase()};
+  }
+  function wire(table) {
+    if (!table) return;
+    const tbody = table.tBodies[0];
+    const ths = Array.from(table.tHead.rows[0].cells);
+    ths.forEach((th, idx) => {
+      th.classList.add('ts-sortable');
+      th.addEventListener('click', () => {
+        const dir = th.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+        ths.forEach(o => o.removeAttribute('aria-sort'));
+        th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending');
+        const trs = Array.from(tbody.rows).filter(r => r.cells.length === ths.length);
+        const vals = trs.map(r => cellVal(r.cells[idx]));
+        const numeric = vals.every(x => x.n !== null || x.s === '—' || x.s === '');
+        const order = trs.map((r, i) => i).sort((i, j) => {
+          const a = vals[i], b = vals[j];
+          if (numeric) {
+            if (a.n === null && b.n === null) return 0;
+            if (a.n === null) return 1;       // blanks always last
+            if (b.n === null) return -1;
+            return (a.n - b.n) * dir;
+          }
+          return a.s.localeCompare(b.s) * dir;
+        });
+        order.forEach(i => tbody.appendChild(trs[i]));
+        if (typeof applyFilters === 'function' && table.id === 'dailyTable') applyFilters();
+      });
     });
-    sorted.forEach(r => tbody.appendChild(r));
-    applyFilters();
-  });
-});
+  }
+  ['dailyTable', 'weeklyDTBreak', 'weeklyReversal'].forEach(id => wire(document.getElementById(id)));
+})();
 </script>
 {% endblock %}

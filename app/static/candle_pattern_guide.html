@@ -27,6 +27,23 @@
   --candle-wick: #6e7681;
   --candle-doji: #8b949e;
   color-scheme: dark;
+  --bg:#0d1117;
+  --surface:#161b22;
+  --card:#1c2130;
+  --border:#21262d;
+  --border2:#30363d;
+  --text:#e6edf3;
+  --muted:#8b949e;
+  --bull:#3fb950;
+  --bear:#f85149;
+  --neutral:#d29922;
+  --cont:#58a6ff;
+  --candle-bull:#3fb950;
+  --candle-bear:#f85149;
+  --hero-bg:linear-gradient(180deg,#0d1117 0%,#131922 100%);
+  --code-bg:#0a0e14;
+  --text-2:#c9d1d9;
+  --shadow:rgba(0,0,0,0.3);
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -42,7 +59,7 @@ body {
 
 /* ── PAGE HEADER ── */
 .page-header {
-  background: linear-gradient(180deg, #0d1117 0%, #131922 100%);
+  background: var(--hero-bg);
   border-bottom: 1px solid var(--border2);
   padding: 36px 32px 28px;
 }
@@ -160,11 +177,11 @@ h1 {
 }
 .card:hover {
   border-color: var(--border2);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  box-shadow: 0 4px 20px var(--shadow);
 }
 
 .card-visual {
-  background: #0a0e14;
+  background: var(--code-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -243,7 +260,7 @@ h1 {
 }
 .info-val {
   font-size: 11.5px;
-  color: #c9d1d9;
+  color: var(--text-2);
   line-height: 1.4;
 }
 .info-val.g { color: var(--bull); }
@@ -270,7 +287,36 @@ h1 {
 @media (max-width: 440px) {
   .pattern-grid { grid-template-columns: 1fr; }
 }
+
+:root[data-theme="light"] {
+  --bg:#f8fafc;
+  --surface:#ffffff;
+  --card:#ffffff;
+  --border:#e2e8f0;
+  --border2:#cbd5e1;
+  --text:#1e293b;
+  --muted:#64748b;
+  --bull:#15803d;
+  --bear:#dc2626;
+  --neutral:#b45309;
+  --cont:#2563eb;
+  --candle-bull:#16a34a;
+  --candle-bear:#dc2626;
+  --hero-bg:linear-gradient(180deg,#eef2ff 0%,#f8fafc 100%);
+  --code-bg:#f1f5f9;
+  --text-2:#334155;
+  --shadow:rgba(15,23,42,0.08);
+  color-scheme: light;
+}
+[data-theme="light"] svg [stroke="#e6edf3"] { stroke:#334155; }
+[data-theme="light"] svg [stroke="#6e7681"] { stroke:#94a3b8; }
 </style>
+<script>
+/* follow the app's light/dark switch (same-origin localStorage, updated live) */
+(function(){function a(){var d=false;try{d=localStorage.getItem('darkMode')==='true';}catch(e){}
+document.documentElement.setAttribute('data-theme',d?'dark':'light');}
+a();window.addEventListener('storage',a);})();
+</script>
 </head>
 <body>
 
