@@ -146,3 +146,22 @@ Added copy-to-clipboard button for stock symbols in all tables
 ### Fixed
 - Rocket Stocks India scan: separate progress per market, errors shown on the page instead of leaving the button stuck, and no more landing on the US tab after an India scan
 - Navigation label showing "&amp;" for the Adaptive Volar & RS 4D Guide
+
+## [v2.2.0] - 2026-12-14
+### Added
+- Candlestick Screener confidence score (0-100) per setup: pattern quality, signal-bar volume, location (20-bar low/high or trend) and higher-timeframe agreement; new Score and Vol columns
+- Candlestick Screener now scans Daily, Weekly and Monthly in one run (weekly/monthly built from daily data, completed bars only); Weekly and Monthly tables below the daily table list confident setups only
+- Filter chips: Confident / All found / Bullish / Bearish on the daily table; All / Bullish / Bearish / Most confident (65+) / Higher-TF agrees on the Weekly and Monthly tables
+- Bearish setups get sell-below entry and mirrored SL/targets; CSV export covers all three tables with score, direction and reasons
+- Pattern Guide: "How the Screener Qualifies a Setup" section and a "Screener" rule row on every candlestick card
+
+### Changed
+- Pattern detection now needs the right prior trend (8 bars, 1.5x ATR) for reversals and ATR-scaled candle sizes; Engulfing, Piercing, Dark Cloud, Morning/Evening Star, Soldiers/Crows, Hammer-type patterns check proper candle geometry
+- Doji, Spinning Top and Inside Bar are neutral and no longer counted as bullish; Bull Flag and Pocket Pivot require an uptrend and are daily only
+- Timeframe selector removed (all three timeframes are always scanned); the page opens on the Confident list
+- Pattern Icon Reference and sector filters now apply to the Daily, Weekly and Monthly tables
+
+### Fixed
+- Candlestick Screener listed ~183 bullish stocks because patterns fired with no trend context and neutral-only stocks counted as bullish
+- Pattern icons for "Marubozu Bullish/Bearish", "Piercing Line", "Dark Cloud Cover" and "Spinning Top" now display
+- Rescan required: saved results from before this version lack the new fields

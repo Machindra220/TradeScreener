@@ -1,7 +1,7 @@
 ﻿{% extends 'base_authenticated.html' %}
 {% block title %}Trendline Breakouts — US{% endblock %}
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 py-8">
+<div class="max-w-screen-2xl mx-auto px-4 py-8">
 
   {# ── Header ── #}
   <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -139,8 +139,12 @@
   <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mb-10 overflow-hidden">
     <div class="px-5 py-4 border-b-2 border-slate-300 dark:border-slate-800 flex flex-wrap items-center gap-3">
       <h3 class="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-slate-300 mr-auto">Daily Signals</h3>
+      {# Symbol search #}
+      <span id="rowCount" class="text-[10px] font-black text-gray-500 dark:text-slate-400 tabular-nums"></span>
+      <input id="symSearch" type="text" placeholder="Search symbol…"
+        class="ts-input w-36 sm:w-44">
       {# Filter chips #}
-      <div class="flex flex-wrap gap-2" id="filterChips">
+      <div class="flex flex-wrap gap-2 w-full" id="filterChips">
         <button id="topChip" onclick="setFilter('top',this)" class="ts-chip filter-chip" title="The 20 highest-scoring setups (score shown in the Score column)">⭐ Top 20</button>
         <button id="allChip" onclick="setFilter('all',this)" class="ts-chip filter-chip">All ({{ n_both + n_tl + n_52w }})</button>
         <button onclick="setFilter('both',this)" class="ts-chip filter-chip">🔥 High Alpha ({{ n_both }})</button>
@@ -150,30 +154,25 @@
         <button onclick="setFilter('rs',this)" class="ts-chip filter-chip" title="Price breakout + RS-line breakout together">📊 RS Confirmed</button>
         <button onclick="setFilter('def',this)" class="ts-chip filter-chip" title="Down-day alpha of at least +0.2 and a rising RS line: holding up while the index falls">🛡️ Defensive</button>
       </div>
-      {# Symbol search #}
-      <span id="rowCount" class="text-[10px] font-black text-gray-500 dark:text-slate-400 tabular-nums"></span>
-      <input id="symSearch" type="text" placeholder="Search symbol…"
-        class="ts-input ml-auto w-28 sm:w-36">
     </div>
 
     <div class="ts-table-wrap">
       <table class="min-w-full text-xs" id="dailyTable">
         <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800">
           <tr>
-            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400 w-10">#</th>
-            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Symbol</th>
-            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Signal</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="0-100 shortlist score: price breakout, RS-line breakout, CRS above 0, near 52W high, volume, RSI zone, defensive strength.">Score</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Price</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">RSI</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Vol Ratio</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Down-day alpha: average (stock return - index return) on the index's down days over the last 40 sessions, in % points. Positive = holds up better than the market when it falls.">Down-Day α</th>
-            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Defensive: down-day alpha of at least +0.2 AND RS line rising over 20 sessions. Strength that shows up while the market is weak.">Defensive</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Comparative Relative Strength vs S&amp;P 500 (Mansfield): RS line vs its 200-bar average. Above 0 = outperforming the index.">CRS %</th>
-            <th class="px-4 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="CRS line breaking out: new 60-day high of the RS line or a break above its own descending trendline (last 5 bars).">RS Breakout</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">52W High</th>
-            <th class="px-4 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">% vs High</th>
-            <th class="px-4 py-2.5 text-center text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Very High = price breakout + RS-line breakout + CRS &gt; 0. High + RS = price breakout + RS-line breakout.">Confidence</th>
+            <th class="px-2.5 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400 w-10">#</th>
+            <th class="px-2.5 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Symbol</th>
+            <th class="px-2.5 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Signal</th>
+            <th class="px-2.5 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="0-100 shortlist score: price breakout, RS-line breakout, CRS above 0, near 52W high, volume, RSI zone, defensive strength.">Score</th>
+            <th class="px-2.5 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Price</th>
+            <th class="px-2.5 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">RSI</th>
+            <th class="px-2.5 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">Vol Ratio</th>
+            <th class="px-2.5 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Down-day alpha: average (stock return - index return) on the index's down days over the last 40 sessions, in % points. Positive = holds up better than the market when it falls.">Down α</th>
+            <th class="px-2.5 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Defensive: down-day alpha of at least +0.2 AND RS line rising over 20 sessions. Strength that shows up while the market is weak.">Defensive</th>
+            <th class="px-2.5 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Comparative Relative Strength vs S&amp;P 500 (Mansfield): RS line vs its 200-bar average. Above 0 = outperforming the index.">CRS %</th>
+            <th class="px-2.5 py-2.5 text-left text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="CRS line breaking out: new 60-day high of the RS line or a break above its own descending trendline (last 5 bars).">RS Breakout</th>
+            <th class="px-2.5 py-2.5 text-right text-[9px] font-black uppercase text-slate-600 dark:text-slate-400">% vs High</th>
+            <th class="px-2.5 py-2.5 text-center text-[9px] font-black uppercase text-slate-600 dark:text-slate-400" title="Very High = price breakout + RS-line breakout + CRS &gt; 0. High + RS = price breakout + RS-line breakout.">Confidence</th>
           </tr>
         </thead>
         <tbody id="dailyTbody" class="divide-y divide-gray-200 dark:divide-slate-800">
@@ -184,8 +183,8 @@
               data-type="{{ typ }}" data-hc="{{ 'true' if s.high_confidence else 'false' }}"
               data-score="{{ s.pick_score if s.pick_score is defined else -1 }}" data-rs="{{ 'true' if s.rs_confirmed else 'false' }}" data-def="{{ 'true' if s.defensive else 'false' }}"
               data-sym="{{ s.symbol }}">
-            <td class="px-4 py-3 text-gray-400 dark:text-slate-500 tabular-nums font-bold">#{{ s.rank }}</td>
-            <td class="px-4 py-3">
+            <td class="px-2.5 py-2.5 text-gray-400 dark:text-slate-500 tabular-nums font-bold">#{{ s.rank }}</td>
+            <td class="px-2.5 py-2.5">
               <div class="flex items-center gap-1.5">
                 <a target="_blank" href="/analytics-chart-us?symbol={{ s.symbol }}"
                    class="ts-sym">{{ s.symbol }}</a>
@@ -195,38 +194,37 @@
                 </button>
               </div>
             </td>
-            <td class="px-4 py-3">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase {{ badge_cls }}">{{ badge_txt }}</span>
+            <td class="px-2.5 py-2.5">
+              <span class="inline-flex items-center whitespace-nowrap gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase {{ badge_cls }}">{{ badge_txt }}</span>
             </td>
-            <td class="px-4 py-3 text-right tabular-nums font-black {{ 'text-emerald-600 dark:text-emerald-400' if (s.pick_score or 0) >= 70 else ('text-amber-600 dark:text-amber-400' if (s.pick_score or 0) >= 45 else 'text-gray-400 dark:text-slate-500') }}" data-sv="{{ s.pick_score if s.pick_score is defined else -1 }}">{{ s.pick_score if s.pick_score is defined else '—' }}</td>
-            <td class="px-4 py-3 text-right font-black tabular-nums text-gray-800 dark:text-slate-100">${{ "{:,.2f}".format(s.price) }}</td>
-            <td class="px-4 py-3 text-right tabular-nums">
+            <td class="px-2.5 py-2.5 text-right tabular-nums font-black {{ 'text-emerald-600 dark:text-emerald-400' if (s.pick_score or 0) >= 70 else ('text-amber-600 dark:text-amber-400' if (s.pick_score or 0) >= 45 else 'text-gray-400 dark:text-slate-500') }}" data-sv="{{ s.pick_score if s.pick_score is defined else -1 }}">{{ s.pick_score if s.pick_score is defined else '—' }}</td>
+            <td class="px-2.5 py-2.5 text-right font-black tabular-nums text-gray-800 dark:text-slate-100">${{ "{:,.2f}".format(s.price) }}</td>
+            <td class="px-2.5 py-2.5 text-right tabular-nums">
               <span class="px-1.5 py-0.5 rounded text-[9px] font-black {{ 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' if s.rsi >= 55 and s.rsi <= 75 else 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400' }}">{{ s.rsi }}</span>
             </td>
-            <td class="px-4 py-3 text-right tabular-nums font-black text-gray-700 dark:text-slate-300">{{ s.volume_ratio }}×</td>
+            <td class="px-2.5 py-2.5 text-right tabular-nums font-black text-gray-700 dark:text-slate-300">{{ s.volume_ratio }}×</td>
             {% set _da = s.down_alpha if (s.down_alpha is defined and s.down_alpha is not none) else none %}
-            <td class="px-4 py-3 text-right tabular-nums font-black {{ 'text-gray-300 dark:text-slate-600' if _da is none else ('text-emerald-600 dark:text-emerald-400' if _da > 0 else 'text-red-500 dark:text-red-400') }}" data-sv="{{ _da if _da is not none else -9999 }}">
+            <td class="px-2.5 py-2.5 text-right tabular-nums font-black {{ 'text-gray-300 dark:text-slate-600' if _da is none else ('text-emerald-600 dark:text-emerald-400' if _da > 0 else 'text-red-500 dark:text-red-400') }}" data-sv="{{ _da if _da is not none else -9999 }}">
               {% if _da is none %}—{% else %}{{ '%+.2f'|format(_da) }}%{% endif %}
             </td>
-            <td class="px-4 py-3" data-sv="{{ s.rs_chg_20 if (s.defensive and s.rs_chg_20 is not none) else -9999 }}">
-              {% if s.defensive %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-sky-100 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300" title="RS line {{ '%+.1f'|format(s.rs_chg_20) }}% over 20 sessions">🛡️ Defensive</span>
+            <td class="px-2.5 py-2.5" data-sv="{{ s.rs_chg_20 if (s.defensive and s.rs_chg_20 is not none) else -9999 }}">
+              {% if s.defensive %}<span class="inline-flex items-center whitespace-nowrap gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-sky-100 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300" title="RS line {{ '%+.1f'|format(s.rs_chg_20) }}% over 20 sessions">🛡️ Defensive</span>
               {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
             </td>
-            <td class="px-4 py-3 text-right tabular-nums font-black {{ 'text-gray-300 dark:text-slate-600' if _crs is none else ('text-emerald-600 dark:text-emerald-400' if _crs > 0 else 'text-red-500 dark:text-red-400') }}" data-sv="{{ _crs if _crs is not none else -9999 }}">
+            <td class="px-2.5 py-2.5 text-right tabular-nums font-black {{ 'text-gray-300 dark:text-slate-600' if _crs is none else ('text-emerald-600 dark:text-emerald-400' if _crs > 0 else 'text-red-500 dark:text-red-400') }}" data-sv="{{ _crs if _crs is not none else -9999 }}">
               {% if _crs is none %}—{% else %}{{ '%+.1f'|format(_crs) }}%{% endif %}
             </td>
-            <td class="px-4 py-3" data-sv="{{ 1 if s.rs_breakout else 0 }}">
-              {% if s.rs_break_type %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300">{{ '🚀' if s.rs_break_type == 'RS 60D High' else '↗' }} {{ s.rs_break_type }}</span>
+            <td class="px-2.5 py-2.5" data-sv="{{ 1 if s.rs_breakout else 0 }}">
+              {% if s.rs_break_type %}<span class="inline-flex items-center whitespace-nowrap gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300">{{ '🚀' if s.rs_break_type == 'RS 60D High' else '↗' }} {{ s.rs_break_type }}</span>
               {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
             </td>
-            <td class="px-4 py-3 text-right tabular-nums text-gray-400 dark:text-slate-500">{% if s.past_52w_high %}${{ "{:,.2f}".format(s.past_52w_high) }}{% else %}—{% endif %}</td>
-            <td class="px-4 py-3 text-right tabular-nums font-bold {% if s.past_52w_high and s.price >= s.past_52w_high %}text-emerald-600 dark:text-emerald-400{% else %}text-gray-500 dark:text-slate-400{% endif %}">
+            <td class="px-2.5 py-2.5 text-right tabular-nums font-bold {% if s.past_52w_high and s.price >= s.past_52w_high %}text-emerald-600 dark:text-emerald-400{% else %}text-gray-500 dark:text-slate-400{% endif %}">
               {% if s.past_52w_high %}{{ ((s.price - s.past_52w_high) / s.past_52w_high * 100)|round(1) }}%{% else %}—{% endif %}
             </td>
-            <td class="px-4 py-3 text-center" data-sv="{{ _score }}">
-              {% if s.very_high %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-600 text-white animate-pulse">🛡️ Very High · RS</span>
-              {% elif s.rs_confirmed %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">⭐ High + RS</span>
-              {% elif s.high_confidence %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-600 text-white">🛡️ Confirmed</span>
+            <td class="px-2.5 py-2.5 text-center" data-sv="{{ _score }}">
+              {% if s.very_high %}<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-600 text-white animate-pulse">🛡️ Very High · RS</span>
+              {% elif s.rs_confirmed %}<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">⭐ High + RS</span>
+              {% elif s.high_confidence %}<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-600 text-white">🛡️ Confirmed</span>
               {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
             </td>
           </tr>
@@ -235,7 +233,7 @@
           {% for s in tl_stocks %}{{ daily_row(s, 'tl', 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', '📈 Trendline') }}{% endfor %}
           {% for s in high_52w_stocks %}{{ daily_row(s, '52w', 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300', '🏔️ 52W High') }}{% endfor %}
           {% if not both_stocks and not tl_stocks and not high_52w_stocks %}
-          <tr><td colspan="14" class="ts-empty">No daily signals found. Run a scan to populate results.</td></tr>
+          <tr><td colspan="13" class="ts-empty">No daily signals found. Run a scan to populate results.</td></tr>
           {% endif %}
         </tbody>
       </table>
@@ -294,11 +292,11 @@
             <td class="px-4 py-2.5 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400 font-black' if s.rsi >= 60 else ('text-red-500 font-black' if s.rsi <= 40 else 'text-gray-600 dark:text-slate-300') }}">{{ s.rsi }}</td>
             <td class="px-4 py-2.5 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400 font-black' if s.volume_ratio >= 2.0 else ('text-amber-500 font-bold' if s.volume_ratio >= 1.5 else 'text-gray-500 dark:text-slate-400') }}">{{ s.volume_ratio }}×</td>
             <td class="px-4 py-2.5 flex flex-wrap gap-1">
-              {% if s.has_dtbreak %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300">↗ DT Break</span>{% endif %}
-              {% if s.has_reversal %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">{{ s.reversal_pattern }}</span>{% endif %}
+              {% if s.has_dtbreak %}<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[8px] font-black bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300">↗ DT Break</span>{% endif %}
+              {% if s.has_reversal %}<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[8px] font-black bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">{{ s.reversal_pattern }}</span>{% endif %}
             </td>
             <td class="px-4 py-2.5 text-center">
-              {% if s.high_confidence %}<span class="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">⭐ High</span>
+              {% if s.high_confidence %}<span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">⭐ High</span>
               {% else %}<span class="text-gray-300 dark:text-slate-600">—</span>{% endif %}
             </td>
           </tr>

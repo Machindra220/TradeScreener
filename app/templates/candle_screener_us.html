@@ -1,8 +1,13 @@
-﻿{% extends "base_authenticated.html" %}
+﻿﻿﻿﻿{% extends "base_authenticated.html" %}
 {% block title %}🕯️ Candlestick Screener — US{% endblock %}
 {% block content %}
+{% set CUR = '$' %}{% set CHART_PRE = '/analytics-chart-us?symbol=' %}{% set CHART_SUF = '' %}{% set WL_TITLE = 'Add to US Watchlist' %}
 <style>
   .tabular-nums { font-variant-numeric: tabular-nums; }
+  .tfc[data-active="true"] { background: #4f46e5 !important; color: #fff !important; border-color: #4f46e5 !important; }
+  .tfc.tfc-bull[data-active="true"] { background: #059669 !important; border-color: #059669 !important; }
+  .tfc.tfc-bear[data-active="true"] { background: #dc2626 !important; border-color: #dc2626 !important; }
+  .tfc.tfc-strong[data-active="true"] { background: #d97706 !important; border-color: #d97706 !important; }
   .filter-bull[data-active="true"] { background: #059669 !important; color: #fff !important; border-color: #059669 !important; }
   .filter-bear[data-active="true"] { background: #dc2626 !important; color: #fff !important; border-color: #dc2626 !important; }
   .filter-multi[data-active="true"] { background: #7c3aed !important; color: #fff !important; border-color: #7c3aed !important; }
@@ -22,7 +27,92 @@
   .pat-icon:hover::after { opacity: 1; }
 </style>
 
-<div class="max-w-7xl mx-auto px-4 py-8">
+{% macro candle_table(rows, tid, cur, chart_pre, chart_suf, wl_title) %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mb-6 ts-table-wrap ts-compact">
+  <table id="{{ tid }}" data-no-row-counter class="candle-table min-w-full text-left text-xs">
+    <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
+      <tr>
+        <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]" data-sort="rank" data-type="num"># <span class="sort-arrow">▲</span></th>
+        <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]" data-sort="sym" data-type="text">Symbol <span class="sort-arrow"></span></th>
+        <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]" data-sort="sector" data-type="text">Sector <span class="sort-arrow"></span></th>
+        <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px] text-right" data-sort="price" data-type="num">Price ({{ cur }}) <span class="sort-arrow"></span></th>
+        <th class="px-3 py-3 font-bold uppercase text-indigo-500 dark:text-indigo-400 text-[10px] text-right" title="Bullish: buy above the signal candle's high (+0.2%). Bearish: sell below its low (-0.2%).">Entry ({{ cur }})</th>
+        <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px] text-right" data-sort="chg" data-type="num">Chg % <span class="sort-arrow"></span></th>
+        <th class="px-3 py-3 font-bold uppercase text-amber-500 dark:text-amber-400 text-[10px] text-center" data-sort="score" data-type="num" title="0-100 confidence: pattern quality + volume + location + higher-timeframe agreement">Score <span class="sort-arrow"></span></th>
+        <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]">Pattern</th>
+        <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px] text-right" data-sort="vol" data-type="num" title="Signal-bar volume vs its 20-bar average">Vol <span class="sort-arrow"></span></th>
+        <th class="px-3 py-3 font-bold uppercase text-red-400 dark:text-red-500 text-[10px] text-right" data-sort="sl" data-type="num" title="Stop = entry -/+ 1 x ATR(14)">SL <span class="sort-arrow"></span></th>
+        <th class="px-3 py-3 font-bold uppercase text-emerald-500 dark:text-emerald-400 text-[10px] text-right" data-sort="t1" data-type="num" title="Target 1 = 1.5 x ATR">T1 <span class="sort-arrow"></span></th>
+        <th class="px-3 py-3 font-bold uppercase text-emerald-600 dark:text-emerald-300 text-[10px] text-right" data-sort="t2" data-type="num" title="Target 2 = 3 x ATR">T2 <span class="sort-arrow"></span></th>
+        <th class="px-3 py-3 font-bold uppercase text-violet-500 dark:text-violet-400 text-[10px] text-right" data-sort="rs" data-type="num">RS <span class="sort-arrow"></span></th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
+      {% for s in rows %}
+      {% set dr = s.direction | default(0) %}
+      <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 group"
+          data-rank="{{ s.rank }}" data-sym="{{ s.symbol | lower }}" data-sector="{{ s.sector }}"
+          data-price="{{ s.price }}" data-chg="{{ s.pct_chg | default(0) }}"
+          data-score="{{ s.score | default(0) }}" data-vol="{{ s.vol_ratio | default(0) }}"
+          data-bull="{{ s.bullish_count }}" data-bear="{{ s.bearish_count }}"
+          data-total="{{ s.bullish_count + s.bearish_count + (s.neutral_count | default(0)) }}"
+          data-conf="{{ '1' if s.confident else '0' }}" data-agree="{{ '1' if 'agree' in (s.why | default('')) else '0' }}" data-dir="{{ dr }}"
+          data-sl="{{ s.sl | default('') }}" data-t1="{{ s.t1 | default('') }}" data-t2="{{ s.t2 | default('') }}"
+          data-rs="" data-trend="{{ 'true' if s.trend_up else 'false' }}" data-cont="{{ 'true' if s.is_continuation else 'false' }}"
+          data-patterns="{{ s.patterns | map(attribute='name') | join(',') }}" data-symbol="{{ s.symbol }}">
+        <td class="px-3 py-2.5 text-gray-400 dark:text-slate-500 font-bold tabular-nums text-[10px]">{{ s.rank }}</td>
+        <td class="px-3 py-2.5">
+          <div class="flex items-center gap-1.5">
+            {% if dr == 1 %}<span class="text-[11px] font-black text-emerald-500 leading-none" title="Bullish setup">▲</span>
+            {% elif dr == -1 %}<span class="text-[11px] font-black text-red-500 leading-none" title="Bearish setup">▼</span>
+            {% else %}<span class="text-[11px] font-black text-gray-400 leading-none" title="Neutral: no directional signal">●</span>{% endif %}
+            <a href="{{ chart_pre }}{{ s.symbol }}{{ chart_suf }}" target="_blank" class="ts-sym text-sm" title="Open chart">{{ s.symbol }}</a>
+            <button type="button" onclick="copyTicker(this, '{{ s.symbol }}')" class="ts-copy" title="Copy ticker">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+            </button>
+            <button type="button" onclick="addToWatchlist(this, '{{ s.symbol }}', {{ s.price }})"
+                    class="p-1 text-slate-400 hover:text-amber-500 rounded transition opacity-0 group-hover:opacity-100" title="{{ wl_title }}">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"></path></svg>
+            </button>
+          </div>
+        </td>
+        <td class="px-3 py-2.5">{{ sector_badge(s.sector) }}</td>
+        <td class="px-3 py-2.5 text-right font-bold tabular-nums text-gray-900 dark:text-slate-100">{{ cur }}{{ "%.2f" | format(s.price) }}</td>
+        <td class="px-3 py-2.5 text-right font-bold tabular-nums text-indigo-600 dark:text-indigo-400 text-[10px]">{% if s.entry and dr != 0 %}{{ cur }}{{ "%.2f"|format(s.entry) }}{% else %}—{% endif %}</td>
+        <td class="px-3 py-2.5 text-right font-bold tabular-nums {% if (s.pct_chg | default(0)) > 0 %}text-emerald-600 dark:text-emerald-400{% elif (s.pct_chg | default(0)) < 0 %}text-red-500 dark:text-red-400{% else %}text-gray-500{% endif %}">
+          {% if (s.pct_chg | default(0)) > 0 %}+{% endif %}{{ "%.1f" | format(s.pct_chg | default(0)) }}%
+        </td>
+        <td class="px-3 py-2.5 text-center" title="{{ s.why | default('') }}">
+          {% if s.score %}
+          <span class="inline-block whitespace-nowrap px-2 py-0.5 rounded-full font-black text-[10px] tabular-nums {% if s.score >= 70 %}bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300{% elif s.score >= 50 %}bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300{% else %}bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400{% endif %}">{{ s.score }}</span>
+          {% else %}<span class="text-gray-300 dark:text-slate-700">—</span>{% endif %}
+        </td>
+        <td class="px-3 py-2.5">
+          <div class="flex flex-wrap gap-1 items-center">
+            {% for pat in s.patterns %}
+              <span class="pat-icon" data-tip="{{ pat.name }}" data-signal="{{ pat.signal }}"><span class="pat-svg-placeholder" data-name="{{ pat.name }}" data-signal="{{ pat.signal }}"></span></span>
+            {% endfor %}
+            <span class="text-[9px] font-bold text-gray-600 dark:text-slate-300 ml-1">{{ s.patterns | selectattr('signal', 'ne', 0) | map(attribute='name') | first | default(s.patterns[0].name if s.patterns else '') }}</span>
+          </div>
+          {% if s.why %}<div class="text-[9px] text-gray-400 dark:text-slate-500 mt-0.5 max-w-[240px] leading-tight">{{ s.why }}</div>{% endif %}
+        </td>
+        <td class="px-3 py-2.5 text-right tabular-nums text-[10px] {% if (s.vol_ratio | default(0)) >= 1.5 %}text-emerald-600 dark:text-emerald-400 font-bold{% else %}text-gray-500 dark:text-slate-400{% endif %}">{% if s.vol_ratio is defined %}{{ "%.1f"|format(s.vol_ratio) }}×{% else %}—{% endif %}</td>
+        {% if s.sl and dr != 0 %}
+        <td class="px-3 py-2.5 text-right tabular-nums font-bold text-red-500 dark:text-red-400 text-[10px]">{{ cur }}{{ "%.2f"|format(s.sl) }}</td>
+        <td class="px-3 py-2.5 text-right tabular-nums font-bold text-emerald-600 dark:text-emerald-400 text-[10px]">{{ cur }}{{ "%.2f"|format(s.t1) }}</td>
+        <td class="px-3 py-2.5 text-right tabular-nums font-bold text-emerald-700 dark:text-emerald-300 text-[10px]">{{ cur }}{{ "%.2f"|format(s.t2) }}</td>
+        {% else %}
+        <td class="px-3 py-2.5 text-gray-300 dark:text-slate-700 text-[10px]" colspan="3">—</td>
+        {% endif %}
+        <td class="px-3 py-2.5 text-right tabular-nums text-[10px] rs-cell" data-sym="{{ s.symbol }}"><span class="text-gray-300 dark:text-slate-700">…</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+<div class="max-w-screen-2xl mx-auto px-4 py-8">
 
   <!-- Header -->
   <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
@@ -36,14 +126,14 @@
       </div>
       <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase tracking-widest flex flex-wrap gap-x-2 gap-y-1">
         <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last_time | default('Never') }}</span></span>
-        {% if tf_label %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Timeframe: <span class="text-indigo-400">{{ tf_label }}</span></span>{% endif %}
+        <span class="text-gray-300 dark:text-slate-700">|</span><span>Timeframes: <span class="text-indigo-400">Daily · Weekly · Monthly</span></span>
         <span class="text-gray-300 dark:text-slate-700">|</span>
         <span>Source: {{ source_name|default('None') }}</span>
         {% if price_data_asof %}<span class="text-gray-300 dark:text-slate-700">|</span><span>Price Data: <span class="text-emerald-500">{{ price_data_asof }}</span></span>{% endif %}
         <span class="text-gray-300 dark:text-slate-700">|</span>
         <span>💾 <span class="text-emerald-500">{{ cache_hits|default(0) }} hits</span> · <span class="{{ 'text-amber-500' if yf_fetches else 'text-gray-400 dark:text-slate-600' }}">{{ yf_fetches|default(0) }} fetched</span></span>
         {% if scanned_count %}<span class="text-gray-300 dark:text-slate-700">|</span>
-        <span>Scanned <span class="text-indigo-400">{{ scanned_count }}</span> → <span class="font-black text-emerald-500">{{ passed_count }} matched</span>{% if illiquid_count %} · <span class="text-orange-400">{{ illiquid_count }} illiquid</span>{% endif %}</span>{% endif %}
+        <span>Scanned <span class="text-indigo-400">{{ scanned_count }}</span> → <span class="font-black text-emerald-500">{{ confident_count }} confident of {{ found_count|default(passed_count) }} patterns</span>{% if illiquid_count %} · <span class="text-orange-400">{{ illiquid_count }} illiquid</span>{% endif %}</span>{% endif %}
       </p>
     </div>
     <div class="shrink-0 flex items-center gap-2 flex-wrap">
@@ -63,23 +153,6 @@
   <!-- Scan Form -->
   <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mb-6 space-y-4">
 
-    <!-- Timeframe Selector -->
-    <div>
-      <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider block mb-2">Timeframe</span>
-      <div class="flex gap-2 flex-wrap" id="tf-buttons">
-        {% for key, tf in timeframes.items() %}
-        <button type="button"
-                class="ts-chip tf-btn"
-                data-tf="{{ key }}"
-                data-active="{{ 'true' if key == last_tf else 'false' }}"
-                onclick="selectTf('{{ key }}', this)">
-          {{ tf.label }}
-        </button>
-        {% endfor %}
-      </div>
-      <input type="hidden" id="selectedTf" value="{{ last_tf }}">
-    </div>
-
     {% if not is_default_source %}
     <form id="clearSourceFormCandle" method="POST" action="{{ url_for('candle.candle_clear_source', market='US') }}" class="hidden">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -87,7 +160,6 @@
     {% endif %}
     <form id="scanForm" enctype="multipart/form-data" class="space-y-4">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="timeframe" id="tfInput" value="{{ last_tf }}">
       <input type="hidden" id="useDefaultCandle" name="use_default" value="0">
 
       <!-- Universe + CSV -->
@@ -196,15 +268,15 @@
   </div>
   {% endif %}
 
-  <!-- Filter Chips + Search -->
-  <div class="flex flex-wrap items-center gap-2 mb-4">
-    <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider">Filter:</span>
-    <button class="ts-chip filter-chip"
-            data-active="true" onclick="setFilter('all', this)">All ({{ stocks|length }})</button>
+  <!-- Daily table: filter chips + search -->
+  <div class="flex flex-wrap items-center gap-2 mb-3">
+    <h3 class="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-slate-300 mr-2">📅 Daily Setups</h3>
+    <button id="confChip" class="ts-chip filter-chip" data-active="false" onclick="setFilter('conf', this)" title="Directional setups with a confidence score above the cut-off">⭐ Confident ({{ confident_count }})</button>
+    <button id="allChipC" class="ts-chip filter-chip" data-active="false" onclick="setFilter('all', this)">All found ({{ stocks|length }})</button>
     <button class="filter-bull px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 transition"
-            data-active="false" onclick="setFilter('bull', this)">▲ Bullish Patterns</button>
+            data-active="false" onclick="setFilter('bull', this)">▲ Bullish</button>
     <button class="filter-bear px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 transition"
-            data-active="false" onclick="setFilter('bear', this)">▼ Bearish Patterns</button>
+            data-active="false" onclick="setFilter('bear', this)">▼ Bearish</button>
     <button class="filter-multi px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-purple-200 dark:border-purple-800 text-purple-600 dark:text-purple-400 transition"
             data-active="false" onclick="setFilter('multi', this)">◈ 2+ Patterns</button>
     <button class="filter-trend px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400 transition"
@@ -214,142 +286,20 @@
     <button id="sectorChip" class="hidden text-[9px] font-black uppercase px-3 py-1.5 rounded-full bg-indigo-600 text-white border border-indigo-600 transition" onclick="clearSectorFilter()">
       🏢 <span id="sectorLabel">—</span> ✕
     </button>
-    <input id="symSearch" type="text" placeholder="🔎 Symbol…"
-           class="ts-input w-28 ml-1"
-           oninput="applyFilters()">
-    <span class="text-[9px] text-gray-400 dark:text-slate-500 font-bold ml-1">Showing <span id="visCount">{{ stocks|length }}</span></span>
+    <input id="symSearch" type="text" placeholder="🔎 Symbol…" class="ts-input w-28 ml-1" oninput="applyFilters()">
+    <span class="text-[9px] text-gray-400 dark:text-slate-500 font-bold ml-1">Showing <span id="visCount">{{ stocks|length }}</span> of {{ stocks|length }}</span>
   </div>
 
   <!-- Results Table -->
   {% if stocks %}
   {% if stocks[0].bar_date %}
   <div class="flex items-center gap-1.5 mb-2">
-    <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider">Bar Date:</span>
+    <span class="text-[9px] font-black uppercase text-gray-400 dark:text-slate-500 tracking-wider">Daily bar:</span>
     <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 font-mono text-[9px] font-bold border border-gray-200 dark:border-slate-700">{{ stocks[0].bar_date }}</span>
-    <span class="text-[9px] text-gray-400 dark:text-slate-600 italic">(last closed candle, same for all)</span>
+    <span class="text-[9px] text-gray-400 dark:text-slate-600 italic">(last closed candle)</span>
   </div>
   {% endif %}
-  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm mb-8 ts-table-wrap ts-compact">
-    <table id="screenerTable" class="min-w-full text-left text-xs">
-      <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
-        <tr>
-          <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]" data-sort="rank" data-type="num"># <span class="sort-arrow">▲</span></th>
-          <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]" data-sort="sym" data-type="text">Symbol <span class="sort-arrow"></span></th>
-          <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]" data-sort="sector" data-type="text">Sector <span class="sort-arrow"></span></th>
-          <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px] text-right tabular-nums" data-sort="price" data-type="num">Price ($) <span class="sort-arrow"></span></th>
-          <th class="px-4 py-3 font-bold uppercase text-indigo-500 dark:text-indigo-400 text-[10px] text-right tabular-nums" title="Breakout entry = candle high + 0.2%">Entry ($)</th>
-          <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px] text-right tabular-nums" data-sort="chg" data-type="num">Chg % <span class="sort-arrow"></span></th>
-          <th class="px-4 py-3 font-bold uppercase text-emerald-500 dark:text-emerald-400 text-[10px]" data-sort="bull" data-type="num">▲ Bull <span class="sort-arrow"></span></th>
-          <th class="px-4 py-3 font-bold uppercase text-red-500 dark:text-red-400 text-[10px]" data-sort="bear" data-type="num">▼ Bear <span class="sort-arrow"></span></th>
-          <th class="px-4 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 text-[10px]">Patterns Fired <span class="sort-arrow"></span></th>
-          <th class="px-4 py-3 font-bold uppercase text-red-400 dark:text-red-500 text-[10px]" data-sort="sl" data-type="num">SL <span class="sort-arrow"></span></th>
-          <th class="px-4 py-3 font-bold uppercase text-emerald-500 dark:text-emerald-400 text-[10px]" data-sort="t1" data-type="num">T1 (+1.5R) <span class="sort-arrow"></span></th>
-          <th class="px-4 py-3 font-bold uppercase text-emerald-600 dark:text-emerald-300 text-[10px]" data-sort="t2" data-type="num">T2 (+3R) <span class="sort-arrow"></span></th>
-          <th class="px-4 py-3 font-bold uppercase text-indigo-400 dark:text-indigo-400 text-[10px]" data-sort="move" data-type="num">Move to T1 <span class="sort-arrow"></span></th>
-          <th class="px-4 py-3 font-bold uppercase text-violet-500 dark:text-violet-400 text-[10px]" data-sort="rs" data-type="num">RS vs S&P 500 <span class="sort-arrow"></span></th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
-        {% for s in stocks %}
-        <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20 group"
-            data-rank="{{ s.rank }}"
-            data-sym="{{ s.symbol | lower }}"
-            data-sector="{{ s.sector }}"
-            data-price="{{ s.price }}"
-            data-chg="{{ s.pct_chg | default(0) }}"
-            data-bull="{{ s.bullish_count }}"
-            data-bear="{{ s.bearish_count }}"
-            data-total="{{ s.bullish_count + s.bearish_count + (s.neutral_count | default(0)) }}"
-            data-sl="{{ s.sl | default('') }}"
-            data-t1="{{ s.t1 | default('') }}"
-            data-t2="{{ s.t2 | default('') }}"
-            data-move="{{ s.move_t1_pct | default('') }}"
-            data-rs=""
-            data-trend="{{ 'true' if s.trend_up else 'false' }}"
-            data-cont="{{ 'true' if s.is_continuation else 'false' }}"
-            data-patterns="{{ s.patterns | map(attribute='name') | join(',') }}"
-            data-symbol="{{ s.symbol }}">
-          <td class="px-4 py-3 text-gray-400 dark:text-slate-500 font-bold tabular-nums text-[10px]">{{ s.rank }}</td>
-          <td class="px-4 py-3">
-            <div class="flex items-center gap-1.5">
-              {% if s.direction | default(1) == 1 %}
-                <span class="text-[11px] font-black text-emerald-500 leading-none" title="Bullish Signal">▲</span>
-              {% else %}
-                <span class="text-[11px] font-black text-red-500 leading-none" title="Bearish Signal">▼</span>
-              {% endif %}
-              <a href="/analytics-chart-us?symbol={{ s.symbol }}" target="_blank"
-                 class="ts-sym text-sm" title="Open chart">{{ s.symbol }}</a>
-              <button type="button" onclick="copyTicker(this, '{{ s.symbol }}')"
-                      class="ts-copy" title="Copy ticker">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
-              </button>
-              <button type="button" onclick="addToWatchlist(this, '{{ s.symbol }}', {{ s.price }})"
-                      class="p-1 text-slate-400 hover:text-amber-500 rounded transition opacity-0 group-hover:opacity-100" title="Add to US Watchlist">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"></path></svg>
-              </button>
-            </div>
-          </td>
-          <td class="px-3 py-2">{{ sector_badge(s.sector) }}</td>
-          <td class="px-4 py-3 text-right font-bold tabular-nums text-gray-900 dark:text-slate-100">${{ "%.2f" | format(s.price) }}</td>
-          <td class="px-4 py-3 text-right font-bold tabular-nums text-indigo-600 dark:text-indigo-400 text-[10px]"
-              title="Buy above this level (high + 0.2%)">
-            {% if s.entry %}${{ "%.2f"|format(s.entry) }}{% else %}—{% endif %}
-          </td>
-          <td class="px-4 py-3 text-right font-bold tabular-nums
-              {% if (s.pct_chg | default(0)) > 0 %}text-emerald-600 dark:text-emerald-400
-              {% elif (s.pct_chg | default(0)) < 0 %}text-red-500 dark:text-red-400
-              {% else %}text-gray-500{% endif %}">
-            {% if (s.pct_chg | default(0)) > 0 %}+{% endif %}{{ "%.1f" | format(s.pct_chg | default(0)) }}%
-          </td>
-          <td class="px-4 py-3 text-center">
-            {% if s.bullish_count > 0 %}
-            <span class="inline-block px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-black text-[10px]">{{ s.bullish_count }}</span>
-            {% else %}<span class="text-gray-300 dark:text-slate-700">—</span>{% endif %}
-          </td>
-          <td class="px-4 py-3 text-center">
-            {% if s.bearish_count > 0 %}
-            <span class="inline-block px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-300 font-black text-[10px]">{{ s.bearish_count }}</span>
-            {% else %}<span class="text-gray-300 dark:text-slate-700">—</span>{% endif %}
-          </td>
-          <td class="px-3 py-3">
-            <div class="flex flex-wrap gap-1 items-center">
-              {% for pat in s.patterns %}
-                <span class="pat-icon" data-tip="{{ pat.name }}" data-signal="{{ pat.signal }}">
-                  <span class="pat-svg-placeholder" data-name="{{ pat.name }}" data-signal="{{ pat.signal }}"></span>
-                </span>
-              {% endfor %}
-            </div>
-          </td>
-          {% if s.sl %}
-          <td class="px-4 py-3 text-right tabular-nums font-bold text-red-500 dark:text-red-400 text-[10px]"
-              title="Stop Loss = Entry − 1×ATR(14)">
-            ${{ "%.2f"|format(s.sl) }}
-          </td>
-          <td class="px-4 py-3 text-right tabular-nums font-bold text-emerald-600 dark:text-emerald-400 text-[10px]"
-              title="Target 1 = Entry + 1.5×ATR(14)">
-            ${{ "%.2f"|format(s.t1) }}
-          </td>
-          <td class="px-4 py-3 text-right tabular-nums font-bold text-emerald-700 dark:text-emerald-300 text-[10px]"
-              title="Target 2 = Entry + 3×ATR(14)">
-            ${{ "%.2f"|format(s.t2) }}
-          </td>
-          <td class="px-4 py-3 text-right tabular-nums text-[10px]">
-            <span class="font-black {% if s.direction|default(1) == 1 %}text-emerald-600 dark:text-emerald-400{% else %}text-red-500 dark:text-red-400{% endif %}">
-              {% if s.direction|default(1) == 1 %}+{% else %}−{% endif %}${{ "%.2f"|format(s.move_t1) }}
-            </span>
-            <span class="text-gray-400 dark:text-slate-500 ml-0.5">{{ "%.1f"|format(s.move_t1_pct) }}%</span>
-          </td>
-          {% else %}
-          <td class="px-4 py-3 text-gray-300 dark:text-slate-700 text-[10px]" colspan="3">—</td>
-          {% endif %}
-          <td class="px-4 py-3 text-right tabular-nums text-[10px]" id="rs-{{ s.symbol }}">
-            <span class="text-gray-300 dark:text-slate-700">…</span>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {{ candle_table(stocks, 'screenerTable', CUR, CHART_PRE, CHART_SUF, WL_TITLE) }}
   {% elif last_time %}
   <div class="text-center py-16 text-gray-400 dark:text-slate-600">
     <div class="text-4xl mb-3">📭</div>
@@ -359,9 +309,47 @@
   {% else %}
   <div class="text-center py-16 text-gray-400 dark:text-slate-600">
     <div class="text-5xl mb-3">🕯️</div>
-    <div class="text-sm font-bold">Select a timeframe &amp; patterns, then run the scan.</div>
+    <div class="text-sm font-bold">Select the patterns, then run the scan: it covers Daily, Weekly and Monthly in one go.</div>
     <div class="text-xs mt-1">Patterns are detected on the last <em>closed</em> candle.</div>
   </div>
+  {% endif %}
+
+  {% if last_time %}
+  <!-- Weekly setups -->
+  <div class="flex flex-wrap items-center gap-2 mb-1 mt-2">
+    <h3 class="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-slate-300">📆 Weekly Setups</h3>
+    <span class="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[9px] font-black border border-indigo-100 dark:border-indigo-500/20">{{ weekly_stocks|length }} confident</span>
+    {% if weekly_stocks %}<span class="text-[9px] text-gray-400 dark:text-slate-600 italic">last closed weekly candle: {{ weekly_stocks[0].bar_date }}</span>{% endif %}
+  </div>
+  <p class="text-[10px] text-gray-400 dark:text-slate-500 mb-3">Patterns formed on the weekly chart. Slower, more reliable signals: only setups scoring {{ conf_min.weekly }}+ are listed.</p>
+  {% if weekly_stocks %}
+  <div class="flex flex-wrap items-center gap-2 mb-3" data-tf-group="weeklyTable">
+    <button class="tfc px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 transition" data-active="true" onclick="tfFilter('weeklyTable','all',this)">All ({{ weekly_stocks|length }})</button>
+    <button class="tfc tfc-bull px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 transition" data-active="false" onclick="tfFilter('weeklyTable','bull',this)">▲ Bullish ({{ weekly_stocks|selectattr('direction','equalto',1)|list|length }})</button>
+    <button class="tfc tfc-bear px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 transition" data-active="false" onclick="tfFilter('weeklyTable','bear',this)">▼ Bearish ({{ weekly_stocks|selectattr('direction','equalto',-1)|list|length }})</button>
+    <button class="tfc tfc-strong px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 transition" data-active="false" onclick="tfFilter('weeklyTable','strong',this)" title="Score 65 or higher">🔥 Most confident ({{ weekly_stocks|selectattr('score','ge',65)|list|length }})</button>
+    <button class="tfc px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400 transition" data-active="false" onclick="tfFilter('weeklyTable','agree',this)" title="Same direction confirmed on a longer timeframe">✔ Higher-TF agrees</button>
+  </div>
+  {{ candle_table(weekly_stocks, 'weeklyTable', CUR, CHART_PRE, CHART_SUF, WL_TITLE) }}
+  {% else %}<div class="mb-8 px-4 py-6 rounded-2xl border border-dashed border-gray-200 dark:border-slate-700 text-center text-xs text-gray-400 dark:text-slate-500">No confident weekly setups right now. Run a scan after the weekly close.</div>{% endif %}
+
+  <!-- Monthly setups -->
+  <div class="flex flex-wrap items-center gap-2 mb-1 mt-2">
+    <h3 class="text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-slate-300">🗓️ Monthly Setups</h3>
+    <span class="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[9px] font-black border border-indigo-100 dark:border-indigo-500/20">{{ monthly_stocks|length }} confident</span>
+    {% if monthly_stocks %}<span class="text-[9px] text-gray-400 dark:text-slate-600 italic">last closed monthly candle: {{ monthly_stocks[0].bar_date }}</span>{% endif %}
+  </div>
+  <p class="text-[10px] text-gray-400 dark:text-slate-500 mb-3">Patterns formed on the monthly chart: major turning points. Only setups scoring {{ conf_min.monthly }}+ are listed; expect few.</p>
+  {% if monthly_stocks %}
+  <div class="flex flex-wrap items-center gap-2 mb-3" data-tf-group="monthlyTable">
+    <button class="tfc px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 transition" data-active="true" onclick="tfFilter('monthlyTable','all',this)">All ({{ monthly_stocks|length }})</button>
+    <button class="tfc tfc-bull px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 transition" data-active="false" onclick="tfFilter('monthlyTable','bull',this)">▲ Bullish ({{ monthly_stocks|selectattr('direction','equalto',1)|list|length }})</button>
+    <button class="tfc tfc-bear px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 transition" data-active="false" onclick="tfFilter('monthlyTable','bear',this)">▼ Bearish ({{ monthly_stocks|selectattr('direction','equalto',-1)|list|length }})</button>
+    <button class="tfc tfc-strong px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 transition" data-active="false" onclick="tfFilter('monthlyTable','strong',this)" title="Score 65 or higher">🔥 Most confident ({{ monthly_stocks|selectattr('score','ge',65)|list|length }})</button>
+    <button class="tfc px-3 py-1.5 rounded-full text-[9px] font-black uppercase border border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400 transition" data-active="false" onclick="tfFilter('monthlyTable','agree',this)" title="Same direction confirmed on a longer timeframe">✔ Higher-TF agrees</button>
+  </div>
+  {{ candle_table(monthly_stocks, 'monthlyTable', CUR, CHART_PRE, CHART_SUF, WL_TITLE) }}
+  {% else %}<div class="mb-8 px-4 py-6 rounded-2xl border border-dashed border-gray-200 dark:border-slate-700 text-center text-xs text-gray-400 dark:text-slate-500">No confident monthly setups right now. Monthly patterns appear after a month closes.</div>{% endif %}
   {% endif %}
 
   {% if restored %}<div class="px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 text-[10px] font-bold text-emerald-600 uppercase mb-4">✅ Snapshot restored.</div>{% endif %}
@@ -408,8 +396,8 @@
     <h3 style="color:#fb923c;" class="text-sm font-black uppercase tracking-tight mb-4">💡 How to Read the Screener</h3>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-300">
       <div style="background:rgba(30,10,0,0.7);border-color:rgba(194,65,12,0.4);" class="p-4 rounded-xl border space-y-2">
-        <h4 style="color:#fb923c;" class="font-bold text-sm">Timeframe</h4>
-        <p class="leading-relaxed">Daily shows recent momentum. Weekly gives swing-trade context. Monthly reveals macro turning points — institutional grade signals. Always confirm with volume and trend direction.</p>
+        <h4 style="color:#fb923c;" class="font-bold text-sm">Score &amp; Confident list</h4>
+        <p class="leading-relaxed">Every setup gets a 0-100 score: pattern quality, volume on the signal bar, location (at a 20-bar low/high for reversals, in a trend for continuations) and agreement from a higher timeframe. Reversal patterns count only after the right prior trend. The page opens on the <strong>Confident</strong> list; <strong>All found</strong> shows every match, including neutral ones. The Weekly and Monthly tables below list only confident setups from those charts.</p>
       </div>
       <div style="background:rgba(30,10,0,0.7);border-color:rgba(194,65,12,0.4);" class="p-4 rounded-xl border space-y-2">
         <h4 style="color:#fed7aa;" class="font-bold text-sm">Pattern Icons</h4>
@@ -424,13 +412,6 @@
 </div>
 
 <script>
-function selectTf(key, btn) {
-  document.querySelectorAll('.tf-btn').forEach(b => b.dataset.active = 'false');
-  btn.dataset.active = 'true';
-  document.getElementById('selectedTf').value = key;
-  document.getElementById('tfInput').value = key;
-}
-
 function updateFileName(input) {
   const display = document.getElementById('fileNameDisplay');
   if (input.files.length > 0) {
@@ -510,20 +491,22 @@ function pollProgress() {
 
 {% if is_scanning %}document.getElementById('runScanBtn').disabled = true; document.getElementById('progress-detail').classList.remove('hidden'); pollTimer = setInterval(pollProgress, 900);{% endif %}
 
-let sortKey = 'rank', sortDir = 1;
-document.querySelectorAll('#screenerTable th[data-sort]').forEach(th => {
-  th.addEventListener('click', () => {
-    const key = th.dataset.sort, type = th.dataset.type || 'num';
-    sortDir = sortKey === key ? -sortDir : 1; sortKey = key;
-    const tbody = document.querySelector('#screenerTable tbody');
-    Array.from(tbody.querySelectorAll('tr[data-rank]')).sort((a, b) => {
-      let va = a.dataset[key] ?? '', vb = b.dataset[key] ?? '';
-      if (type === 'num') { va = parseFloat(va); vb = parseFloat(vb); } else { va = va.toLowerCase(); vb = vb.toLowerCase(); }
-      return (va < vb ? -1 : va > vb ? 1 : 0) * sortDir;
-    }).forEach(r => tbody.appendChild(r));
-    document.querySelectorAll('#screenerTable th .sort-arrow').forEach(a => a.textContent = '');
-    const arr = th.querySelector('.sort-arrow'); if (arr) arr.textContent = sortDir === 1 ? '▲' : '▼';
-    applyFilters();
+document.querySelectorAll('table.candle-table').forEach(table => {
+  let sortKey = 'rank', sortDir = 1;
+  table.querySelectorAll('th[data-sort]').forEach(th => {
+    th.addEventListener('click', () => {
+      const key = th.dataset.sort, type = th.dataset.type || 'num';
+      sortDir = sortKey === key ? -sortDir : (key === 'score' || key === 'vol' || key === 'chg' ? -1 : 1); sortKey = key;
+      const tbody = table.querySelector('tbody');
+      Array.from(tbody.querySelectorAll('tr[data-rank]')).sort((x, y) => {
+        let va = x.dataset[key] ?? '', vb = y.dataset[key] ?? '';
+        if (type === 'num') { va = parseFloat(va); vb = parseFloat(vb); if (isNaN(va)) va = -1e12; if (isNaN(vb)) vb = -1e12; }
+        else { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+        return (va < vb ? -1 : va > vb ? 1 : 0) * sortDir;
+      }).forEach(r => tbody.appendChild(r));
+      table.querySelectorAll('th .sort-arrow').forEach(s => s.textContent = '');
+      const arr = th.querySelector('.sort-arrow'); if (arr) arr.textContent = sortDir === 1 ? '▲' : '▼';
+    });
   });
 });
 
@@ -543,16 +526,43 @@ function clearSectorFilter() {
   activeSector = null; document.getElementById('sectorChip').classList.add('hidden');
   document.querySelectorAll('.sector-card').forEach(c => c.style.outline = ''); applyFilters();
 }
+const tfState = {weeklyTable: 'all', monthlyTable: 'all'};
+function tfFilter(tid, mode, btn) {
+  tfState[tid] = mode;
+  btn.parentElement.querySelectorAll('.tfc').forEach(c => c.dataset.active = 'false');
+  btn.dataset.active = 'true';
+  applyFilters();
+}
+function tfApply(search) {
+  Object.keys(tfState).forEach(tid => {
+    const mode = tfState[tid];
+    document.querySelectorAll('#' + tid + ' tbody tr[data-rank]').forEach(r => {
+      const sc = parseFloat(r.dataset.score || 0);
+      let ok = true;
+      if (mode === 'bull') ok = r.dataset.dir === '1';
+      else if (mode === 'bear') ok = r.dataset.dir === '-1';
+      else if (mode === 'strong') ok = sc >= 65;
+      else if (mode === 'agree') ok = r.dataset.agree === '1';
+      if (search && !(r.dataset.sym || '').includes(search)) ok = false;
+      if (activePattern && !(r.dataset.patterns || '').split(',').includes(activePattern)) ok = false;
+      if (activeSector && (r.dataset.sector || '') !== activeSector) ok = false;
+      r.style.display = ok ? '' : 'none';
+    });
+  });
+}
+
 function applyFilters() {
   const search = document.getElementById('symSearch').value.trim().toLowerCase();
   const rows   = document.querySelectorAll('#screenerTable tbody tr[data-rank]');
+  tfApply(search);
   let shown = 0;
   rows.forEach(row => {
     const bull = parseInt(row.dataset.bull || 0), bear = parseInt(row.dataset.bear || 0), total = parseInt(row.dataset.total || 0);
     const sym = row.dataset.sym || '', sec = row.dataset.sector || '';
     let pass = true;
-    if      (activeFilter === 'bull')  pass = bull > 0;
-    else if (activeFilter === 'bear')  pass = bear > 0;
+    if      (activeFilter === 'conf')  pass = row.dataset.conf === '1';
+    else if (activeFilter === 'bull')  pass = row.dataset.dir === '1';
+    else if (activeFilter === 'bear')  pass = row.dataset.dir === '-1';
     else if (activeFilter === 'multi') pass = total >= 2;
     else if (activeFilter === 'trend') pass = row.dataset.trend === 'true';
     else if (activeFilter === 'cont')  pass = row.dataset.cont  === 'true';
@@ -564,6 +574,13 @@ function applyFilters() {
   });
   const vc = document.getElementById('visCount'); if (vc) vc.textContent = shown;
 }
+// default view: the confident shortlist when the scan has scores, otherwise everything
+(function () {
+  const hasConf = !!document.querySelector('#screenerTable tbody tr[data-conf="1"]');
+  const chip = document.getElementById(hasConf ? 'confChip' : 'allChipC');
+  if (!hasConf) { const c = document.getElementById('confChip'); if (c) c.style.display = 'none'; }
+  if (chip) { activeFilter = hasConf ? 'conf' : 'all'; chip.dataset.active = 'true'; }
+})();
 applyFilters();
 
 function copyTicker(btn, sym) {
@@ -589,7 +606,7 @@ function addToWatchlist(btn, sym, price) {
 function fetchCandleRS() {
   const rows = Array.from(document.querySelectorAll('tr[data-symbol]'));
   if (!rows.length) return;
-  const symbols = rows.map(r => r.dataset.symbol);
+  const symbols = [...new Set(rows.map(r => r.dataset.symbol))];
   fetch('/api/candle-screener/rs', {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
@@ -598,16 +615,12 @@ function fetchCandleRS() {
   .then(r => r.json())
   .then(rsMap => {
     for (const [sym, rs] of Object.entries(rsMap)) {
-      const cell = document.getElementById('rs-' + sym);
-      const row  = document.querySelector('tr[data-symbol="' + sym + '"]');
-      if (cell) {
-        const cls = rs >= 110 ? 'text-emerald-600 dark:text-emerald-400 font-bold'
-                  : rs >= 100 ? 'text-emerald-500 font-semibold'
-                  : rs >= 90  ? 'text-amber-500 font-semibold'
-                  : 'text-red-500 font-semibold';
-        cell.innerHTML = '<span class="' + cls + '">' + rs + '</span>';
-      }
-      if (row) row.dataset.rs = rs;
+      const cls = rs >= 110 ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                : rs >= 100 ? 'text-emerald-500 font-semibold'
+                : rs >= 90  ? 'text-amber-500 font-semibold'
+                : 'text-red-500 font-semibold';
+      document.querySelectorAll('.rs-cell[data-sym="' + sym + '"]').forEach(c => { c.innerHTML = '<span class="' + cls + '">' + rs + '</span>'; });
+      document.querySelectorAll('tr[data-symbol="' + sym + '"]').forEach(r => { r.dataset.rs = rs; });
     }
   })
   .catch(() => {});
@@ -693,6 +706,11 @@ if (document.querySelectorAll('tr[data-symbol]').length) fetchCandleRS();
     'Inside Bar':        insideBar(),
     'Pocket Pivot':      pocketPivot(),
   };
+  ICONS['Marubozu Bullish'] = ICONS['Bullish Marubozu'];
+  ICONS['Marubozu Bearish'] = ICONS['Bearish Marubozu'];
+  ICONS['Piercing Line'] = engulf(G);
+  ICONS['Dark Cloud Cover'] = engulf(R);
+  ICONS['Spinning Top'] = doji(A);
 
   const DESCS = {
     'Hammer':'Small body, long lower wick — reversal at bottom',

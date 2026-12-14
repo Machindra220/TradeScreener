@@ -323,7 +323,7 @@ a();window.addEventListener('storage',a);})();
 <div class="page-header">
   <div class="header-eyebrow">Trading Screener</div>
   <h1>Candlestick Pattern Guide</h1>
-  <p class="header-desc">Every pattern detected by the screener — when to enter, where to stop, what to target.</p>
+  <p class="header-desc">Every pattern detected by the screener: the rules it must pass, when to enter, where to stop, what to target.</p>
   <div class="legend">
     <div class="legend-item"><span class="legend-dot" style="background:#3fb950"></span>Bullish Reversal</div>
     <div class="legend-item"><span class="legend-dot" style="background:#f85149"></span>Bearish Reversal</div>
@@ -333,6 +333,37 @@ a();window.addEventListener('storage',a);})();
 </div>
 
 <div class="content">
+
+<div class="section">
+  <div class="section-header">
+    <div class="section-stripe" style="background:#58a6ff;"></div>
+    <span class="section-title" style="color:#58a6ff;">How the Screener Qualifies a Setup</span>
+  </div>
+  <div class="pattern-grid">
+    <div class="card"><div class="card-body"><div class="card-top"><div class="pattern-name">1. Right trend first</div></div>
+      <div class="info-table">
+        <div class="info-row"><span class="info-label">Reversal</span><span class="info-val">A bullish reversal counts only after the previous 8 bars fell by at least 1.5×ATR; a bearish reversal only after they rose by that much. Same pattern, wrong trend = ignored.</span></div>
+        <div class="info-row"><span class="info-label">Size</span><span class="info-val">Candles must be meaningful against the stock's own ATR(14), so tiny-range days no longer trigger.</span></div>
+        <div class="info-row"><span class="info-label">Neutral</span><span class="info-val y">Doji, Spinning Top and Inside Bar are never counted as bullish or bearish.</span></div>
+      </div></div></div>
+    <div class="card"><div class="card-body"><div class="card-top"><div class="pattern-name">2. Confidence score (0–100)</div></div>
+      <div class="info-table">
+        <div class="info-row"><span class="info-label">Pattern</span><span class="info-val">Up to 45: Morning/Evening Star highest, then Soldiers/Crows, Engulfing, Piercing/Dark Cloud, Hammer/Shooting Star/Pocket Pivot/Bull Flag; Inverted Hammer, Marubozu, Harami lowest. +10 if several agree.</span></div>
+        <div class="info-row"><span class="info-label">Volume</span><span class="info-val">Up to 20: signal-bar volume vs its 20-bar average (1.5× = full marks).</span></div>
+        <div class="info-row"><span class="info-label">Location</span><span class="info-val">Up to 20: reversals at a 20-bar low/high; continuations inside an SMA50 &gt; SMA200 trend.</span></div>
+        <div class="info-row"><span class="info-label">Higher TF</span><span class="info-val g">+15 when a longer timeframe signals the same direction.</span></div>
+      </div></div></div>
+    <div class="card"><div class="card-body"><div class="card-top"><div class="pattern-name">3. Three timeframes, one scan</div></div>
+      <div class="info-table">
+        <div class="info-row"><span class="info-label">Daily</span><span class="info-val">All matches are kept; the Confident list shows scores ≥ 45, max 60 stocks.</span></div>
+        <div class="info-row"><span class="info-label">Weekly</span><span class="info-val">Built from daily data on completed Friday weeks. Only scores ≥ 45 (max 40).</span></div>
+        <div class="info-row"><span class="info-label">Monthly</span><span class="info-val">Completed months only. Scores ≥ 40 (max 30). Expect few; they are major turning points.</span></div>
+        <div class="info-row"><span class="info-label">Levels</span><span class="info-val">Entry = signal high +0.2% (long) or low −0.2% (short). SL = 1×ATR, T1 = 1.5×ATR, T2 = 3×ATR.</span></div>
+      </div></div></div>
+  </div>
+</div>
+
+
 
 <!-- ══════════════════════════════════════
      BULLISH PATTERNS
@@ -366,6 +397,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above hammer's high next candle</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below hammer low</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Downtrend or key support · High volume on hammer day</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior 8-bar decline of 1.5×ATR+. Lower wick ≥ 2× body, upper wick ≤ 10% of range, closes in the top third, range ≥ 0.8×ATR.</span></div>
         </div>
       </div>
     </div>
@@ -390,6 +422,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on next candle's open if it closes green</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below inverted hammer low</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Needs next-candle confirmation · Must appear at bottom</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior decline. Upper wick ≥ 2× body, tiny lower wick, green candle closing in the bottom third. Weak alone: low score.</span></div>
         </div>
       </div>
     </div>
@@ -418,6 +451,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy at open of 3rd candle or on close of engulfing candle</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below engulfing candle low</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">At support or after a pullback · Higher volume on green day</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior decline. Green body fully covers the prior red body and is larger; both bodies meaningful vs ATR (today ≥ 0.8×ATR).</span></div>
         </div>
       </div>
     </div>
@@ -446,6 +480,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on 3rd candle confirmation (green close)</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below large red candle low</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Weaker signal — wait for confirmation · Better at support</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior decline and a large red candle. Small green body (≤ 50%) inside it. Low-weight signal.</span></div>
         </div>
       </div>
     </div>
@@ -476,6 +511,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on close of green candle or next-day open</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below green candle low</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Stronger if green closes above 50% of red body</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior decline and a strong red candle (body ≥ 60%, ≥ 0.8×ATR). Opens below its close, closes above its midpoint but below its open.</span></div>
         </div>
       </div>
     </div>
@@ -507,6 +543,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on close of 3rd candle (green)</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below middle candle low</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">One of the strongest reversal signals · Gaps add conviction</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior decline. Large red candle, small star (body ≤ 30% of it) at or below its close, then a green close above the first candle midpoint.</span></div>
         </div>
       </div>
     </div>
@@ -535,6 +572,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on close of 3rd candle or on a minor pullback</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below 1st soldier's low</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Small wicks, good body size · Don't chase if extended</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Three large green candles (≥ 0.5×ATR) each opening inside the previous body, closing higher near the high (small upper wick). Not after a rally.</span></div>
         </div>
       </div>
     </div>
@@ -559,6 +597,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above high or on small next-day pullback</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below Marubozu open (bottom of candle)</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Volume surge confirms · Strongest if breaking key resistance</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Body ≥ 92% of range and range ≥ 1×ATR. A momentum candle: medium-low weight.</span></div>
         </div>
       </div>
     </div>
@@ -598,6 +637,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above flag's upper trendline on volume</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below flag low or lower channel line</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Volume drops during flag, surges on breakout · Tight flag = best</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Daily only. Pole of 10%+ in 5 bars, tight (≤ 8%) low-volume flag, price above SMA50, closing in the top 40% of the flag.</span></div>
         </div>
       </div>
     </div>
@@ -620,15 +660,16 @@ a();window.addEventListener('storage',a);})();
       <div class="card-body">
         <div class="card-top">
           <div class="pattern-name">Inside Bar</div>
-          <div class="badge cont">Continuation</div>
+          <div class="badge neutral">Neutral</div>
         </div>
         <div class="bars-label">2 candles · Continuation / Setup</div>
         <div class="info-table">
           <div class="info-row"><span class="info-label">Signal</span><span class="info-val">2nd candle's high/low fully within 1st candle's range — compression</span></div>
           <div class="info-divider"></div>
-          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy breakout above mother bar high</span></div>
+          <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Trade the break: above mother high = long, below mother low = short</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below inside bar low</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">In uptrend — continuation. At key level — reversal possible</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Daily only. Neutral: shown as a watch item, never counted as bullish or bearish. Mother bar must be ≥ 1×ATR.</span></div>
         </div>
       </div>
     </div>
@@ -673,6 +714,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val g">Buy on close or early next morning near pivot day's close</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val r">Below 10-day or 21-day EMA</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Must be in Stage 2 uptrend · Best near 10/21 EMA support</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Daily only. Up day above SMA50 (not stretched &gt; 15%), closing in its upper half, volume above the highest down-day volume of the last 10 days.</span></div>
         </div>
       </div>
     </div>
@@ -713,6 +755,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short/exit on next red candle confirmation</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above shooting star high</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">At resistance or after a rally · Upper wick ≥ 2× body</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior rally of 1.5×ATR+. Upper wick ≥ 2× body, tiny lower wick, closes in the bottom third, range ≥ 0.8×ATR.</span></div>
         </div>
       </div>
     </div>
@@ -741,6 +784,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short at open of 3rd candle or on close of engulfing candle</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above engulfing candle high</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">At resistance after a rally · Exit longs immediately</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior rally. Red body fully covers the prior green body and is larger; today ≥ 0.8×ATR.</span></div>
         </div>
       </div>
     </div>
@@ -769,6 +813,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short on 3rd candle confirmation (red close)</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above large green candle high</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Weaker signal — needs confirmation · Best at resistance</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior rally and a large green candle. Small red body (≤ 50%) inside it. Low-weight signal.</span></div>
         </div>
       </div>
     </div>
@@ -799,6 +844,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short on close of red candle or next-day open</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above red candle high (the gap)</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">More bearish if red closes below 50% of green body</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior rally and a strong green candle. Opens above its close, closes below its midpoint but above its open.</span></div>
         </div>
       </div>
     </div>
@@ -830,6 +876,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short on close of 3rd red candle</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above middle candle high</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Mirror of Morning Star · Exit longs / take profits at top</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Needs a prior rally. Large green candle, small star at or above its close, then a red close below the first candle midpoint.</span></div>
         </div>
       </div>
     </div>
@@ -881,6 +928,8 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val r">Short below close or on next-day bounce failure</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Above Marubozu open (top of candle)</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">Volume surge confirms · Exit all longs · Breaking key support</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Body ≥ 92% of range and range ≥ 1×ATR. Momentum candle: medium-low weight.</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Three large red candles each opening inside the previous body, closing lower near the low. Not after a decline.</span></div>
         </div>
       </div>
     </div>
@@ -922,6 +971,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val y">Wait — Doji alone is not an entry. Need next candle direction</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Below/above Doji range depending on direction confirmed</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">At support (bullish if next green) · At resistance (bearish if next red)</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Neutral. Body &lt; 10% of range and range ≥ 0.5×ATR. Never counted as bullish or bearish; excluded from the Confident list.</span></div>
         </div>
       </div>
     </div>
@@ -947,6 +997,7 @@ a();window.addEventListener('storage',a);})();
           <div class="info-row"><span class="info-label">Entry</span><span class="info-val y">No entry on Spinning Top alone — wait for next candle's direction</span></div>
           <div class="info-row"><span class="info-label">Stop</span><span class="info-val">Outside the full candle range once confirmed</span></div>
           <div class="info-row"><span class="info-label">Look For</span><span class="info-val">In trend = potential pause/reversal · Alone = no actionable signal</span></div>
+          <div class="info-row"><span class="info-label">Screener</span><span class="info-val y">Neutral. Body &lt; 30% of range, wicks on both sides. Never counted as bullish or bearish.</span></div>
         </div>
       </div>
     </div>
