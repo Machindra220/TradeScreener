@@ -860,11 +860,16 @@ def _compute_rs(symbols, market):
     yf_syms = [f"{s}.NS" for s in symbols] if market == "INDIA" else list(symbols)
     try:
         all_dl = yf_syms + [bench]
-        data   = yf.download(all_dl, period="6mo", interval="1d",
-                             auto_adjust=True, progress=False, threads=True)
-        if data.empty:
-            return {}
-        closes = data["Close"] if isinstance(data.columns, pd.MultiIndex) else data
+        # Shared price cache first (the scan just refreshed these); yfinance only if it has nothing
+        from app.services.market_data_cache import cached_history
+        cached = cached_history(all_dl, "INDIA" if market == "INDIA" else "US", lookback_days=140)
+        closes = pd.DataFrame({s: d["Close"] for s, d in cached.items() if "Close" in d.columns})
+        if closes.empty or bench not in closes.columns:
+            data = yf.download(all_dl, period="6mo", interval="1d",
+                               auto_adjust=True, progress=False, threads=True)
+            if data.empty:
+                return {}
+            closes = data["Close"] if isinstance(data.columns, pd.MultiIndex) else data
         closes = closes.dropna(how="all")
         if len(closes) < 20 or bench not in closes.columns:
             return {}

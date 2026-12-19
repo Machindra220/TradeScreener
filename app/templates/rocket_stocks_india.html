@@ -106,6 +106,62 @@
 {% endif %}
 {% endmacro %}
 
+{% macro render_candidates(cands, mkt_id, cur) %}
+{% if cands %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
+  <div class="px-6 py-3 border-b-2 border-slate-300 dark:border-slate-800">
+    <div class="flex items-center gap-3 flex-wrap">
+      <h3 class="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">Next Doubler Candidates</h3>
+      <span class="badge bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30">{{ cands | length }} stocks</span>
+    </div>
+    <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+      Ranked watch-list, not a forecast. Rule (from a 2010&ndash;2025 study of Indian stocks): top-40% 12-month strength in the scanned list + 50-day volume &ge; 1.2&times; the 200-day + daily range (ATR) &ge; 3% + Stage 2 uptrend, and not yet up 100%.
+      Historically about 20% of such stocks doubled within a year (about 11% of all stocks did); about 18% lost over 20%. Growth columns are information only and are fetched for the top {{ cands | selectattr('fund_checked') | list | length }} by score.
+    </p>
+  </div>
+  <div class="ts-table-wrap ts-compact">
+    <table id="candTable{{ mkt_id }}" class="min-w-full text-left text-xs">
+      <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
+        <tr>
+          {% for h, t, al in [('#','',''),('Symbol','Click to open chart',''),('Score','0-100 from strength, volume, volatility and nearness to the 52-week high','right'),('Price','','right'),('1Y Ret','12-month return','right'),('6M Ret','6-month return','right'),('RS %ile','12-month strength percentile within the scanned list','right'),('Vol 50/200','50-day average volume / 200-day average volume','right'),('ATR %','14-day average daily range as % of price','right'),('From 52W High','','right'),('EPS Gr','Latest quarterly earnings growth (information only)','right'),('Rev Gr','Revenue growth (information only)','right'),('ROE','Return on equity','right'),('D/E','Debt to equity','right'),('Growth','Growth label from the fundamentals; a tripler-growth label needs EPS &ge; 40% and revenue &ge; 20%','center')] %}
+          <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 {{ 'text-right' if al == 'right' else ('text-center' if al == 'center' else '') }}" title="{{ t }}">{{ h }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-200 dark:divide-slate-800">
+        {% for c in cands %}
+        {% set sym_display = c.symbol | replace('.NS','') | replace('.BO','') if mkt_id == 'IND' else c.symbol %}
+        <tr class="hover:bg-violet-50/50 dark:hover:bg-violet-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20">
+          <td class="px-3 py-3 text-gray-400 dark:text-slate-500 tabular-nums font-bold">{{ loop.index }}</td>
+          <td class="px-3 py-3"><a target="_blank" href="/analytics-chart-{{ 'ind' if mkt_id == 'IND' else 'us' }}?symbol={{ sym_display }}" class="ts-sym">{{ sym_display }}</a></td>
+          <td class="px-3 py-3 text-right tabular-nums font-black text-violet-600 dark:text-violet-400">{{ '%.0f' | format(c.score) }}</td>
+          <td class="px-3 py-3 text-right tabular-nums">{{ cur }}{{ '{:,.2f}'.format(c.price) }}</td>
+          <td class="px-3 py-3 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if c.ret_12m > 0 else 'text-rose-600 dark:text-rose-400' }}">{{ '%+.0f' | format(c.ret_12m) }}%</td>
+          <td class="px-3 py-3 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if c.ret_6m > 0 else 'text-rose-600 dark:text-rose-400' }}">{{ '%+.0f' | format(c.ret_6m) }}%</td>
+          <td class="px-3 py-3 text-right tabular-nums">{{ c.rs_pct }}</td>
+          <td class="px-3 py-3 text-right tabular-nums">{{ '%.2f' | format(c.vol_ratio) }}&times;</td>
+          <td class="px-3 py-3 text-right tabular-nums">{{ '%.1f' | format(c.atr_pct) }}</td>
+          <td class="px-3 py-3 text-right tabular-nums">{{ '%.1f' | format(c.pct_from_high) }}%</td>
+          <td class="px-3 py-3 text-right tabular-nums">{% if c.eps_growth_pct is not none %}{{ '%+.0f' | format(c.eps_growth_pct) }}%{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
+          <td class="px-3 py-3 text-right tabular-nums">{% if c.rev_growth_pct is not none %}{{ '%+.0f' | format(c.rev_growth_pct) }}%{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
+          <td class="px-3 py-3 text-right tabular-nums">{% if c.roe_pct is not none %}{{ '%.0f' | format(c.roe_pct) }}%{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
+          <td class="px-3 py-3 text-right tabular-nums">{% if c.debt_equity is not none %}{{ '%.0f' | format(c.debt_equity) }}{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
+          <td class="px-3 py-3 text-center">
+            {% if c.growth_badge == 'tripler-growth' %}<span class="badge bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">Tripler growth</span>
+            {% elif c.growth_badge == 'strong' %}<span class="badge bg-sky-100 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">Strong</span>
+            {% elif c.growth_badge == 'weak' %}<span class="badge bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">Weak</span>
+            {% elif c.growth_badge == 'no-data' %}<span class="badge bg-slate-100 dark:bg-slate-700/40 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600">Data missing</span>
+            {% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endmacro %}
+
 {% macro render_history(history, mkt_id) %}
 <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none">
   <h3 class="text-[10px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-2">🕒 Last 5 Scans History</h3>
@@ -292,6 +348,7 @@
       {% endif %}
 
       {{ render_table(cached.stocks, 'IND') }}
+      {{ render_candidates(cached.candidates, 'IND', '₹') }}
       {{ render_history(history, 'IND') }}
     {% else %}
       <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-10 text-center shadow-sm mb-6">

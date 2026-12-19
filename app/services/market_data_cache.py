@@ -133,6 +133,26 @@ class MarketCache:
     def _init_db(self):
         with self._get_conn():
             pass
+        self._repair_null_closes()
+
+    def _repair_null_closes(self):
+        """Remove only the empty-close rows and refetch each affected symbol from the day before them."""
+        with self._get_conn() as conn:
+            affected = conn.execute(
+                "SELECT symbol, MIN(date) FROM price_history "
+                "WHERE interval = '1d' AND close IS NULL GROUP BY symbol"
+            ).fetchall()
+            for sym, first_null in affected:
+                conn.execute(
+                    "DELETE FROM price_history WHERE symbol = ? AND interval = '1d' AND close IS NULL",
+                    (sym,))
+                day_before = (datetime.strptime(first_null, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+                conn.execute(
+                    "UPDATE fetch_meta SET last_bar_date = ? WHERE symbol = ? AND interval = '1d'",
+                    (day_before, sym))
+        if affected:
+            print(f"[MarketCache/{self.market}] Removed empty-close rows for {len(affected)} symbols; they will refetch from the day before.")
+        return len(affected)
 
     # ------------------------------------------------------------------
     # Backup / restore
@@ -322,6 +342,10 @@ class MarketCache:
     def _store(self, symbol, interval, df):
         if df is None or df.empty:
             return 0
+        if 'Close' in df.columns:
+            df = df[df['Close'].notna()]
+            if df.empty:
+                return 0
         date_fmt = "%Y-%m-%d" if interval == '1d' else "%Y-%m-%d %H:%M:%S"
         rows = [
             (symbol, interval, idx.strftime(date_fmt),
@@ -471,6 +495,131 @@ class MarketCache:
 
         return results, report
 
+    def prefetch_daily_stale(self, progress_callback=None, chunk_size=60, workers=6,
+                             max_gap_days=15, pause_between_chunks=1.0, only_symbols=None):
+        """
+        Warm-up for the scan suite: refresh every already-known symbol whose daily
+        bars are stale, using bounded-parallel yf.download calls instead of one
+        sequential Ticker.history() per symbol.
+
+        Safety rules (this can only ever make the cache fresher, never worse):
+          - Only symbols that already have good cached bars are touched. Never-fetched
+            symbols and symbols with a large gap (> max_gap_days) are left to the
+            normal get_price_history_bulk() path.
+          - A symbol is stored only if the download returned real rows for it; anything
+            missing or failing is left as it was (still stale), so the normal path
+            re-fetches it later exactly as before.
+          - Rows are upserted (same _store() as the normal path), so overlap is harmless.
+          - Any exception in a chunk is swallowed; the caller never sees an error.
+
+        only_symbols: optional set of cache symbols (e.g. {"RELIANCE.NS"}); when given, only
+        those are refreshed. Everything else is left to the normal per-symbol path.
+
+        Each chunk download has a watchdog: if yfinance hangs, the chunk is abandoned (its
+        symbols stay stale for the normal path) and two hangs in a row end the warm-up.
+
+        Returns {"stale", "refreshed", "left_for_normal_path", "seconds"}.
+        """
+        t0 = time.time()
+        summary = {"stale": 0, "refreshed": 0, "left_for_normal_path": 0, "seconds": 0.0}
+        try:
+            with self._get_conn() as conn:
+                rows = conn.execute(
+                    "SELECT symbol, last_bar_date FROM fetch_meta "
+                    "WHERE interval='1d' AND last_bar_date IS NOT NULL").fetchall()
+        except Exception:
+            return summary
+
+        settled = self._last_settled_bar_date()
+        cutoff  = settled - timedelta(days=max_gap_days)
+        todo = []
+        for sym, lb in rows:
+            try:
+                lb_d = datetime.strptime(lb, "%Y-%m-%d").date()
+                if only_symbols is not None and sym not in only_symbols:
+                    continue
+                if lb_d >= cutoff and self._is_stale(sym, '1d'):
+                    todo.append((lb_d, sym))
+            except Exception:
+                continue
+        todo.sort()                                   # similar start dates share a chunk
+        summary["stale"] = len(todo)
+        done_n = 0
+        hangs = 0
+
+        for i in range(0, len(todo), chunk_size):
+            part   = todo[i:i + chunk_size]
+            syms   = [s for _, s in part]
+            start  = part[0][0].strftime("%Y-%m-%d")  # oldest last-bar in the chunk
+            if progress_callback:
+                progress_callback(done_n, len(todo), syms[0])
+            got = self._download_chunk(syms, start, workers)
+            if got is None:                       # watchdog fired: yfinance hung on this chunk
+                hangs += 1
+                done_n += len(part)
+                if hangs >= 2:
+                    break
+                continue
+            hangs = 0
+            if len(got) < len(syms) * 0.5 and len(syms) >= 10:
+                # Looks like throttling — back off once and retry just the misses
+                time.sleep(8)
+                missing = [s for s in syms if s not in got]
+                more = self._download_chunk(missing, start, max(1, workers // 3))
+                if more:
+                    got.update(more)
+            for sym, df in got.items():
+                try:
+                    if self._store(sym, '1d', df):
+                        summary["refreshed"] += 1
+                except Exception:
+                    pass
+            done_n += len(part)
+            time.sleep(pause_between_chunks)
+
+        summary["left_for_normal_path"] = summary["stale"] - summary["refreshed"]
+        summary["seconds"] = round(time.time() - t0, 1)
+        if progress_callback:
+            progress_callback(len(todo), len(todo), "")
+        return summary
+
+    def _download_chunk(self, symbols, start, workers, watchdog_seconds=120):
+        """yf.download for a chunk -> {symbol: OHLCV DataFrame} (only symbols with data),
+        or None if the download hung past the watchdog."""
+        import concurrent.futures as _cf
+        out = {}
+        if not symbols:
+            return out
+        pool = _cf.ThreadPoolExecutor(max_workers=1)
+        fut = pool.submit(lambda: yf.download(
+            symbols, start=start, interval='1d', auto_adjust=True, group_by='ticker',
+            threads=workers, progress=False, actions=False, timeout=20))
+        try:
+            raw = fut.result(timeout=watchdog_seconds)
+        except _cf.TimeoutError:
+            pool.shutdown(wait=False)
+            return None
+        except Exception:
+            pool.shutdown(wait=False)
+            return out
+        pool.shutdown(wait=False)
+        if raw is None or raw.empty:
+            return out
+        for sym in symbols:
+            try:
+                if isinstance(raw.columns, pd.MultiIndex):
+                    if sym not in raw.columns.get_level_values(0):
+                        continue
+                    df = raw[sym]
+                else:
+                    df = raw
+                df = df[['Open', 'High', 'Low', 'Close', 'Volume']].dropna(subset=['Close'])
+                if not df.empty:
+                    out[sym] = df
+            except Exception:
+                continue
+        return out
+
     def force_refresh_all(self, interval='1d'):
         """
         Clears last_fetched_at for ALL symbols so _is_stale() returns True
@@ -561,7 +710,7 @@ class MarketCache:
                 for candidate in candidates:
                     row = conn.execute(
                         "SELECT close FROM price_history "
-                        "WHERE symbol = ? AND interval = '1d' "
+                        "WHERE symbol = ? AND interval = '1d' AND close IS NOT NULL "
                         "ORDER BY date DESC LIMIT 1",
                         (candidate,)
                     ).fetchone()
@@ -609,7 +758,98 @@ def restore_latest_backup():
 def cache_stats():
     return ind_cache.cache_stats()
 
+def cached_history(symbols, market="IND", lookback_days=252, calendar_days=None):
+    """
+    Cache-first price history for any caller: {symbol: DataFrame(Open, High, Low, Close,
+    Volume; tz-naive date index)}. Symbols already in the shared cache are read locally;
+    only symbols that are missing or stale are fetched from yfinance (and then stored),
+    which is what get_price_history_bulk does. Never raises; returns {} on failure so the
+    caller can fall back to its own yfinance path.
+
+    calendar_days: keep only the last N calendar days (mimics yfinance period="30d").
+    """
+    try:
+        syms = [s for s in dict.fromkeys(symbols or []) if s]
+        if not syms:
+            return {}
+        cache = us_cache if str(market).upper() == "US" else ind_cache
+        data, _ = cache.get_price_history_bulk(syms, interval='1d', lookback_days=lookback_days)
+        out = {}
+        cutoff = (pd.Timestamp.today().normalize() - pd.Timedelta(days=calendar_days)) if calendar_days else None
+        for s, df in (data or {}).items():
+            if df is None or df.empty:
+                continue
+            if cutoff is not None:
+                df = df[df.index >= cutoff]
+                if df.empty:
+                    continue
+            out[s] = df
+        return out
+    except Exception:
+        return {}
+
+
 def get_latest_prices(symbols, market="IND"):
     """Return {symbol: latest_close} from the appropriate cache (no network call)."""
     cache = us_cache if market.upper() == "US" else ind_cache
     return cache.get_latest_prices(symbols)
+
+
+# ---------------------------------------------------------------------------
+# Live price fallback (read-only; never writes to the price cache)
+# ---------------------------------------------------------------------------
+import threading as _threading
+
+_LIVE_TTL_OK      = 300    # reuse a fetched price for 5 minutes
+_LIVE_TTL_FAIL    = 600    # don't retry a failed symbol for 10 minutes
+_LIVE_GAP_SECONDS = 1.2    # minimum spacing between two live requests (rate-limit safety)
+_live_prices = {}          # (market, symbol) -> (timestamp, price or None)
+_live_lock   = _threading.Lock()
+_live_last_call = [0.0]
+
+
+def get_live_prices_fallback(symbols, market="IND", max_symbols=5, gap=_LIVE_GAP_SECONDS):
+    """
+    Last close for symbols that are missing from the price cache, fetched live from
+    yfinance ONE symbol at a time with `gap` seconds between requests.
+
+    - Returns {symbol: price} for the ones it got; anything else is simply absent.
+    - Results (and failures) are remembered in memory, so repeated page loads do not
+      re-hit yfinance.
+    - At most `max_symbols` live requests per call; the rest are picked up on the next call.
+    - Never raises and never writes to the cache databases.
+    """
+    market = "US" if str(market).upper() == "US" else "IND"
+    out, fetched = {}, 0
+    now = time.time()
+    for sym in dict.fromkeys(s for s in (symbols or []) if s):
+        key = (market, sym)
+        with _live_lock:
+            hit = _live_prices.get(key)
+            if hit and now - hit[0] < (_LIVE_TTL_OK if hit[1] is not None else _LIVE_TTL_FAIL):
+                if hit[1] is not None:
+                    out[sym] = hit[1]
+                continue
+        if fetched >= max_symbols:
+            continue
+        price = None
+        try:
+            with _live_lock:                       # serialise + pace across concurrent requests
+                wait = _live_last_call[0] + gap - time.time()
+                if wait > 0:
+                    time.sleep(wait)
+                _live_last_call[0] = time.time()
+            yf_sym = sym if market == "US" or sym.endswith(".NS") else sym + ".NS"
+            hist = yf.Ticker(yf_sym).history(period="5d", interval="1d", timeout=8)
+            if hist is not None and not hist.empty:
+                closes = hist["Close"].dropna()
+                if not closes.empty:
+                    price = round(float(closes.iloc[-1]), 2)
+        except Exception:
+            price = None
+        fetched += 1
+        with _live_lock:
+            _live_prices[key] = (time.time(), price)
+        if price is not None:
+            out[sym] = price
+    return out

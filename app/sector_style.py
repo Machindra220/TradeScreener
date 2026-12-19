@@ -11,16 +11,16 @@ from markupsafe import Markup, escape
 GROUPS = {
     "tech":   ((124, 58, 237), "#7c3aed"),   # violet
     "fin":    ((37, 99, 235),  "#2563eb"),   # blue
-    "health": ((225, 29, 72),  "#e11d48"),   # rose
-    "cyc":    ((234, 88, 12),  "#ea580c"),   # orange
-    "def":    ((101, 163, 13), "#65a30d"),   # lime
-    "ind":    ((71, 85, 105),  "#475569"),   # slate
-    "mat":    ((202, 138, 4),  "#ca8a04"),   # amber
-    "energy": ((220, 38, 38),  "#dc2626"),   # red
-    "util":   ((13, 148, 136), "#0d9488"),   # teal
-    "re":     ((219, 39, 119), "#db2777"),   # pink
-    "comm":   ((8, 145, 178),  "#0891b2"),   # cyan
-    "other":  ((100, 116, 139), "#64748b"),  # grey
+    "health": ((16, 185, 129), "#10b981"),   # emerald
+    "cyc":    ((99, 102, 241), "#6366f1"),   # indigo
+    "def":    ((132, 204, 22), "#84cc16"),   # lime
+    "ind":    ((100, 116, 139), "#64748b"),  # slate
+    "mat":    ((217, 119, 6),  "#d97706"),   # amber
+    "energy": ((14, 165, 233), "#0ea5e9"),   # sky
+    "util":   ((20, 184, 166), "#14b8a6"),   # teal
+    "re":     ((168, 85, 247), "#a855f7"),   # purple
+    "comm":   ((6, 182, 212),  "#06b6d4"),   # cyan
+    "other":  ((148, 163, 184), "#94a3b8"),  # slate-400
 }
 
 # lower-case sector name -> (group key, short label)

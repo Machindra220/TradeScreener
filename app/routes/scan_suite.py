@@ -597,6 +597,55 @@ DEFAULT_JOBS = [
         "form":         {},
         "enabled":      True,
     },
+    # ── RSI Breakout & Rocket Stocks ──────────────────────────────────────────
+    {
+        "id":           "rsi_us",
+        "label":        "RSI Breakout US",
+        "market":       "US",
+        "post_url":     "/rsi-breakout-us",
+        "page_url":     "/rsi-breakout-us",
+        "progress_url": "/rsi-breakout/progress/US",
+        "running_key":  "running",
+        "async_scan":   True,
+        "form":         {},
+        "enabled":      True,
+    },
+    {
+        "id":           "rsi_ind",
+        "label":        "RSI Breakout India",
+        "market":       "IND",
+        "post_url":     "/rsi-breakout-india",
+        "page_url":     "/rsi-breakout-india",
+        "progress_url": "/rsi-breakout/progress/IND",
+        "running_key":  "running",
+        "async_scan":   True,
+        "form":         {},
+        "enabled":      True,
+    },
+    {
+        "id":           "rocket_us",
+        "label":        "Rocket Stocks US",
+        "market":       "US",
+        "post_url":     "/rocket-stocks",
+        "page_url":     "/rocket-stocks",
+        "progress_url": "/rocket-stocks/progress?market=US",
+        "running_key":  "running",
+        "async_scan":   True,
+        "form":         {},
+        "enabled":      True,
+    },
+    {
+        "id":           "rocket_ind",
+        "label":        "Rocket Stocks India",
+        "market":       "IND",
+        "post_url":     "/rocket-stocks-india",
+        "page_url":     "/rocket-stocks-india",
+        "progress_url": "/rocket-stocks/progress?market=IND",
+        "running_key":  "running",
+        "async_scan":   True,
+        "form":         {},
+        "enabled":      True,
+    },
 ]
 
 DEFAULT_CONFIG = {
@@ -605,6 +654,7 @@ DEFAULT_CONFIG = {
     "auto_hour":         16,       # 4 PM
     "auto_minute":       30,       # :30
     "auto_days":         "mon-fri",
+    "parallel_lanes":    True,     # run US and India jobs side by side (guarded by the lock rules below)
     "jobs":              DEFAULT_JOBS,
 }
 
@@ -673,6 +723,115 @@ _suite_lock = threading.Lock()
 _suite_running = False
 
 
+# ── Parallel US / India lanes: which jobs must NOT overlap ────────────────────
+# Both lanes run side by side, but a job takes one lock (if it has one) so that:
+#   "net"     jobs that call yfinance themselves (not only the shared cache) run one at a
+#             time across BOTH lanes, exactly like before, so Yahoo never sees more traffic
+#   "fam:<x>" the US and India version of a screener that shares one module-level
+#             progress / state object can't run at the same time (their status would mix)
+# Everything else reads the already-warmed local cache and runs freely in parallel.
+_NET_FAMILIES    = {"stage2", "trendline", "ibd", "techfund", "hh_hl", "volar_stage2",
+                    "candle", "qullamaggie", "rocket", "avolar"}
+_SHARED_FAMILIES = {"vcp", "universal", "ma", "adaptive_4d", "staircase", "pattern"}
+
+
+def _job_family(jid):
+    return (jid.replace('_scanner_us', '_scanner')
+               .removesuffix('_us').removesuffix('_ind')
+               .removesuffix('_india').removesuffix('_usa'))
+
+
+def _job_lock_key(jid):
+    fam = _job_family(jid)
+    if fam in _NET_FAMILIES:
+        return "net"
+    if fam in _SHARED_FAMILIES:
+        return "fam:" + fam
+    return None
+
+
+# ── Price warm-up (runs once before the jobs) ─────────────────────────────────
+_prefetch_state = {"running": False, "msg": "", "pct": 0, "result": None, "market": "", "done": 0, "total": 0}
+
+_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")
+_UNIVERSE_FILES = {
+    "India": ["nifty_750.csv", "ind_niftytotalmarket_list_750.csv", "nifty_500.csv"],
+    "US":    ["sp500.csv", "snp500.csv"],
+}
+
+
+def _universe_symbols(market):
+    """Cache-format symbols for the suite's standard universes (None = no restriction)."""
+    import csv
+    out = set()
+    for fn in _UNIVERSE_FILES[market]:
+        path = os.path.join(_DATA_DIR, fn)
+        try:
+            with open(path, newline="", encoding="utf-8-sig") as f:
+                rd = csv.DictReader(f)
+                cols = {(c or "").strip().lower(): c for c in (rd.fieldnames or [])}
+                key = cols.get("symbol") or cols.get("ticker") or (rd.fieldnames or [None])[0]
+                for row in rd:
+                    s = (row.get(key) or "").strip().upper()
+                    if s:
+                        out.add(s + ".NS" if market == "India" and not s.endswith(".NS") else s)
+        except Exception as e:
+            log.warning(f"[Suite] Universe file {fn} unreadable: {e}")
+    return out or None
+
+
+def _prefetch_prices():
+    """
+    Refresh stale, already-cached symbols for the suite's standard universes (Nifty
+    750/500 and S&P 500) in bounded-parallel batches, so the jobs read warm data.
+    cfg "prefetch_scope": "universe" (default) or "all_cached" (every symbol ever cached).
+    Purely an optimisation: anything not refreshed here is fetched by the normal path as
+    before, and any error here is logged and ignored.
+    """
+    from app.services.market_data_cache import ind_cache, us_cache
+    scope = _load_config().get("prefetch_scope", "universe")
+    _prefetch_state.update({"running": True, "msg": "Refreshing prices…", "pct": 0,
+                            "result": None, "market": "", "done": 0, "total": 0})
+    out = {}
+    try:
+        for name, cache, lo, hi in (("India", ind_cache, 0, 50), ("US", us_cache, 50, 100)):
+            def _cb(i, total, sym, _n=name, _lo=lo, _hi=hi):
+                pct = _lo + (_hi - _lo) * (i / total if total else 1)
+                _prefetch_state.update({"msg": f"Refreshing {_n} prices… ({i}/{total})",
+                                        "pct": int(pct), "market": _n, "done": i, "total": total})
+            try:
+                only = _universe_symbols(name) if scope == "universe" else None
+                out[name] = cache.prefetch_daily_stale(progress_callback=_cb, only_symbols=only)
+                out[name]["universe"] = len(only) if only else None
+                log.info(f"[Suite] Price warm-up {name}: {out[name]}")
+            except Exception as e:
+                out[name] = {"error": str(e)}
+                log.warning(f"[Suite] Price warm-up {name} failed (jobs will fetch normally): {e}")
+    finally:
+        _prefetch_state.update({"running": False, "msg": "Prices refreshed", "pct": 100, "result": out})
+    return out
+
+
+def _wait_for_job(get_prog, max_seconds=900, min_wait=3, poll=1):
+    """
+    Poll a screener's progress dict until it stops being active.
+    A job that was never seen running is only accepted as finished after min_wait
+    seconds (slow thread start-up); one we saw running is accepted the moment it stops.
+    Returns the last progress dict, or None on timeout.
+    """
+    t0 = time.time()
+    seen = False
+    while time.time() - t0 < max_seconds:
+        prog = get_prog()
+        active = prog.get("active", True)
+        if active:
+            seen = True
+        elif seen or time.time() - t0 >= min_wait:
+            return prog
+        time.sleep(poll)
+    return None
+
+
 def _run_suite_server_side(base_url: str, csrf_token: str, triggered_by: str = "scheduler"):
     """
     Runs all enabled jobs sequentially, server-side.
@@ -715,12 +874,15 @@ def _run_suite_server_side(base_url: str, csrf_token: str, triggered_by: str = "
 
         # Poll until done
         t0 = time.time()
+        seen_running = False
         while time.time() - t0 < 900:   # max 15 min per job
-            time.sleep(5)
+            time.sleep(1)
             try:
                 with urllib.request.urlopen(prog_u, timeout=10) as resp:
                     prog = json.loads(resp.read())
-                if not prog.get("active", True):
+                if prog.get("active", True):
+                    seen_running = True
+                elif seen_running or time.time() - t0 >= 4:
                     stage = prog.get("stage", "done")
                     results.append({"job": jid, "label": label, "status": stage})
                     log.info(f"[Suite] {label} done — stage={stage}")
@@ -864,6 +1026,10 @@ def _direct_run_all():
     from app.routes.candle_screener          import _run_scheduled as _rcandle_scheduled
     from app.routes.qullamaggie_screener     import _threaded_scan as _rqull, _get_active_source as _qull_src
     from app.routes.us_volume_surge_screener import run_scan as rus_vol, _get_active_source as _us_vol_src
+    from app.routes.rsi_breakout_screener import (
+        _threaded_scan as _rsi_threaded, _get_active_source as _rsi_src, _get_progress as _rsi_prog,
+    )
+    from app.routes.rocket_stocks import start_scheduled as _rocket_start, _get as _rocket_prog
     from app.routes.adaptive_volar_us_scr import (
         run_scan as ravolar_us, _get_active_source as _avolar_us_src,
         _read_ticker_file as _avolar_us_read, _get_progress as _avolar_us_prog,
@@ -913,6 +1079,10 @@ def _direct_run_all():
         return (_avolar_ind_read(path), name)
 
     _DIRECT = {
+        "rsi_us":          lambda: threading.Thread(target=_rsi_threaded, args=("US",) + tuple(_rsi_src("US")[:2]), daemon=True).start(),
+        "rsi_ind":         lambda: threading.Thread(target=_rsi_threaded, args=("IND",) + tuple(_rsi_src("IND")[:2]), daemon=True).start(),
+        "rocket_us":       lambda: _rocket_start("US"),
+        "rocket_ind":      lambda: _rocket_start("IND"),
         "avolar_us":       lambda: threading.Thread(target=ravolar_us, args=_avolar_us_args(), daemon=True).start(),
         "avolar_ind":      lambda: threading.Thread(target=ravolar_ind, args=_avolar_ind_args(), daemon=True).start(),
         "stage2_us":       lambda: threading.Thread(target=rs2_us, args=_s2us_src()[:2], daemon=True).start(),
@@ -979,6 +1149,10 @@ def _direct_run_all():
         "ibd_ind":         ibd_rating_engine_ind._get_progress,
         "momentum_scanner_us": momentum_scanner_us._get_progress,
         "momentum_scanner":    momentum_scanner._get_progress,
+        "rsi_us":          lambda: {"active": _rsi_prog("US").get("running", False), **_rsi_prog("US")},
+        "rsi_ind":         lambda: {"active": _rsi_prog("IND").get("running", False), **_rsi_prog("IND")},
+        "rocket_us":       lambda: {"active": _rocket_prog("US").get("running", False), **_rocket_prog("US")},
+        "rocket_ind":      lambda: {"active": _rocket_prog("IND").get("running", False), **_rocket_prog("IND")},
         "avolar_us":       _avolar_us_prog,
         "avolar_ind":      _avolar_ind_prog,
         "techfund_ind":    lambda: {"active": techfund_screener_india._progress.get("running", False), **techfund_screener_india._progress},
@@ -1017,42 +1191,86 @@ def _direct_run_all():
         "pattern_ind":     lambda: {"active": pattern_screener._state.get("running", False), **pattern_screener._state},
     }
 
-    for i, job in enumerate(jobs):
+    try:
+        _prefetch_prices()
+    except Exception as e:
+        log.warning(f"[Suite] Price warm-up skipped: {e}")
+
+    results_lock = threading.Lock()
+    run_locks    = {}
+    run_locks_guard = threading.Lock()
+
+    def _lock_for(jid):
+        key = _job_lock_key(jid)
+        if key is None:
+            return None
+        with run_locks_guard:
+            return run_locks.setdefault(key, threading.Lock())
+
+    def _add(entry):
+        with results_lock:
+            results.append(entry)
+
+    def _run_one(i, job, use_gap):
         jid   = job["id"]
         label = job["label"]
         fn    = _DIRECT.get(jid)
         if fn is None:
-            results.append({"job": jid, "label": label, "status": "no_handler"})
-            continue
+            _add({"job": jid, "label": label, "status": "no_handler"})
+            return
 
-        log.info(f"[Suite] Starting {label} ({i+1}/{len(jobs)})")
+        lk = _lock_for(jid)
+        if lk is not None:
+            lk.acquire()
         try:
-            fn()  # starts background thread
-        except Exception as e:
-            log.warning(f"[Suite] {label} start failed: {e}")
-            results.append({"job": jid, "label": label, "status": "error", "error": str(e)})
-            continue
+            log.info(f"[Suite] Starting {label} ({i+1}/{len(jobs)})")
+            try:
+                fn()  # starts background thread
+            except Exception as e:
+                log.warning(f"[Suite] {label} start failed: {e}")
+                _add({"job": jid, "label": label, "status": "error", "error": str(e)})
+                return
 
-        # Poll the screener's own progress dict
-        get_prog = _PROG_FN.get(jid)
-        t0 = time.time()
-        time.sleep(3)  # give thread a moment to start
-        while get_prog and time.time() - t0 < 900:
-            prog = get_prog()
-            if not prog.get("active", True):
+            # Poll the screener's own progress dict
+            get_prog = _PROG_FN.get(jid)
+            prog = _wait_for_job(get_prog) if get_prog else None
+            if prog is not None:
                 entry = {"job": jid, "label": label, "status": prog.get("stage", "done")}
                 if prog.get("error"):
                     entry["error"] = str(prog["error"])
                     log.warning(f"[Suite] {label} error: {prog['error']}")
-                results.append(entry)
-                break
-            time.sleep(5)
-        else:
-            results.append({"job": jid, "label": label, "status": "timeout"})
+                _add(entry)
+            else:
+                _add({"job": jid, "label": label, "status": "timeout"})
+        finally:
+            if lk is not None:
+                lk.release()
 
-        log.info(f"[Suite] {label} done. Waiting {gap}s…")
-        if i < len(jobs) - 1:
+        log.info(f"[Suite] {label} done.")
+        if use_gap and i < len(jobs) - 1:
             time.sleep(gap)
+
+    if cfg.get("parallel_lanes", True):
+        lanes = {"US": [], "IND": []}
+        for i, job in enumerate(jobs):
+            lanes["US" if job.get("market") == "US" else "IND"].append((i, job))
+
+        def _lane(items):
+            for i, job in items:
+                try:
+                    _run_one(i, job, False)
+                except Exception as e:           # a lane must never die on one job
+                    log.warning(f"[Suite] {job['label']} lane error: {e}")
+                    _add({"job": job["id"], "label": job["label"], "status": "error", "error": str(e)})
+
+        threads = [threading.Thread(target=_lane, args=(items,), daemon=True) for items in lanes.values() if items]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+    else:
+        for i, job in enumerate(jobs):
+            _run_one(i, job, True)
 
     _append_log({
         "started_at":   started_at,
@@ -1145,6 +1363,8 @@ def suite_view():
         auto_minute   = cfg.get("auto_minute", 30),
         auto_days     = cfg.get("auto_days", "mon-fri"),
         has_scheduler = _HAS_SCHEDULER,
+        parallel_lanes = bool(cfg.get("parallel_lanes", True)),
+        job_locks     = {j["id"]: _job_lock_key(j["id"]) for j in cfg["jobs"]},
         run_log       = run_log,
         scheduler_active = bool(_scheduler and _scheduler.running if _HAS_SCHEDULER else False),
     )
@@ -1212,6 +1432,20 @@ def suite_log_run():
     }
     _append_log(entry)
     return jsonify({"status": "ok"})
+
+
+@scan_suite_bp.route("/scan-suite/prefetch-prices", methods=["POST"])
+def suite_prefetch_prices():
+    """Browser runner calls this once before the first job; poll /prefetch-status."""
+    if _prefetch_state.get("running"):
+        return jsonify({"status": "already_running"})
+    threading.Thread(target=_prefetch_prices, daemon=True).start()
+    return jsonify({"status": "started"})
+
+
+@scan_suite_bp.route("/scan-suite/prefetch-status")
+def suite_prefetch_status():
+    return jsonify(dict(_prefetch_state))
 
 
 @scan_suite_bp.route("/scan-suite/config")

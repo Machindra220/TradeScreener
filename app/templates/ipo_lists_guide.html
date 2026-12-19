@@ -1,0 +1,196 @@
+{% extends 'base_authenticated.html' %}
+{% block title %}IPO Lists Guide{% endblock %}
+{% block content %}
+{% set card = "bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8 scroll-mt-6" %}
+{% set h2 = "text-base font-black uppercase text-indigo-950 dark:text-indigo-300 mb-1" %}
+{% set h3 = "text-xs font-black uppercase tracking-wider text-gray-800 dark:text-slate-200 mt-5 mb-2" %}
+{% set p = "text-xs text-gray-600 dark:text-slate-400 leading-relaxed" %}
+{% set th = "px-4 py-2 font-bold uppercase text-gray-500 dark:text-slate-400" %}
+{% set td = "px-4 py-2 text-gray-700 dark:text-slate-300 align-top" %}
+{% set thead = "bg-gray-50 dark:bg-slate-800/60" %}
+{% set tbody = "divide-y divide-gray-100 dark:divide-slate-800" %}
+{% set code = "block whitespace-pre overflow-x-auto text-[11px] leading-relaxed font-mono p-3 rounded-xl bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200 border border-gray-200 dark:border-slate-800 mt-2" %}
+<div class="max-w-5xl mx-auto px-4 py-8">
+
+  <div class="mb-6 pb-6 border-b border-gray-100 dark:border-slate-800">
+    <h1 class="ts-page-title">🚀 IPO Lists &mdash; Where to Get Them &amp; How to Screen Them</h1>
+    <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">
+      Recent US and India IPOs are not in the default S&amp;P 500 / Nifty 500 lists, so no screener or price cache knows about them.
+      This guide shows where to download a list of recent listings, how to turn it into a CSV the screeners accept, and what to expect
+      from a stock that has only a few weeks of history.
+    </p>
+    <div class="flex flex-wrap gap-2 mt-3">
+      <a href="#quick" class="ts-btn ts-btn-ghost">Quick start</a>
+      <a href="#us" class="ts-btn ts-btn-ghost">US sources</a>
+      <a href="#india" class="ts-btn ts-btn-ghost">India sources</a>
+      <a href="#format" class="ts-btn ts-btn-ghost">CSV format</a>
+      <a href="#history" class="ts-btn ts-btn-ghost">History needed</a>
+      <a href="#caveats" class="ts-btn ts-btn-ghost">Caveats</a>
+    </div>
+  </div>
+
+  <section id="quick" class="{{ card }}">
+    <h2 class="{{ h2 }}">Quick start</h2>
+    <ol class="{{ p }} list-decimal pl-5 space-y-1 mt-2">
+      <li><strong>India:</strong> run the small script in the India section. It downloads NSE's own listing files and writes <code>india_recent_ipos.csv</code>.</li>
+      <li><strong>US:</strong> download the Nasdaq stock screener CSV, then run the 10-line filter in the US section (or filter <em>IPO Year</em> in Excel).</li>
+      <li>Open any screener (Trendline, Stage 2, Candle, Rocket&hellip;), choose the CSV / XLSX upload option and pick the file.</li>
+      <li>The first scan downloads each stock's prices, so it is slower than usual; later scans use the saved prices.</li>
+    </ol>
+  </section>
+
+  <section id="us" class="{{ card }}">
+    <h2 class="{{ h2 }}">🇺🇸 US IPO sources</h2>
+    <div class="overflow-x-auto mt-3">
+      <table class="min-w-full text-left text-xs">
+        <thead class="{{ thead }}"><tr><th class="{{ th }}">Source</th><th class="{{ th }}">What you get</th><th class="{{ th }}">CSV?</th><th class="{{ th }}">Best for</th></tr></thead>
+        <tbody class="{{ tbody }}">
+          <tr><td class="{{ td }} font-bold">Nasdaq stock screener<br><span class="font-normal text-gray-400">nasdaq.com/market-activity/stock-screener</span></td>
+              <td class="{{ td }}">Every US-listed ticker with an <strong>IPO Year</strong> column, sector, market cap, volume.</td>
+              <td class="{{ td }}">Yes: &ldquo;Download CSV&rdquo; button, free.</td>
+              <td class="{{ td }}"><strong>Recommended.</strong> Filter IPO Year to this year / last year.</td></tr>
+          <tr><td class="{{ td }} font-bold">Nasdaq IPO calendar<br><span class="font-normal text-gray-400">nasdaq.com/market-activity/ipos</span></td>
+              <td class="{{ td }}">Priced and upcoming IPOs by month with exact pricing dates.</td>
+              <td class="{{ td }}">No button; copy the table into Excel.</td>
+              <td class="{{ td }}">Finding the very latest listings, or ones from the last few weeks.</td></tr>
+          <tr><td class="{{ td }} font-bold">Renaissance Capital<br><span class="font-normal text-gray-400">renaissancecapital.com/IPO-Center</span></td>
+              <td class="{{ td }}">Recent IPOs, performance since pricing, and an IPO index.</td>
+              <td class="{{ td }}">No (table).</td>
+              <td class="{{ td }}">Quality check: which IPOs are worth watching.</td></tr>
+          <tr><td class="{{ td }} font-bold">StockAnalysis<br><span class="font-normal text-gray-400">stockanalysis.com/ipos/</span></td>
+              <td class="{{ td }}">Recent IPO lists by year with price, return since IPO.</td>
+              <td class="{{ td }}">Export limited on the free plan.</td>
+              <td class="{{ td }}">Cross-checking the Nasdaq list.</td></tr>
+          <tr><td class="{{ td }} font-bold">Finviz<br><span class="font-normal text-gray-400">finviz.com/screener.ashx</span></td>
+              <td class="{{ td }}">Screener with an IPO date filter (this year, last 6 months&hellip;).</td>
+              <td class="{{ td }}">Export needs Finviz Elite.</td>
+              <td class="{{ td }}">Quick on-screen look if you already use it.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="{{ p }} mt-2">These are third-party sites and may change their layout or download options. If a button has moved, search the site for &ldquo;IPO Year&rdquo; or &ldquo;recent IPOs&rdquo;.</p>
+
+    <h3 class="{{ h3 }}">Turn the Nasdaq download into a screener CSV</h3>
+    <ol class="{{ p }} list-decimal pl-5 space-y-1">
+      <li>On the screener page choose <em>Download CSV</em> and save it as <code>nasdaq_screener.csv</code> in an empty folder.</li>
+      <li>Save the script below next to it as <code>us_ipos.py</code> and run <code>python us_ipos.py</code>. (Or in Excel: filter <em>IPO Year</em> &ge; 2025, rename the <em>Symbol</em> header to <em>symbol</em>, save as CSV.)</li>
+    </ol>
+    <code class="{{ code }}">import pandas as pd
+
+df = pd.read_csv("nasdaq_screener.csv")                     # the file you downloaded
+df = df[df["IPO Year"] &gt;= 2025]                             # recent IPOs only
+df = df[~df["Symbol"].str.contains(r"[\^/]", na=False)]     # drop odd share classes
+df = df[~df["Name"].str.contains("Warrant|Right|Unit|Preferred",
+                                 case=False, na=False)]     # drop non-common securities
+# df = df[~df["Name"].str.contains("Acquisition", case=False, na=False)]   # optional: drop SPACs
+df = df.rename(columns={"Symbol": "symbol", "Sector": "sector"})
+df[["symbol", "Name", "sector", "IPO Year", "Market Cap"]].to_csv("us_recent_ipos.csv", index=False)
+print(len(df), "symbols written to us_recent_ipos.csv")</code>
+    <p class="{{ p }} mt-2">The filter drops warrants, rights, units, preferred shares and tickers with <code>/</code> or <code>^</code>. SPACs are real listings, so they stay unless you enable the optional line.</p>
+  </section>
+
+  <section id="india" class="{{ card }}">
+    <h2 class="{{ h2 }}">🇮🇳 India IPO sources</h2>
+    <div class="overflow-x-auto mt-3">
+      <table class="min-w-full text-left text-xs">
+        <thead class="{{ thead }}"><tr><th class="{{ th }}">Source</th><th class="{{ th }}">What you get</th><th class="{{ th }}">CSV?</th><th class="{{ th }}">Best for</th></tr></thead>
+        <tbody class="{{ tbody }}">
+          <tr><td class="{{ td }} font-bold">NSE &mdash; all equities<br><span class="font-normal text-gray-400">nsearchives.nseindia.com/content/equities/EQUITY_L.csv</span></td>
+              <td class="{{ td }}">Every NSE mainboard stock: symbol, name, series, <strong>DATE OF LISTING</strong>, ISIN.</td>
+              <td class="{{ td }}">Yes, direct download, free.</td>
+              <td class="{{ td }}"><strong>Recommended.</strong> Filter the listing date to the last 3&ndash;12 months.</td></tr>
+          <tr><td class="{{ td }} font-bold">NSE &mdash; SME Emerge<br><span class="font-normal text-gray-400">nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv</span></td>
+              <td class="{{ td }}">Same fields for SME-platform stocks (dates look like <code>17-Dec-26</code>).</td>
+              <td class="{{ td }}">Yes.</td>
+              <td class="{{ td }}">SME IPOs. Many are thinly traded; the volume filter removes most.</td></tr>
+          <tr><td class="{{ td }} font-bold">NSE new listings page<br><span class="font-normal text-gray-400">nseindia.com &rarr; Market Data &rarr; New listings</span></td>
+              <td class="{{ td }}">Listings today and recent, with issue price and listing gain.</td>
+              <td class="{{ td }}">Table on page.</td>
+              <td class="{{ td }}">Checking a specific IPO.</td></tr>
+          <tr><td class="{{ td }} font-bold">BSE listings<br><span class="font-normal text-gray-400">bseindia.com &rarr; Markets &rarr; Equity</span></td>
+              <td class="{{ td }}">BSE-only listings (some IPOs list only on BSE).</td>
+              <td class="{{ td }}">Download options vary.</td>
+              <td class="{{ td }}">Stocks that are not on NSE. Note: the screeners read NSE (<code>.NS</code>) prices.</td></tr>
+          <tr><td class="{{ td }} font-bold">Chittorgarh / IPO news sites</td>
+              <td class="{{ td }}">IPO dates, price bands, subscription, listing gain.</td>
+              <td class="{{ td }}">No.</td>
+              <td class="{{ td }}">Research, not a data source for the app.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="{{ h3 }}">Build the India CSV (tested)</h3>
+    <p class="{{ p }}">Save as <code>nse_ipos.py</code> and run <code>python nse_ipos.py 180</code> (the number is how many days back to include; default 365). It needs <code>pandas</code>, which the app already uses.</p>
+    <code class="{{ code }}"># Build a "recent NSE listings" CSV for the screeners.  Run:  python nse_ipos.py 365
+import sys, io, urllib.request
+import pandas as pd
+
+DAYS = int(sys.argv[1]) if len(sys.argv) &gt; 1 else 365
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36"}
+
+def grab(url):
+    raw = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read()
+    df = pd.read_csv(io.BytesIO(raw))
+    df.columns = [c.strip().upper().replace(" ", "_") for c in df.columns]
+    return df
+
+main = grab("https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv")
+main["DATE"] = pd.to_datetime(main["DATE_OF_LISTING"].str.strip(), format="%d-%b-%Y", errors="coerce")
+sme = grab("https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv")
+sme["DATE"] = pd.to_datetime(sme["DATE_OF_LISTING"].str.strip(), format="%d-%b-%y", errors="coerce")
+main["BOARD"], sme["BOARD"] = "Mainboard", "SME"
+
+both = pd.concat([main[["SYMBOL", "NAME_OF_COMPANY", "DATE", "BOARD"]],
+                  sme[["SYMBOL", "NAME_OF_COMPANY", "DATE", "BOARD"]]])
+cut = pd.Timestamp.today().normalize() - pd.Timedelta(days=DAYS)
+out = both[both["DATE"] &gt;= cut].sort_values("DATE", ascending=False)
+out = out[~out["SYMBOL"].str.contains("-", na=False)]          # drop -RE/-SM style rows
+out = out.rename(columns={"SYMBOL": "Symbol", "NAME_OF_COMPANY": "Name"})
+out["Industry"] = "Recent IPO"
+out["Listed"] = out["DATE"].dt.strftime("%Y-%m-%d")
+out[["Symbol", "Industry", "Name", "Listed", "BOARD"]].to_csv("india_recent_ipos.csv", index=False)
+print(len(out), "symbols written to india_recent_ipos.csv (main:", (out.BOARD == "Mainboard").sum(), ", SME:", (out.BOARD == "SME").sum(), ")")
+</code>
+    <p class="{{ p }} mt-2">The output has <code>Symbol</code> and <code>Industry</code> (the same shape as <code>nifty_500.csv</code>) plus name, listing date and board. The app adds the <code>.NS</code> suffix itself, so keep plain symbols.</p>
+  </section>
+
+  <section id="format" class="{{ card }}">
+    <h2 class="{{ h2 }}">CSV format the screeners accept</h2>
+    <ul class="{{ p }} list-disc pl-5 space-y-1 mt-2">
+      <li>A header row with a <code>symbol</code> column (<code>ticker</code> is also accepted by the Trendline screener). Extra columns are ignored or used for sector labels.</li>
+      <li>One symbol per row, plain (<code>ANT</code>, <code>FIBE</code>). No <code>.NS</code>, no exchange prefix, no <code>$</code>.</li>
+      <li>Optional <code>sector</code> (US) or <code>Industry</code> (India) so sector badges and Top Sectors show real names.</li>
+      <li>CSV or XLSX; keep it under a few hundred rows so a scan stays quick.</li>
+    </ul>
+  </section>
+
+  <section id="history" class="{{ card }}">
+    <h2 class="{{ h2 }}">How much history a screener needs</h2>
+    <p class="{{ p }}">A new IPO simply has few trading days. Screeners skip a stock silently when it has fewer bars than they need, so a short IPO list can return &ldquo;no matches&rdquo; for the wrong reason.</p>
+    <div class="overflow-x-auto mt-3">
+      <table class="min-w-full text-left text-xs">
+        <thead class="{{ thead }}"><tr><th class="{{ th }}">Screener</th><th class="{{ th }}">Minimum bars</th><th class="{{ th }}">Meaning for IPOs</th></tr></thead>
+        <tbody class="{{ tbody }}">
+          <tr><td class="{{ td }} font-bold">Rocket Stocks</td><td class="{{ td }}">25</td><td class="{{ td }}">Works about 5 weeks after listing.</td></tr>
+          <tr><td class="{{ td }} font-bold">Candle Screener</td><td class="{{ td }}">60 daily bars</td><td class="{{ td }}">About 3 months after listing. Weekly / monthly tables need far more.</td></tr>
+          <tr><td class="{{ td }} font-bold">Trendline Breakouts</td><td class="{{ td }}">100 days (weekly tables 26 weeks)</td><td class="{{ td }}">About 5 months after listing.</td></tr>
+          <tr><td class="{{ td }} font-bold">Stage 2, VCP and other 200-day-average screeners</td><td class="{{ td }}">200</td><td class="{{ td }}">About 10 months after listing. A fresh IPO cannot qualify yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="{{ p }} mt-2">All screeners also skip stocks with an average volume under 100,000 shares over 20 days. For a fresh IPO, use the chart pages and the dashboard price instead, and wait for more history before relying on the screeners.</p>
+  </section>
+
+  <section id="caveats" class="{{ card }}">
+    <h2 class="{{ h2 }}">Caveats and tips</h2>
+    <ul class="{{ p }} list-disc pl-5 space-y-1 mt-2">
+      <li><strong>NSE listing dates are not always IPO dates.</strong> In testing, the NSE file showed a spike of about 160 &ldquo;listings&rdquo; in a single month, which is far more than real IPOs. Series changes, relistings and restructurings can reset a date. Use a shorter window (90&ndash;180 days), and cross-check anything surprising on the NSE new-listings page.</li>
+      <li><strong>Price data for new symbols.</strong> Screeners that read the shared price cache save each symbol's prices on its first scan. A symbol that was never scanned has no cached price, so the dashboard falls back to a live price (a few seconds, paced).</li>
+      <li><strong>Re-download occasionally.</strong> Refresh the list every month or two; remove stocks that have aged out so scans stay short.</li>
+      <li><strong>Treat IPO signals carefully.</strong> There is no long base to measure, spreads are wider and the first weeks are volatile. Use smaller sizes and wait for a first base.</li>
+      <li>I could not test the Nasdaq download from this tool, so check that the CSV has the columns <em>Symbol</em>, <em>Name</em>, <em>Sector</em> and <em>IPO Year</em> before running the script. The NSE files and script were tested.</li>
+    </ul>
+  </section>
+
+</div>
+{% endblock %}

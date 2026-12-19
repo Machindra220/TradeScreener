@@ -165,3 +165,64 @@ Added copy-to-clipboard button for stock symbols in all tables
 - Candlestick Screener listed ~183 bullish stocks because patterns fired with no trend context and neutral-only stocks counted as bullish
 - Pattern icons for "Marubozu Bullish/Bearish", "Piercing Line", "Dark Cloud Cover" and "Spinning Top" now display
 - Rescan required: saved results from before this version lack the new fields
+
+## [v2.3.0] - 2026-12-17
+### Added
+- Scan Suite price warm-up: before the first job, every stale symbol already in the India and US price caches is refreshed once in bounded-parallel batches (60 symbols per batch, 6 workers), so jobs read fresh local data instead of each triggering one-by-one yfinance fetches (India: 2,379 symbols in about 2.5 minutes on test). Runs for the scheduled run, the HTTP runner and the page's "Run all" button; the page shows "Refreshing India/US prices…"
+- `/scan-suite/prefetch-prices` and `/scan-suite/prefetch-status` endpoints for the page runner
+
+### Changed
+- Scan Suite completion polling is now every 1 second (was 5s server-side and 2s in the page) with a shorter start-up wait; a job is accepted as finished as soon as it stops running, with a minimum wait only when it was never seen running (about 4-6 minutes saved over a 47-job run)
+
+### Notes
+- Safe fallback: warm-up only touches symbols that already have cached bars (gap under 15 days); anything it cannot refresh, or any warm-up error, leaves the data unchanged and the normal per-symbol fetch handles it as before
+
+## [v2.3.1] - 2026-12-17
+### Added
+- Dashboard live price fallback: open trades whose symbol is missing from the price cache (e.g. a fresh IPO like ANT) now get their last close from yfinance, so unrealized P&L shows. Requests are paced (one symbol at a time, at least 1.2s apart), capped at 5 live lookups per page load, remembered for 5 minutes (failures for 10), read-only (nothing is written to the cache databases) and failure-safe (a failed lookup leaves the row unpriced as before)
+
+## [v2.3.2] - 2026-12-17
+### Added
+- IPO Lists Guide (`/ipo-lists-guide`, in the Guides menu): where to find US and India recent-IPO lists, a tested script that builds an India recent-listings CSV from NSE's listing files, a filter script for the Nasdaq stock screener download, the CSV format the screeners accept, the minimum price history each screener needs, and caveats (NSE listing dates are not always IPO dates)
+
+## [v2.3.3] - 2026-12-19
+### Added
+- Scan Suite page: a "Refreshing prices" row above the job list showing live India/US warm-up progress, then a summary (symbols refreshed per market)
+
+### Changed
+- Price warm-up now covers only the suite's standard universes (Nifty 750 / Nifty 500 for India, S&P 500 for US; about 824 + 493 symbols) instead of every symbol ever cached (about 3,170 + 560). Symbols outside these lists are fetched by the normal per-symbol path when a scan needs them. Setting `"prefetch_scope": "all_cached"` in the suite config restores the old behaviour
+
+### Fixed
+- Price warm-up could hang indefinitely if yfinance stalled on a batch (the Scan Suite page showed 0 jobs running for 10+ minutes). Each batch download now has a 2-minute watchdog; a stalled batch is skipped (those symbols are fetched normally later) and two stalls in a row end the warm-up. The page also stops waiting after 3 minutes without progress and starts the scans anyway
+
+## [v2.4.0] - 2026-12-19
+### Added
+- Scan Suite parallel lanes: US and India jobs now run side by side (both the page's "Run All Scans" and the scheduled run), guarded by lock rules so nothing that could clash overlaps:
+  - jobs that call yfinance themselves (Stage 2, Trendline, IBD, TechFund, HH/HL, VOLAR Stage 2, Candle, Qullamaggie, Rocket, Adaptive VOLAR) run one at a time across both lanes, so Yahoo sees the same traffic as before
+  - the US and India versions of screeners that share one progress/state object (VCP, Universal, MA, Adaptive 4D, Staircase, Pattern) never run together
+  - the remaining jobs, which read the warmed local price cache, run in parallel
+- Jobs waiting for another lane show "Waiting for its turn…"; set `"parallel_lanes": false` in the suite config to go back to one job at a time
+- The price warm-up itself still runs India then US (it is the yfinance-heavy step)
+
+## [v2.4.1] - 2026-12-19
+### Changed
+- Price data now comes from the shared price cache first, with yfinance used only for symbols or indices the cache does not have (new `cached_history()` helper):
+  - Rocket Stocks market-trend check (^NSEI / ^IXIC)
+  - Qullamaggie benchmark (^CRSLDX / ^GSPC)
+  - Candle Screener RS column (previously downloaded 6 months of prices for every listed stock on each page load)
+  - Stage 2 Launchpad page, Top Performers (1-year returns, delivery-surge price history) and Period Performers (1M/3M/6M returns)
+- Charts and the fundamentals lookups (EPS, sector, quarterly financials) still use yfinance directly, as they need live or non-price data
+
+### Notes
+- Cached bars are not re-adjusted for later dividends, so a few values (for example RS or 1-year return) can differ slightly from a fresh yfinance download
+
+## [v2.5.0] - 2026-12-19
+### Added
+- **Next Doubler Candidates** table under the Rocket Stocks table (India and US pages): a ranked watch-list built from a study of 2010-2025 Indian stock history. A stock is listed when its 12-month strength is in the top 40% of the scanned list, its 50-day average volume is at least 1.2x the 200-day, its ATR is at least 3% of price and it is in a Stage 2 uptrend. Stocks that already doubled are left out.
+- Rocket Stocks guide: new section 10 explains the table, its rule, the study behind it, the columns and the limits.
+- Growth columns (EPS growth, revenue growth, ROE, debt/equity) and a growth label (Tripler growth, Strong, Weak, Data missing) for the top 40 candidates. They are information only and never remove a stock from the list.
+- Each scan appends its candidates and growth data to `uploads/rocket_screener/doubler_candidates_history_<market>.jsonl`, so which fundamentals really improve the odds can be tested after several months of data.
+
+### Notes
+- This is a watch-list, not a forecast: in the study about 20% of such stocks doubled within a year and about 18% lost more than 20%.
+- Run a new Rocket scan to fill the table; existing saved results show no candidates until then.

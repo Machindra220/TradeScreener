@@ -11,6 +11,7 @@ from io import BytesIO
 from flask_wtf.csrf import validate_csrf, CSRFError
 from app.routes.stats_helpers import calculate_realized_pnl, is_win
 from app.services.market_data_cache import get_latest_prices as _get_latest_prices
+from app.services.market_data_cache import get_live_prices_fallback as _get_live_prices
 
 trades_bp = Blueprint('trades', __name__)
 
@@ -96,6 +97,17 @@ def dashboard():
     us_symbols  = [t['stock_name'] for t in trade_data if t['market'].upper() == 'US']
     ind_prices  = _get_latest_prices(ind_symbols, market='IND') if ind_symbols else {}
     us_prices   = _get_latest_prices(us_symbols,  market='US')  if us_symbols  else {}
+    # Live fallback for symbols the cache doesn't have yet (e.g. a fresh IPO). Paced, capped,
+    # read-only, and failure-safe: if it returns nothing the row simply stays unpriced.
+    try:
+        missing_ind = [s for s in ind_symbols if s not in ind_prices]
+        missing_us  = [s for s in us_symbols  if s not in us_prices]
+        if missing_ind:
+            ind_prices.update(_get_live_prices(missing_ind, market='IND'))
+        if missing_us:
+            us_prices.update(_get_live_prices(missing_us, market='US'))
+    except Exception:
+        pass
     all_prices  = {**ind_prices, **us_prices}
 
     for t in trade_data:

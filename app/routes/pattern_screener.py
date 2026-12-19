@@ -17,6 +17,7 @@ Routes:
 import io
 import os
 import json
+import math
 import sqlite3
 import threading
 import warnings
@@ -242,13 +243,21 @@ def _ema(series, period):
     return series.ewm(span=period, adjust=False).mean()
 
 
+def _finite(value):
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
 def _rs_vs_benchmark(stock_close, bench_close, rs_bars=63):
     try:
         if len(stock_close) < rs_bars or len(bench_close) < rs_bars:
             return None
         s_ret = float(stock_close.iloc[-1]) / float(stock_close.iloc[-rs_bars]) - 1
         b_ret = float(bench_close.iloc[-1]) / float(bench_close.iloc[-rs_bars]) - 1
-        return round((1 + s_ret) / (1 + b_ret) * 100, 1)
+        return _finite(round((1 + s_ret) / (1 + b_ret) * 100, 1))
     except Exception:
         return None
 
@@ -414,6 +423,7 @@ def _run_scan(tickers, universe, market, params, source_label):
             hist = _normalise_df(raw_df, sym)
             if hist is None or hist.empty or "Close" not in hist.columns:
                 continue
+            hist = hist.dropna(subset=["Close"])
             if len(hist) < 210:
                 continue
             # Volume liquidity filter — skip illiquid stocks (20-day avg vol < 50k)
@@ -435,14 +445,14 @@ def _run_scan(tickers, universe, market, params, source_label):
 
             rows.append({
                 "ticker":         sym,
-                "price":          price,
-                "day_chg":        day_chg,
-                "dist_52wh":      dist_hi,
-                "score":          metrics["score"],
-                "squeeze_pct":    metrics["min_spread_pct"],
+                "price":          _finite(price),
+                "day_chg":        _finite(day_chg),
+                "dist_52wh":      _finite(dist_hi),
+                "score":          _finite(metrics["score"]) or 0.0,
+                "squeeze_pct":    _finite(metrics["min_spread_pct"]),
                 "bars_since_sqz": metrics["bars_since_squeeze"],
-                "ext_50ema":      metrics["ext_from_50ema"],
-                "vol_ratio":      metrics["vol_ratio"],
+                "ext_50ema":      _finite(metrics["ext_from_50ema"]),
+                "vol_ratio":      _finite(metrics["vol_ratio"]),
                 "rs":             rs_val,
             })
         except Exception:

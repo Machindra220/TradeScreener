@@ -577,6 +577,84 @@
     </p>
   </div>
 
+  <!-- Section 10: Next Doubler Candidates -->
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-8">
+    <div class="flex items-center gap-2 mb-4">
+      <span class="w-3 h-3 rounded-full bg-violet-500"></span>
+      <h2 class="text-base font-black uppercase text-indigo-950 dark:text-indigo-300">
+        10. Next Doubler Candidates (watch-list table)
+      </h2>
+    </div>
+
+    <p class="text-xs text-gray-500 dark:text-slate-400 mb-5">
+      Under the Rocket Candidates table on both the India and US pages there is a second table that looks <strong>forward</strong>:
+      stocks whose price behaviour resembles stocks that went on to double in the following 12 months. It is a ranked
+      watch-list, <strong>not a forecast</strong>. It fills in after each scan.
+    </p>
+
+    <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700 mb-5">
+      <p class="text-xs font-black uppercase text-slate-500 dark:text-slate-400 mb-3 tracking-widest">Where the rule comes from</p>
+      <p class="text-xs text-gray-600 dark:text-slate-400">
+        About 725 Nifty 750 / Nifty 500 stocks were studied from 2010 to 2025. At each month-end we noted each stock's traits and checked whether
+        it rose 100% or more over the next 252 trading days. About 11% of stock-months ended in a doubling. The study is on today's index
+        members only, so the true rate is lower. How often stocks double also depends heavily on the market: roughly 36% doubled from the 2020 starts,
+        but only 1&ndash;3% from the 2010&ndash;12, 2018, 2024 and 2025 starts.
+      </p>
+    </div>
+
+    <p class="text-xs font-black uppercase text-slate-500 dark:text-slate-400 mb-2 tracking-widest">A stock is listed when all of these hold</p>
+    <div class="overflow-x-auto mb-5">
+      <table class="min-w-full text-left text-xs">
+        <thead class="bg-gray-50 dark:bg-slate-800/60 border-b border-gray-100 dark:border-slate-800">
+          <tr>
+            <th class="px-4 py-3 font-bold uppercase text-gray-400">Condition</th>
+            <th class="px-4 py-3 font-bold uppercase text-gray-500">Threshold</th>
+            <th class="px-4 py-3 font-bold uppercase text-gray-500">What the study found</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100 dark:divide-slate-800 text-gray-600 dark:text-slate-400">
+          <tr><td class="px-4 py-3 font-bold">12-month strength</td><td class="px-4 py-3">Top 40% of the scanned list (RS %ile &ge; 60)</td><td class="px-4 py-3">The top 10% doubled about 1.7&times; as often as average. The top 40% is a looser cut than the study tested, so expect a weaker hit rate.</td></tr>
+          <tr><td class="px-4 py-3 font-bold">Rising volume</td><td class="px-4 py-3">50-day avg volume &ge; 1.2&times; the 200-day</td><td class="px-4 py-3">About 1.5&times; as often as average.</td></tr>
+          <tr><td class="px-4 py-3 font-bold">Lively daily range</td><td class="px-4 py-3">ATR &ge; 3% of price</td><td class="px-4 py-3">Calm stocks (ATR below 2.5%) rarely doubled: about 0.4&times; as often.</td></tr>
+          <tr><td class="px-4 py-3 font-bold">Stage 2 uptrend</td><td class="px-4 py-3">Price &gt; 150-day &gt; 200-day, 200-day rising, price &gt; 50-day</td><td class="px-4 py-3">Little help alone, but with strength it cut the chance of a big loss.</td></tr>
+          <tr><td class="px-4 py-3 font-bold">Not already doubled</td><td class="px-4 py-3">1-year return below +100%</td><td class="px-4 py-3">Stocks that already doubled are in the main table.</td></tr>
+          <tr><td class="px-4 py-3 font-bold">Liquidity</td><td class="px-4 py-3">50-day avg volume &ge; 100,000; price &ge; &#8377;50 / $5</td><td class="px-4 py-3">Same filters as the main table.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="text-xs font-black uppercase text-slate-500 dark:text-slate-400 mb-2 tracking-widest">Reading the columns</p>
+    <ul class="space-y-2 text-xs text-gray-600 dark:text-slate-400 list-disc list-inside mb-5">
+      <li><strong>Score (0&ndash;100)</strong> &mdash; strength (up to 40), volume ratio (25), ATR (20) and nearness to the 52-week high (15). The table is sorted by it.</li>
+      <li><strong>RS %ile</strong> &mdash; where the stock's 12-month return ranks within the list you scanned (100 = best). A different list gives different percentiles.</li>
+      <li><strong>EPS Gr, Rev Gr, ROE, D/E</strong> &mdash; fundamentals for the top 40 candidates by score. They are information only and never remove a stock.</li>
+      <li><strong>Growth label</strong> &mdash; <em>Tripler growth</em> (EPS &ge; 40% and revenue &ge; 20%), <em>Strong</em> (EPS &ge; 25% with revenue &ge; 15% or unknown, or revenue &ge; 15% with positive EPS), <em>Weak</em>, or <em>Data missing</em> when yfinance has nothing. Lower-ranked rows show a dash because they were not checked.</li>
+    </ul>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+      <div class="border border-amber-200 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-500/10 rounded-xl p-4">
+        <p class="text-xs font-black uppercase text-amber-700 dark:text-amber-300 mb-1">&#9888; What it cannot do</p>
+        <p class="text-xs text-gray-600 dark:text-slate-400">
+          With the original top-20% rule about 20% of picks doubled within a year (about 11% for all stocks) and about 18% lost more than 20%.
+          Applied to late-2025 starts, the same rule hit only 3&ndash;10% and caught about one in ten of the stocks that did double.
+          It also needs a supportive market: check the Market Regime panel first.
+        </p>
+      </div>
+      <div class="border border-emerald-200 dark:border-emerald-700/50 bg-emerald-50 dark:bg-emerald-500/10 rounded-xl p-4">
+        <p class="text-xs font-black uppercase text-emerald-700 dark:text-emerald-300 mb-1">&#9989; How to use it</p>
+        <p class="text-xs text-gray-600 dark:text-slate-400">
+          Treat it as a shortlist for chart work: prefer high scores with a Strong or Tripler-growth label, wait for a base breakout on volume, and
+          size positions for a wrong call. Doubling is rare, so judge the list by many names over a year, not one.
+        </p>
+      </div>
+    </div>
+
+    <p class="text-[11px] text-gray-400 dark:text-slate-500 italic">
+      Each scan also saves its candidates and growth data to <code>uploads/rocket_screener/doubler_candidates_history_IND.jsonl</code> (and <code>_US</code>).
+      After 6&ndash;12 months this lets us test which fundamentals really improve the odds, and tighten or loosen the rule with our own data.
+    </p>
+  </div>
+
   <!-- Footer CTA -->
   <div class="text-center py-6">
     <a href="{{ url_for('rocket_stocks.rocket_stocks') }}"

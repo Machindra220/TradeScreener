@@ -50,13 +50,18 @@ def calculate_multi_period_performance(symbols, suffix=".NS", top_n=35, category
     formatted_symbols = [f"{s}{suffix}" if not s.endswith(suffix) else s for s in symbols]
     
     # Single batch download captures all data at once
-    data = yf.download(formatted_symbols, period="1y", interval="1d", auto_adjust=True, progress=False)
-    if data.empty or 'Close' not in data:
-        return [], [], []
-
-    close_data = data['Close']
-    if not isinstance(close_data, pd.DataFrame):
-        close_data = close_data.to_frame()
+    # Shared price cache first; yfinance only if the cache cannot supply anything
+    from app.services.market_data_cache import cached_history
+    cached = cached_history(formatted_symbols, "IND" if suffix == ".NS" else "US", lookback_days=260)
+    close_data = pd.DataFrame({s: d["Close"] for s, d in cached.items() if "Close" in d.columns})
+    missing = [s for s in formatted_symbols if s not in close_data.columns]
+    if close_data.empty or len(missing) > len(formatted_symbols) * 0.5:
+        data = yf.download(formatted_symbols, period="1y", interval="1d", auto_adjust=True, progress=False)
+        if data.empty or 'Close' not in data:
+            return [], [], []
+        close_data = data['Close']
+        if not isinstance(close_data, pd.DataFrame):
+            close_data = close_data.to_frame()
 
     perf_1m_list, perf_3m_list, perf_6m_list = [], [], []
 
@@ -250,6 +255,15 @@ def load_nifty500_tickers():
     df.columns = df.columns.str.strip().str.lower()
     return [str(s).strip().upper().replace('$', '') + ".NS" for s in df["symbol"].dropna().unique()]
 
+def _hist_30d(ticker):
+    """Last ~30 calendar days of daily bars: shared cache first, yfinance only if the cache has none."""
+    from app.services.market_data_cache import cached_history
+    market = "IND" if ticker.endswith(".NS") or ticker.startswith("^NSE") or ticker.startswith("^CRSL") else "US"
+    df = cached_history([ticker], market, lookback_days=60, calendar_days=30).get(ticker)
+    if df is not None and not df.empty:
+        return df
+    return yf.Ticker(ticker).history(period="30d")
+
 def analyze_stock(ticker, benchmark_hist=None):
     try:
         stock = yf.Ticker(ticker)
@@ -258,7 +272,7 @@ def analyze_stock(ticker, benchmark_hist=None):
         if market_cap < 100 * 10**7:
             return None
 
-        hist = stock.history(period="30d")
+        hist = _hist_30d(ticker)
         if hist.empty or len(hist) < 22:
             return None
 
@@ -290,7 +304,7 @@ def analyze_stock(ticker, benchmark_hist=None):
 
 def filter_delivery_surge_stocks(save_to_db=True):
     tickers = load_nifty500_tickers()
-    benchmark_hist = yf.Ticker("^NSEI").history(period="30d")
+    benchmark_hist = _hist_30d("^NSEI")
     today = datetime.today().date()
     results = []
     inserted = 0

@@ -342,8 +342,10 @@ def _run_scan(market, source_path, source_name):
 
     # Benchmark close
     try:
-        bdf = yf.download(bench_sym, period='1y', interval='1d',
-                          auto_adjust=True, progress=False)
+        bdf = cache.get_price_history(bench_sym, '1d', 260)       # shared cache first
+        if bdf is None or bdf.empty:                              # exceptional: not in cache
+            bdf = yf.download(bench_sym, period='1y', interval='1d',
+                              auto_adjust=True, progress=False)
         bdf = _normalise_df(bdf)
         bench_close = bdf['Close'].dropna() if bdf is not None and 'Close' in bdf.columns else None
     except Exception:

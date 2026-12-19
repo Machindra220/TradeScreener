@@ -86,15 +86,27 @@ def run_launchpad_pipeline(symbols, market_type="US"):
 
     benchmark = "^GSPC" if market_type == "US" else "^CRSLDX"
 
-    data = yf.download(symbols + [benchmark], period="1y", interval="1d", auto_adjust=True)
-    if data.empty:
+    # Shared price cache first; yfinance is used only for symbols the cache cannot supply
+    from app.services.market_data_cache import cached_history
+    frames = cached_history(symbols, market_type, lookback_days=260)
+    missing = [s for s in symbols if s not in frames]
+    data = None
+    if missing:                                    # exceptional: not in cache / fetch failed
+        data = yf.download(missing + [benchmark], period="1y", interval="1d", auto_adjust=True)
+        if data.empty:
+            data = None
+        else:
+            data.index = data.index.tz_localize(None)
+    if not frames and data is None:
         return []
-
-    data.index = data.index.tz_localize(None)
 
     for sym in symbols:
         try:
-            if isinstance(data.columns, pd.MultiIndex):
+            if sym in frames:
+                stock_df = frames[sym].dropna(subset=['Close'])
+            elif data is None:
+                continue
+            elif isinstance(data.columns, pd.MultiIndex):
                 if sym not in data.columns.get_level_values(1):
                     continue
                 stock_df = data.xs(sym, level=1, axis=1).dropna(subset=['Close'])

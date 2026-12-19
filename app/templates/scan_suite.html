@@ -175,7 +175,7 @@
       <div>
         <div class="text-[11px] font-black uppercase text-gray-700 dark:text-slate-200 mb-1">🚀 One-Click Sequential Runner</div>
         <div class="text-[10px] text-gray-500 dark:text-slate-400">
-          Runs every enabled job in order. Waits <span id="gapDisplay" class="font-black text-indigo-600 dark:text-indigo-300">{{ gap_seconds }}s</span> between each.
+          Runs every enabled job in order (US and India side by side). Waits <span id="gapDisplay" class="font-black text-indigo-600 dark:text-indigo-300">{{ gap_seconds }}s</span> between each.
           You can close the browser — jobs run in the background.
         </div>
       </div>
@@ -189,6 +189,19 @@
           ■ Stop
         </button>
       </div>
+    </div>
+
+    <!-- Price warm-up (runs once before the first job) -->
+    <div id="warmupRow" class="hidden mb-4 border border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/40 rounded-xl overflow-hidden">
+      <div class="flex items-center gap-3 px-3 py-2.5">
+        <span id="warmupIcon" class="text-base">⏳</span>
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-black text-gray-800 dark:text-slate-100">Refreshing prices <span class="font-medium text-gray-400 dark:text-slate-500">(Nifty 750/500 + S&amp;P 500, once before the scans)</span></div>
+          <div id="warmupStatus" class="text-[10px] font-bold text-gray-500 dark:text-slate-400 mt-0.5">Starting…</div>
+        </div>
+        <span id="warmupPct" class="text-[10px] font-black tabular-nums text-indigo-600 dark:text-indigo-300"></span>
+      </div>
+      <div class="h-1 bg-gray-200 dark:bg-slate-700"><div id="warmupBar" class="h-1 bg-indigo-500 transition-all" style="width:0%"></div></div>
     </div>
 
     <!-- Job list — split US / IND -->
@@ -393,7 +406,20 @@ let _elapsed    = null;
 let _startedAt  = '';
 let _runResults = [];
 
+const PARALLEL_LANES = {{ parallel_lanes|tojson }};
+const JOB_LOCKS      = {{ job_locks|tojson }};   // job id -> lock key (or null)
 const enabledJobs = ALL_JOBS.filter(j => j.enabled);
+
+// FIFO mutex per lock key: jobs that share state, or that call yfinance themselves, never overlap
+const _lockChains = {};
+function acquireLock(key) {
+  if (!key) return Promise.resolve(() => {});
+  const prev = _lockChains[key] || Promise.resolve();
+  let release;
+  const mine = new Promise(r => { release = r; });
+  _lockChains[key] = prev.then(() => mine);
+  return prev.then(() => release);
+}
 const totalJobs   = enabledJobs.length;
 
 // ── UI helpers ────────────────────────────────────────────────────────────────
@@ -457,14 +483,69 @@ async function startSuite() {
   const _gapRaw = parseInt(document.getElementById('gapRange').value);
   const gap = isNaN(_gapRaw) ? 30 : _gapRaw;
 
-  for (let i = 0; i < enabledJobs.length; i++) {
-    if (_stop) { setMasterStatus('Stopped'); break; }
-    const job = enabledJobs[i];
-    const jobStatus = await runJob(job, gap, i < enabledJobs.length - 1);
-    _jobsDone++;
-    updateOverall(_jobsDone);
-    _runResults.push({ job: job.id, label: job.label, status: jobStatus || 'stopped' });
+  // Warm the price caches once (batched) so the jobs below read fresh local data.
+  // Optional speed-up: any failure here is ignored and jobs fetch as they always did.
+  const wRow = document.getElementById('warmupRow');
+  const setWarm = (icon, text, pct) => {
+    document.getElementById('warmupIcon').textContent   = icon;
+    document.getElementById('warmupStatus').textContent = text;
+    document.getElementById('warmupBar').style.width    = (pct || 0) + '%';
+    document.getElementById('warmupPct').textContent    = pct >= 0 && pct < 100 ? pct + '%' : '';
+  };
+  try {
+    wRow.classList.remove('hidden');
+    setWarm('⏳', 'Starting…', 0);
+    setMasterStatus('Refreshing prices…');
+    await fetch('/scan-suite/prefetch-prices', { method: 'POST', headers: { 'X-CSRFToken': CSRF } });
+    await sleep(1000);
+    let lastMsg = '', lastChange = Date.now(), stalled = false;
+    for (let n = 0; n < 1800 && !_stop; n++) {            // up to ~30 min safety cap
+      const st = await (await fetch('/scan-suite/prefetch-status')).json();
+      if (st.msg !== lastMsg) { lastMsg = st.msg; lastChange = Date.now(); }
+      if (st.msg) { setMasterStatus(st.msg); setWarm('⏳', st.msg, st.pct || 0); }
+      if (!st.running) {
+        const r = st.result || {};
+        const part = k => r[k] && r[k].refreshed !== undefined ? k + ': ' + r[k].refreshed + ' refreshed' + (r[k].universe ? ' (list of ' + r[k].universe + ', the rest already current)' : '') : (r[k] && r[k].error ? k + ' skipped' : '');
+        setWarm('✅', 'Prices refreshed · ' + [part('India'), part('US')].filter(Boolean).join(' · '), 100);
+        break;
+      }
+      if (Date.now() - lastChange > 180000) {             // no progress for 3 min: don't block the scans
+        stalled = true;
+        setWarm('⚠️', 'Price refresh stalled (no progress for 3 min): starting scans anyway. Jobs fetch their own prices.', 0);
+        break;
+      }
+      await sleep(1000);
+    }
+  } catch (e) { setWarm('⚠️', 'Price refresh skipped: jobs will fetch their own prices.', 0); }
+  setMasterStatus('Running…');
+
+  async function runLane(jobs) {
+    for (let i = 0; i < jobs.length; i++) {
+      if (_stop) break;
+      const job = jobs[i];
+      const key = JOB_LOCKS[job.id];
+      if (key && PARALLEL_LANES) setJobState(job.id, 'waiting', '⏸ Waiting for its turn…', 0, '');
+      const release = PARALLEL_LANES ? await acquireLock(key) : () => {};
+      let jobStatus;
+      try {
+        if (_stop) { release(); break; }
+        jobStatus = await runJob(job, gap, i < jobs.length - 1);
+      } finally { release(); }
+      _jobsDone++;
+      updateOverall(_jobsDone);
+      _runResults.push({ job: job.id, label: job.label, status: jobStatus || 'stopped' });
+    }
   }
+  if (PARALLEL_LANES) {
+    // Two lanes (US and India) side by side; shared-state and yfinance-heavy jobs take turns
+    await Promise.all([
+      runLane(enabledJobs.filter(j => j.market === 'US')),
+      runLane(enabledJobs.filter(j => j.market !== 'US')),
+    ]);
+  } else {
+    await runLane(enabledJobs);
+  }
+  if (_stop) setMasterStatus('Stopped');
 
   stopElapsed();
   _running = false;
@@ -511,11 +592,11 @@ async function runJob(job, gap, hasNext) {
     const maxMs = 900_000;
     // Grace period: don't accept "done" until we've either seen it running OR
     // waited at least 8 seconds (handles slow thread startup on some screeners).
-    const graceMs = 8000;
+    const graceMs = 4000;
     let seenRunning = false;
 
     // Initial delay — give the backend thread time to start before first poll
-    await sleep(3000);
+    await sleep(1000);
 
     while (Date.now() - t0 < maxMs) {
       if (_stop) return;
@@ -545,7 +626,7 @@ async function runJob(job, gap, hasNext) {
           return ok ? 'done' : 'error';
         }
       } catch(e) { /* progress endpoint hiccup — keep polling */ }
-      await sleep(2000);
+      await sleep(1000);
     }
     return 'timeout';
   } // end if (job.progress_url)

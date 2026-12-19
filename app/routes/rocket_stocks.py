@@ -153,7 +153,10 @@ def _safe_float(val, default=None):
 def _check_market_trend(is_india: bool) -> dict:
     bench = "^NSEI" if is_india else "^IXIC"
     try:
-        df = yf.download(bench, period="3mo", interval="1d", progress=False, auto_adjust=True)
+        from app.services.market_data_cache import cached_history
+        df = cached_history([bench], "IND" if is_india else "US", lookback_days=90).get(bench)
+        if df is None or df.empty:      # exceptional: index not available from the cache
+            df = yf.download(bench, period="3mo", interval="1d", progress=False, auto_adjust=True)
         if df.empty or len(df) < 25:
             return {"uptrend": None, "bench": bench, "label": "Data unavailable", "detail": ""}
         close = df["Close"].squeeze().dropna()
@@ -314,6 +317,134 @@ def _screen_one_from_df(symbol: str, df: pd.DataFrame, include_missing_fundament
         return None
 
 
+# ── Doubler Candidates (watch-list of stocks that look like past doublers) ───────
+CAND_HISTORY = {
+    "US":  os.path.join(UPLOAD_FOLDER, 'doubler_candidates_history_US.jsonl'),
+    "IND": os.path.join(UPLOAD_FOLDER, 'doubler_candidates_history_IND.jsonl'),
+}
+CAND_FUND_LIMIT = 40          # fundamentals are fetched only for the best-scoring candidates
+
+
+def _candidate_metrics(symbol: str, df: pd.DataFrame, min_price: float):
+    """Price-based traits of one stock, or None if it lacks history / liquidity."""
+    try:
+        if df is None or len(df) < 260:
+            return None
+        close = df["Close"].dropna()
+        vol = df["Volume"].dropna()
+        if len(close) < 260 or len(vol) < 200:
+            return None
+        price = float(close.iloc[-1])
+        if price < min_price:
+            return None
+        avg_vol_50 = float(vol.tail(50).mean())
+        if avg_vol_50 < 100_000:
+            return None
+        sma50, sma150, sma200 = (float(close.tail(n).mean()) for n in (50, 150, 200))
+        sma200_prev = float(close.iloc[-221:-21].mean())
+        hi, lo, cl = df["High"], df["Low"], df["Close"]
+        tr = pd.concat([hi - lo, (hi - cl.shift()).abs(), (lo - cl.shift()).abs()], axis=1).max(axis=1)
+        atr_pct = float(tr.tail(14).mean() / price * 100)
+        return {
+            "symbol": symbol,
+            "price": round(price, 2),
+            "ret_12m": float(price / close.iloc[-252] - 1),
+            "ret_6m": float(price / close.iloc[-126] - 1),
+            "vol_ratio": round(avg_vol_50 / float(vol.tail(200).mean()), 2),
+            "atr_pct": round(atr_pct, 2),
+            "pct_from_high": round((price / float(close.tail(252).max()) - 1) * 100, 1),
+            "stage2": bool(price > sma150 > sma200 and sma200 > sma200_prev and price > sma50),
+        }
+    except Exception:
+        return None
+
+
+def _candidate_fundamentals(symbol: str) -> dict:
+    out = {"eps_growth_pct": None, "rev_growth_pct": None, "roe_pct": None,
+           "debt_equity": None, "market_cap": None}
+    try:
+        info = yf.Ticker(symbol).info or {}
+    except Exception:
+        return out
+    eg, rg = _safe_float(info.get("earningsQuarterlyGrowth")), _safe_float(info.get("revenueGrowth"))
+    roe, de = _safe_float(info.get("returnOnEquity")), _safe_float(info.get("debtToEquity"))
+    out["eps_growth_pct"] = round(eg * 100, 1) if eg is not None else None
+    out["rev_growth_pct"] = round(rg * 100, 1) if rg is not None else None
+    out["roe_pct"] = round(roe * 100, 1) if roe is not None else None
+    out["debt_equity"] = round(de, 1) if de is not None else None
+    out["market_cap"] = _safe_float(info.get("marketCap"))
+    return out
+
+
+def _growth_badge(f: dict) -> str:
+    eg, rg = f.get("eps_growth_pct"), f.get("rev_growth_pct")
+    if eg is None and rg is None:
+        return "no-data"
+    if eg is not None and rg is not None and eg >= 40 and rg >= 20:
+        return "tripler-growth"
+    if (eg is not None and eg >= 25) and (rg is None or rg >= 15):
+        return "strong"
+    if (rg is not None and rg >= 15) and (eg is None or eg > 0):
+        return "strong"
+    return "weak"
+
+
+def _find_doubler_candidates(price_data: dict, symbols: list, market: str) -> list:
+    """
+    Ranked watch-list built from what the 2010-2025 India study found raised the odds of a
+    12-month doubling: top-40% 12-month relative strength within the scanned list, rising
+    volume (50d avg >= 1.2x 200d avg), a lively daily range (ATR% >= 3) and a Stage 2 uptrend.
+    Stocks that already doubled are left out (they are in the main table). It is a ranked
+    watch-list, not a forecast: roughly 80% of such picks still do not double.
+    """
+    min_price = 50.0 if market == "IND" else 5.0
+    rows = [m for m in (_candidate_metrics(s, price_data.get(s), min_price) for s in symbols) if m]
+    if len(rows) < 30:
+        return []
+    r12 = pd.Series({m["symbol"]: m["ret_12m"] for m in rows})
+    rank = r12.rank(pct=True)
+    picks = []
+    for m in rows:
+        m["rs_pct"] = round(float(rank[m["symbol"]]) * 100)
+        if m["ret_12m"] >= 1.0:
+            continue
+        if m["rs_pct"] < 60 or m["vol_ratio"] < 1.2 or m["atr_pct"] < 3 or not m["stage2"]:
+            continue
+        # score 0-100: strength, volume, volatility, nearness to highs
+        m["score"] = round(min(40, (m["rs_pct"] - 60) / 40 * 40)
+                           + min(25, (m["vol_ratio"] - 1.2) / 0.8 * 25)
+                           + min(20, (m["atr_pct"] - 3) / 3 * 20)
+                           + max(0, 15 + m["pct_from_high"] * 0.5), 1)
+        m["ret_12m"] = round(m["ret_12m"] * 100, 1)
+        m["ret_6m"] = round(m["ret_6m"] * 100, 1)
+        picks.append(m)
+    picks.sort(key=lambda m: -m["score"])
+
+    # Fundamentals for the best candidates only (display + history log; never a hard filter)
+    from concurrent.futures import ThreadPoolExecutor
+    top = picks[:CAND_FUND_LIMIT]
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for m, f in zip(top, ex.map(lambda x: _candidate_fundamentals(x["symbol"]), top)):
+            m.update(f)
+    for m in picks:
+        m.setdefault("eps_growth_pct", None); m.setdefault("rev_growth_pct", None)
+        m.setdefault("roe_pct", None); m.setdefault("debt_equity", None); m.setdefault("market_cap", None)
+        m["fund_checked"] = m in top
+        m["growth_badge"] = _growth_badge(m) if m["fund_checked"] else "not-checked"
+    return picks
+
+
+def _log_candidates(market: str, picks: list):
+    """Append this scan's candidates (with fundamentals) so a future study can test which
+    fundamentals really raised the odds. One JSON line per scan; write errors are ignored."""
+    try:
+        line = {"date": datetime.now().strftime("%Y-%m-%d"), "market": market, "candidates": picks}
+        with open(CAND_HISTORY[market], "a", encoding="utf-8") as f:
+            f.write(json.dumps(line, default=str) + "\n")
+    except Exception:
+        pass
+
+
 # ── Background scan ───────────────────────────────────────────────────────────
 def _run_scan(filepath, include_missing, market="US", source_label=""):
     """Thread entry point: never leaves the market stuck in "running" if something fails."""
@@ -359,11 +490,18 @@ def _run_scan_inner(filepath, include_missing, market="US", source_label=""):
     for idx, r in enumerate(results, 1):
         r["rank"] = idx
 
+    try:
+        candidates = _find_doubler_candidates(price_data, symbols, market)
+        _log_candidates(market, candidates)
+    except Exception:
+        candidates = []
+
     doublers_count   = sum(1 for r in results if r["is_doubler"])
     high_value_count = sum(1 for r in results if r["is_high_value"])
 
     payload = {
         "stocks":           results,
+        "candidates":       candidates,
         "last_run_time":    datetime.now().strftime("%d-%b-%Y %H:%M:%S"),
         "market_status":    market_status,
         "total_candidates": len(results),
@@ -453,6 +591,31 @@ def _handle(market: str):
         progress=_get(market),
         default_label=DEFAULT_LABEL[market],
     )
+
+
+def resolve_source(market: str):
+    if os.path.exists(LAST_CSV_FILE):
+        try:
+            cfg = json.load(open(LAST_CSV_FILE))
+            fp  = cfg.get(f"path_{market}")
+            if fp and os.path.exists(fp):
+                return fp, cfg.get(f"name_{market}")
+        except Exception:
+            pass
+    return DEFAULT_CSV[market], DEFAULT_LABEL[market]
+
+
+def start_scheduled(market: str):
+    filepath, source_label = resolve_source(market)
+    with _lock:
+        if _progress[market]["running"]:
+            return
+        _progress[market].update(_blank_progress(market), running=True, stage="starting")
+    threading.Thread(
+        target=_run_scan,
+        args=(filepath, False, market, source_label),
+        daemon=True,
+    ).start()
 
 
 @rocket_stocks_bp.route("/rocket-stocks", methods=["GET", "POST"])
