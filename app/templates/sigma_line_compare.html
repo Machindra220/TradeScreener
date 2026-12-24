@@ -1,0 +1,32 @@
+{% extends "base_authenticated.html" %}
+{% block title %}Compare Sigma Line scans{% endblock %}
+{% block content %}
+{% set back = url_for('sigma_line.sigma_ind_view') if market == 'IND' else url_for('sigma_line.sigma_us_view') %}
+<div class="max-w-6xl mx-auto px-4 py-6 space-y-5">
+  <div class="flex flex-wrap items-center gap-3">
+    <h1 class="ts-page-title">⇄ Compare Sigma Line scans — {{ 'India' if market == 'IND' else 'US' }}</h1>
+    <a href="{{ back }}" class="ts-btn ts-btn-secondary">← Back to screener</a>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600 dark:text-slate-300">
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-3"><b>Older:</b> {{ ea.time }} · {{ ea.source }} · {{ ea.setups if ea.setups is defined else '' }} setups</div>
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-3"><b>Newer:</b> {{ eb.time }} · {{ eb.source }} · {{ eb.setups if eb.setups is defined else '' }} setups</div>
+  </div>
+  {% macro list(title, items, color) %}
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+    <h3 class="text-xs font-black uppercase tracking-wider {{ color }} mb-2">{{ title }} ({{ items|length }})</h3>
+    <div class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+      {% for s in items %}<span class="inline-block mr-3"><b>{{ s.symbol }}</b> <span class="text-slate-400">{{ s.signal }}</span></span>{% else %}<span class="text-slate-400">None</span>{% endfor %}
+    </div>
+  </div>
+  {% endmacro %}
+  {{ list('New setups (not in the older scan)', new, 'text-emerald-600 dark:text-emerald-400') }}
+  {{ list('Dropped (no longer a setup)', gone, 'text-red-500') }}
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+    <h3 class="text-xs font-black uppercase tracking-wider text-amber-500 mb-2">Signal changed ({{ changed|length }})</h3>
+    <div class="text-xs text-slate-600 dark:text-slate-300">
+      {% for a, b in changed %}<span class="inline-block mr-4"><b>{{ b.symbol }}</b> {{ a.signal }} → <b>{{ b.signal }}</b></span>{% else %}<span class="text-slate-400">None</span>{% endfor %}
+    </div>
+  </div>
+  {{ list('Unchanged setups', same, 'text-slate-500') }}
+</div>
+{% endblock %}

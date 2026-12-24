@@ -388,7 +388,7 @@ def _run_scan_body(source_path, source_name):
     # Bulk fetch weekly prices for conviction signals (13 weeks = ~100 days)
     _set_progress(stage="fetching_weekly")
     weekly_data, _ = us_cache.get_price_history_bulk(
-        symbols, interval='1wk', lookback_days=120
+        symbols, interval='1wk', lookback_days=460   # ~66 weeks: 30W MA + 52W high for the Weekly Uptrend table
     )
 
     print(f"\n[Stage2 US] {source_name}: {len(symbols)} symbols | "
@@ -440,6 +440,19 @@ def _run_scan_body(source_path, source_name):
     else:
         stocks = []
 
+    # ── Weekly Uptrend table (never allowed to break the scan) ───────────────
+    weekly_uptrend = {"stocks": [], "asof": None, "universe": 0}
+    try:
+        from app.services.weekly_uptrend import find_weekly_uptrend
+        bw, _ = us_cache.get_price_history_bulk([US_BENCHMARK], interval='1wk', lookback_days=460)
+        weekly_uptrend = find_weekly_uptrend(sym_meta, weekly_data, bw.get(US_BENCHMARK),
+                                             bench_close.index[-1], min_price=5.0)
+        _daily_pass = {s['symbol'] for s in stocks}
+        for r in weekly_uptrend["stocks"]:
+            r["daily_stage2"] = r["symbol"] in _daily_pass
+    except Exception as exc:
+        print(f"[Stage2 US] weekly uptrend skipped: {exc}")
+
     last_time = datetime.now().strftime("%d-%b-%Y %H:%M:%S")
 
     # Sector breakdown for top sectors
@@ -463,6 +476,9 @@ def _run_scan_body(source_path, source_name):
         'cache_hits':      _ch,
         'yf_fetches':      _yf,
         'sector_counts':   sector_counts,
+        'weekly_uptrend':  weekly_uptrend["stocks"],
+        'weekly_asof':     weekly_uptrend["asof"],
+        'weekly_universe': weekly_uptrend["universe"],
     }
 
     snap_file = f"snapshot_stage2_us_{uuid.uuid4().hex}.json"
@@ -551,6 +567,7 @@ def stage2_us_view():
     scanned_count = passed_count = excluded_count = 0
     cache_hits = yf_fetches = 0
     sector_counts = {}
+    weekly_uptrend, weekly_asof = [], None
 
     if os.path.exists(RESULTS_JSON):
         try:
@@ -566,6 +583,8 @@ def stage2_us_view():
             cache_hits     = cache.get('cache_hits', 0)
             yf_fetches     = cache.get('yf_fetches', 0)
             sector_counts  = cache.get('sector_counts', {})
+            weekly_uptrend = cache.get('weekly_uptrend', [])
+            weekly_asof    = cache.get('weekly_asof')
         except (json.JSONDecodeError, OSError):
             pass
 
@@ -596,6 +615,8 @@ def stage2_us_view():
         scan_error      = progress.get("error"),
         restored        = request.args.get('restored')     == '1',
         restore_error   = request.args.get('restore_error') == '1',
+        weekly_uptrend  = weekly_uptrend,
+        weekly_asof     = weekly_asof,
     )
 
 
@@ -644,3 +665,28 @@ def export_stage2_us():
             return send_file(tmp, as_attachment=True,
                              download_name=f"Stage2_US_{ts}.csv")
     return "No scan data.", 404
+
+
+@screener_us_bp.route("/export-stage2-us-weekly")
+def export_stage2_us_weekly():
+    """CSV of the Weekly Uptrend table."""
+    if os.path.exists(RESULTS_JSON):
+        with open(RESULTS_JSON) as f:
+            data = json.load(f)
+        rows = data.get('weekly_uptrend', [])
+        if rows:
+            cols = {"symbol": "Symbol", "sector": "Sector", "score": "Score", "price": "Price",
+                    "ma30w": "30W MA", "ext_pct": "Pct Above 30W MA", "ret_13w": "13W Return %",
+                    "excess_13w": "13W vs Index (pts)", "rs_pct": "RS Percentile (table)",
+                    "from_high_pct": "Pct From 52W High", "up_weeks_pct": "Up Weeks % (13W)",
+                    "vol_ratio": "Vol 4W / Prior 4W", "daily_stage2": "Passes Daily Stage 2"}
+            df = pd.DataFrame(rows)
+            df.insert(0, "Rank", range(1, len(df) + 1))
+            df = df[["Rank"] + [c for c in cols if c in df.columns]].rename(columns=cols)
+            ts  = datetime.now().strftime("%Y%m%d_%H%M%S")
+            tmp = os.path.join(UPLOAD_FOLDER, 'tmp_export_stage2_us_weekly.csv')
+            df.to_csv(tmp, index=False, encoding='utf-8-sig')
+            return send_file(tmp, as_attachment=True,
+                             download_name=f"Stage2_Weekly_Uptrend_US_{ts}.csv")
+    return "No weekly uptrend data. Run a scan first.", 404
+

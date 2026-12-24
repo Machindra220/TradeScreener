@@ -1,0 +1,555 @@
+{% extends "base_authenticated.html" %}
+{% set is_ind = market == 'IND' %}
+{% block title %}Sigma Line Swing Screener — {{ 'India' if is_ind else 'US' }}{% endblock %}
+
+{% block content %}
+{% set cur = '₹' if is_ind else '$' %}
+<div class="max-w-screen-2xl mx-auto px-4 py-6 space-y-5">
+
+  {# ── Header ── #}
+  <div class="flex flex-wrap justify-between items-start gap-4">
+    <div>
+      <div class="flex items-center gap-3 flex-wrap">
+        <h1 class="ts-page-title">{{ '🇮🇳' if is_ind else '🇺🇸' }} Sigma Line Swing Screener — {{ 'India' if is_ind else 'US' }}</h1>
+        <a href="{{ url_for('sigma_line.sigma_guide') }}" class="ts-btn ts-btn-ghost">📘 Sigma Line Guide</a>
+      </div>
+      <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+        Long-side swing setups from Dr. Pravin Mokashi's sigma line rules: green price bars above green tide, wave &amp; ripple lines, entries close to the line, safe stop below the previous minor low.
+      </p>
+      <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-2 uppercase tracking-widest flex flex-wrap gap-x-2 gap-y-1">
+        <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ cached.time or 'N/A' }}</span></span>
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Source: {{ cached.source or 'None' }}</span>
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Timeframe: <span class="text-indigo-500 dark:text-indigo-300">{{ tf_label.get(current_tf, 'Daily') }}</span></span>
+        {% if cached.params %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span title="Swing size (bars each side of a peak/trough) used for each line">Lines: <span class="text-indigo-500 dark:text-indigo-300">ripple {{ cached.params.ripple }} · wave {{ cached.params.wave }} · tide {{ cached.params.tide }}</span></span>
+        {% endif %}
+        {% if cached.price_data_asof %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span title="The most recent trading-day close actually reflected in the underlying price data. It can differ from 'Last Run' if a scan reused cached data.">Price Data As Of: <span class="text-emerald-500 dark:text-emerald-300">{{ cached.price_data_asof }}</span></span>
+        {% endif %}
+        {% if cached.cache_hits is not none and cached.cache_hits is defined and (cached.cache_hits or cached.yf_fetches) %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span title="Symbols served from the local SQLite cache vs re-fetched from yfinance on the last scan">
+          💾 Cache: <span class="text-emerald-500 dark:text-emerald-300">{{ cached.cache_hits }} hits</span>
+          <span class="text-gray-400 dark:text-slate-500">·</span>
+          <span class="{% if cached.yf_fetches %}text-amber-500 dark:text-amber-400{% else %}text-gray-400 dark:text-slate-500{% endif %}">{{ cached.yf_fetches }} misses (yfinance)</span>
+        </span>
+        {% endif %}
+        {% if cached.duration_sec is defined and cached.duration_sec is not none %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Took {{ cached.duration_sec }}s</span>
+        {% endif %}
+        {% if cached.scanned_count %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Scanned {{ cached.scanned_count }} → {{ stocks|length }} setups
+          (<span class="text-emerald-500 dark:text-emerald-400">{{ cached.fresh_count }} fresh</span> ·
+           <span class="text-sky-500 dark:text-sky-400">{{ cached.trending_count }} trending</span> ·
+           <span class="text-amber-500 dark:text-amber-400">{{ cached.pullback_count }} pullback</span>)
+        </span>
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span title="Analysed stocks by overall line colour: all three green / all three red">{{ cached.bullish_count if cached.bullish_count is defined else '—' }} bullish · {{ cached.bearish_count if cached.bearish_count is defined else '—' }} bearish · {{ cached.no_setup_count if cached.no_setup_count is defined else '—' }} analysed, no setup</span>
+        {% if cached.skipped_total %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span class="text-amber-500 dark:text-amber-400" title="Stocks not analysed, by reason">{{ cached.skipped_total }} skipped:
+          {% for k, v in cached.skipped.items() %}{{ k }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}
+        </span>
+        {% endif %}
+        {% endif %}
+      </p>
+    </div>
+    <div class="flex gap-3 shrink-0 items-start">
+      <a href="{{ url_for('sigma_line.sigma_chart_page', market=market, symbol='^NSEI' if is_ind else '^GSPC') }}" class="ts-btn ts-btn-secondary" target="_blank">📊 Sigma Chart</a>
+    </div>
+  </div>
+
+  {# ── Scan details: file report, skipped stocks ── #}
+  {% set fs = cached.file_stats if cached.file_stats else none %}
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <details class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm">
+      <summary class="px-5 py-3 cursor-pointer text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+        📁 File &amp; scan details
+        {% if file_now %}<span class="ml-2 font-bold normal-case tracking-normal text-slate-500">{{ active_file }} · {{ file_now.valid }} valid symbols</span>{% endif %}
+      </summary>
+      <div class="px-5 pb-4 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+        {% if file_now %}
+        <div>Selected file: <b>{{ active_file }}</b> {% if is_default %}<span class="text-slate-400">(default list)</span>{% endif %}</div>
+        <div>Rows in file <b>{{ file_now.total }}</b> · valid symbols <b class="text-emerald-600 dark:text-emerald-400">{{ file_now.valid }}</b> ·
+             invalid <b class="{{ 'text-red-500' if file_now.invalid else '' }}">{{ file_now.invalid }}</b> ·
+             duplicates <b class="{{ 'text-amber-500' if file_now.duplicates else '' }}">{{ file_now.duplicates }}</b></div>
+        {% else %}<div class="text-red-500">The selected file could not be read.</div>{% endif %}
+        {% if cached.scanned_count %}
+        <hr class="border-slate-200 dark:border-slate-800">
+        <div>Last scan: <b>{{ cached.scanned_count }}</b> symbols sent · <b>{{ cached.analysed_count }}</b> analysed ·
+             <b class="text-emerald-600 dark:text-emerald-400">{{ cached.bullish_count if cached.bullish_count is defined else '—' }}</b> bullish ·
+             <b class="text-red-500">{{ cached.bearish_count if cached.bearish_count is defined else '—' }}</b> bearish ·
+             <b>{{ cached.skipped_total or 0 }}</b> skipped</div>
+        <div>Cache: <b class="text-emerald-600 dark:text-emerald-400">{{ cached.cache_hits or 0 }} hits</b> ·
+             <b class="text-amber-500">{{ cached.yf_fetches or 0 }} misses (fetched from yfinance)</b>{% if cached.yf_failed %} · <b class="text-red-500">{{ cached.yf_failed }} failed fetches</b>{% endif %}
+             · price data as of <b>{{ cached.price_data_asof or 'n/a' }}</b></div>
+        {% endif %}
+      </div>
+    </details>
+    <details class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm">
+      <summary class="px-5 py-3 cursor-pointer text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+        ⚠ Skipped stocks <span class="font-bold text-amber-500">({{ cached.skipped_total or 0 }})</span>
+      </summary>
+      <div class="px-5 pb-4 text-xs text-slate-600 dark:text-slate-300 space-y-2 max-h-64 overflow-auto">
+        {% if cached.skipped %}
+          {% for reason, n in cached.skipped.items() %}
+          <div><b>{{ reason }}</b> <span class="text-slate-400">({{ n }})</span>:
+            <span class="text-slate-500">{% for d in cached.skipped_detail if d.reason == reason %}{{ d.symbol }}{{ ', ' if not loop.last }}{% endfor %}</span></div>
+          {% endfor %}
+        {% else %}<div class="text-slate-400">{{ 'Nothing was skipped.' if cached.scanned_count else 'No scan yet.' }}</div>{% endif %}
+      </div>
+    </details>
+  </div>
+
+  {# ── Rules legend ── #}
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-600 dark:text-slate-400">
+    <div class="bg-gray-50 dark:bg-slate-800/60 border border-emerald-300 dark:border-emerald-700/40 rounded-xl p-4 space-y-1.5">
+      <div class="text-emerald-700 dark:text-emerald-400 font-bold uppercase tracking-wide">🟢 Fresh Buy</div>
+      <div>All three lines (ripple, wave, tide) green, and a trigger in the last few bars: a <b>blue dot</b>, a wave/ripple <b>up breakout</b> or a <b>bearish fakeout</b>.</div>
+      <div>Price within 8% of the wave line, so the stop is close, and not extended.</div>
+    </div>
+    <div class="bg-gray-50 dark:bg-slate-800/60 border border-sky-300 dark:border-sky-700/40 rounded-xl p-4 space-y-1.5">
+      <div class="text-sky-700 dark:text-sky-400 font-bold uppercase tracking-wide">📈 Trending</div>
+      <div>All three lines green with the price bars making <b>higher highs and higher lows</b> and no lower-highs/lower-lows warning. Already in motion: wait for a pullback to the line, or trail a position.</div>
+    </div>
+    <div class="bg-gray-50 dark:bg-slate-800/60 border border-amber-300 dark:border-amber-700/40 rounded-xl p-4 space-y-1.5">
+      <div class="text-amber-700 dark:text-amber-400 font-bold uppercase tracking-wide">⏸ Pullback</div>
+      <div>Tide and wave still green but the ripple line has turned red: a retracement inside an uptrend. Watch for the ripple to turn green again (a fresh entry close to the line).</div>
+    </div>
+  </div>
+
+  {# ── Scan form ── #}
+  <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm">
+    <form method="POST" enctype="multipart/form-data" class="flex flex-col sm:flex-row sm:items-start gap-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="flex-1 min-w-0 w-full">
+        <label for="sgFile" class="ts-file">
+          <span class="text-sm leading-none shrink-0">📁</span>
+          <span class="ts-file-action">Choose CSV / XLSX</span>
+          <span id="sgFileName" class="ts-file-name">No file chosen — will use {{ 'Nifty 500' if is_ind else 'S&P 500' }} default</span>
+          <input type="file" id="sgFile" name="file" accept=".csv,.xlsx,.xls" class="hidden"
+                 onchange="document.getElementById('sgFileName').textContent = this.files[0]?.name || 'No file chosen'">
+        </label>
+        <div class="ts-help">
+          {% if is_default %}
+            <span class="text-slate-600 dark:text-slate-400 uppercase">📊 Source: {{ active_file }}</span>
+          {% else %}
+            <span class="text-emerald-700 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
+            <button type="button" onclick="sgClearSource()"
+                    class="ml-2 px-2 py-0.5 rounded-full border border-red-200 dark:border-red-500/30 text-red-500 dark:text-red-400 font-black uppercase hover:bg-red-50 dark:hover:bg-red-500/10 transition">✕ Clear</button>
+          {% endif %}
+          {% if file_now %}<span class="ml-2 text-slate-500 dark:text-slate-400 normal-case">{{ file_now.valid }} valid · {{ file_now.invalid }} invalid · {{ file_now.duplicates }} duplicate</span>{% endif %}
+        </div>
+      </div>
+      <select name="tf" class="ts-input shrink-0" title="Chart timeframe for the sigma lines">
+        <option value="1d" {% if current_tf == '1d' %}selected{% endif %}>Daily (swing)</option>
+        <option value="1wk" {% if current_tf == '1wk' %}selected{% endif %}>Weekly (short-term investing)</option>
+      </select>
+      <button type="submit" class="ts-btn ts-btn-primary shrink-0" {% if is_scanning %}disabled{% endif %}>
+        {% if is_scanning %}⏳ Scanning…{% else %}🔍 Run Scan{% endif %}
+      </button>
+    </form>
+  </div>
+
+  {% if is_scanning %}
+  <div id="progressBox" class="bg-slate-800/60 border border-amber-700/40 rounded-xl p-4 space-y-2">
+    <div class="flex justify-between text-xs text-slate-400">
+      <span id="progressMsg">{{ progress_msg or 'Starting scan…' }}</span>
+      <span id="progressPct">{{ progress_pct }}%</span>
+    </div>
+    <div class="ts-progress"><div id="progressBar" class="ts-progress-bar" style="width: {{ progress_pct }}%"></div></div>
+  </div>
+  <script>
+  (function() {
+    const bar = document.getElementById('progressBar'), msg = document.getElementById('progressMsg'), pct = document.getElementById('progressPct');
+    function poll() {
+      fetch("{{ url_for('sigma_line.sigma_progress', market=market) }}").then(r => r.json()).then(d => {
+        bar.style.width = d.pct + '%'; msg.textContent = d.msg || ''; pct.textContent = d.pct + '%';
+        if (d.running) setTimeout(poll, 1800); else location.href = location.pathname;
+      }).catch(() => setTimeout(poll, 3000));
+    }
+    setTimeout(poll, 1500);
+  })();
+  </script>
+  {% endif %}
+
+  {% if scan_error %}<div class="bg-red-50 dark:bg-red-900/40 border border-red-400 dark:border-red-700 rounded-xl p-3 text-sm text-red-700 dark:text-red-300">⚠ {{ scan_error }}</div>{% endif %}
+  {% if restored %}<div class="bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-300 dark:border-emerald-700 rounded-xl p-3 text-sm text-emerald-700 dark:text-emerald-300">✔ Scan restored from history.</div>{% endif %}
+
+  {# ── Filters ── #}
+  {% set CONDS = [
+    ('setup', 'Any setup', 'Fresh Buy, Trending or Pullback: the screener\'s own long signals.'),
+    ('fresh', 'Fresh Buy', 'All three lines green plus a fresh trigger, close to the wave line.'),
+    ('trending', 'Trending', 'All three lines green with higher highs and higher lows.'),
+    ('pullback', 'Pullback', 'Tide and wave green, ripple red.'),
+    ('all_bull', 'All three lines bullish', 'Tide, wave and ripple are all green.'),
+    ('strong_trend', 'Strong bullish trend', 'All three green + higher highs/lows + short wave segments.'),
+    ('blue_dot', 'Blue dot confirmed', 'Blue dot (all three turned green) within the last 5 bars, lines still agree.'),
+    ('above_bull', 'Price above bull line', 'Close above the green bull line (average of the three lines).'),
+    ('strong_mom', 'Strong momentum', 'Wave line: higher highs and lows with a segment no longer than the previous one.'),
+    ('hh_hl', 'Higher highs &amp; lows', 'Last 10 bars made a higher high and higher low than the 10 before.'),
+    ('breakout', 'Bullish breakout', 'Wave or ripple broke out upward within the last 5 bars.'),
+    ('potential', 'Potential breakout', 'Wave or ripple still red but the price is within 3% below it.'),
+    ('fakeout_rev', 'Bullish fakeout reversal', 'Dipped below a green line but closed back above it in the last 3 bars (tide green).'),
+    ('fresh_flip', 'Fresh bullish flip', 'Any of the three lines broke out upward within 5 bars.'),
+    ('vol_confirm', 'Volume confirmation', '10-bar average volume at least 1.5x the 50-bar average.'),
+    ('candidate', 'Watchlist candidate', 'A setup with a score of 60 or more.'),
+    ('all_bear', 'All three lines bearish', 'Tide, wave and ripple are all red.'),
+    ('pink_dot', 'Pink dot', 'Pink dot (all three turned red) within the last 5 bars.'),
+    ('below_bear', 'Price below bear line', 'Close below the red bear line.')] %}
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm">
+    <div class="px-5 py-3 border-b border-gray-100 dark:border-slate-800 flex flex-wrap items-center gap-3">
+      <h3 class="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">🎛 Filters</h3>
+      <div class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden text-[11px] font-bold" id="modeBtns">
+        <button type="button" data-mode="and" class="px-3 py-1 bg-indigo-600 text-white" title="A stock must meet every ticked condition">ALL (AND)</button>
+        <button type="button" data-mode="or" class="px-3 py-1" title="A stock must meet at least one ticked condition">ANY (OR)</button>
+      </div>
+      <button type="button" id="clearFilters" class="ts-btn ts-btn-ghost">Show all analysed</button>
+      <button type="button" id="setupOnly" class="ts-btn ts-btn-ghost">Reset: setups only</button>
+      <span class="text-[11px] text-slate-400">Tick one or more conditions. None ticked = every analysed stock (bullish, bearish and mixed).</span>
+    </div>
+    <div class="px-5 py-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300" id="condBox">
+      {% for key, label, desc in CONDS %}
+      <label class="flex items-center gap-1.5" title="{{ desc }}"><input type="checkbox" data-cond="{{ key }}" {% if key == 'setup' %}checked{% endif %}>
+        <span>{{ label|safe }}</span> <span class="text-slate-400" data-count="{{ key }}"></span></label>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# ── Results ── #}
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="px-5 py-3 border-b-2 border-slate-300 dark:border-slate-800 flex flex-wrap items-center gap-3">
+      <h3 class="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">Results <span class="text-slate-400">(<span id="visCount">0</span> of {{ rows|length }})</span></h3>
+      <span id="selInfo" class="text-[11px] text-slate-400"></span>
+      <div class="ml-auto flex items-center gap-2 flex-wrap">
+        <div class="relative" id="colWrap">
+          <button type="button" id="colBtn" class="ts-btn ts-btn-secondary" title="Choose which columns to show. Exports always contain every column.">▦ Columns ▾</button>
+          <div id="colPanel" class="hidden absolute right-0 top-full mt-1 z-30 w-72 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-3 text-xs text-slate-600 dark:text-slate-300 space-y-2">
+            <div class="grid grid-cols-2 gap-x-3 gap-y-1.5">
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="trend" checked> Trend</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="signal" checked> Signal</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="trigger" checked> Trigger</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="date" checked> Signal date</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="score" checked> Score</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="price" checked> Price</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="day" checked> Day %</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="ripple" checked> Ripple</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="wave" checked> Wave</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="tide" checked> Tide</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="bull" checked> Bull line</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="bear" checked> Bear line</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="momentum" checked> Momentum</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="breakout" checked> Breakout</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="dot" checked> Dot</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="volume" checked> Volume</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="abovewave" checked> Above wave</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="safestop" checked> Safe stop</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="trail" checked> Trail stop</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="risk" checked> Risk</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="roc" checked> ROC</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="rs" checked> RS %ile</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="flags" checked> Flags</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" data-colchk="company" checked> Company / Sector</label>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+              <span class="text-[10px] text-slate-400">Symbol is always shown. CSV / Excel keep all columns.</span>
+              <span><button type="button" id="colCompact" class="ts-btn ts-btn-ghost">Compact</button><button type="button" id="colAll" class="ts-btn ts-btn-ghost">Show all</button></span>
+            </div>
+          </div>
+        </div>
+        <input id="sgSearch" type="text" placeholder="Filter symbol / sector…" class="ts-input w-44">
+        {% if rows %}
+        <button type="button" class="ts-btn ts-btn-secondary" onclick="sgExport('csv')" title="Exports the ticked rows, or every row currently shown">📥 CSV</button>
+        <button type="button" class="ts-btn ts-btn-secondary" onclick="sgExport('xlsx')" title="Excel with scan info and skipped sheets">📊 Excel</button>
+        {% endif %}
+      </div>
+    </div>
+    <div class="ts-table-wrap ts-compact">
+      <table class="min-w-full text-left text-xs" id="sigTable">
+        <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
+          <tr class="text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest select-none">
+            <th data-col="sel" class="px-2 py-3"><input type="checkbox" id="selAll" title="Tick all shown rows"></th>
+            <th data-col="n" class="px-3 py-3">#</th>
+            <th data-col="symbol" class="px-3 py-3 cursor-pointer" data-sort="txt">Symbol</th>
+            <th data-col="company" class="px-3 py-3 cursor-pointer" data-sort="txt">Company / Sector</th>
+            <th data-col="trend" class="px-3 py-3 cursor-pointer" data-sort="txt">Trend</th>
+            <th data-col="signal" class="px-3 py-3 cursor-pointer" data-sort="txt">Signal</th>
+            <th data-col="trigger" class="px-3 py-3">Trigger</th>
+            <th data-col="date" class="px-3 py-3 cursor-pointer" data-sort="txt" title="Date of the trigger bar, or the last bar if there is none">Signal date</th>
+            <th data-col="score" class="px-3 py-3 text-right cursor-pointer" data-sort="num" title="0-100: signal quality, nearness to the wave line, momentum rank, volume, clean structure">Score</th>
+            <th data-col="price" class="px-3 py-3 text-right cursor-pointer" data-sort="num">Price</th>
+            <th data-col="day" class="px-3 py-3 text-right cursor-pointer" data-sort="num">Day %</th>
+            <th data-col="ripple" class="px-3 py-3 text-right" title="Fast line">Ripple</th>
+            <th data-col="wave" class="px-3 py-3 text-right" title="Medium line: default trailing stop">Wave</th>
+            <th data-col="tide" class="px-3 py-3 text-right" title="Slow line: the trend line">Tide</th>
+            <th data-col="bull" class="px-3 py-3 text-right" title="Average of the three green lines (only while all three agree)">Bull line</th>
+            <th data-col="bear" class="px-3 py-3 text-right" title="Average of the three red lines (only while all three agree)">Bear line</th>
+            <th data-col="momentum" class="px-3 py-3" title="Wave line: strong = higher highs/lows with short segments">Momentum</th>
+            <th data-col="breakout" class="px-3 py-3">Breakout</th>
+            <th data-col="dot" class="px-3 py-3 text-center">Dot</th>
+            <th data-col="volume" class="px-3 py-3 text-right cursor-pointer" data-sort="num" title="10-bar average volume vs the last 50 bars">Volume</th>
+            <th data-col="abovewave" class="px-3 py-3 text-right cursor-pointer" data-sort="num" title="How far the price is above the wave line">Above Wave</th>
+            <th data-col="safestop" class="px-3 py-3 text-right" title="Previous minor low (lowest low of the last 5 bars)">Safe Stop</th>
+            <th data-col="trail" class="px-3 py-3 text-right" title="Wave line while green and under the price, else the tide line">Trail Stop</th>
+            <th data-col="risk" class="px-3 py-3 text-right cursor-pointer" data-sort="num" title="Entry (last close) to safe stop, % of price">Risk</th>
+            <th data-col="roc" class="px-3 py-3 text-right cursor-pointer" data-sort="num" title="Return over the last 63 days (13 weeks on weekly)">ROC</th>
+            <th data-col="rs" class="px-3 py-3 text-right cursor-pointer" data-sort="num" title="Rank of that return among all stocks scanned">RS %ile</th>
+            <th data-col="flags" class="px-3 py-3">Flags</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-200 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
+          {% for s in rows %}
+          {% set tcol = 'text-emerald-600 dark:text-emerald-400' if s.trend == 'Bullish' else ('text-red-500' if s.trend == 'Bearish' else 'text-slate-400') %}
+          <tr data-sym="{{ s.symbol }}" data-cats="{{ (s.cats or [])|join(' ') }}" data-txt="{{ (s.symbol ~ ' ' ~ s.sector ~ ' ' ~ (s.name or ''))|lower }}" class="hover:bg-emerald-50/50 dark:hover:bg-emerald-500/10 transition-colors even:bg-slate-50/60 dark:even:bg-slate-800/20">
+            <td class="px-2 py-2.5"><input type="checkbox" class="rowSel"></td>
+            <td class="px-3 py-2.5 font-bold text-gray-400 tabular-nums row-n"></td>
+            <td class="px-3 py-2.5" data-val="{{ s.symbol }}"><span class="font-black text-indigo-700 dark:text-indigo-300 text-sm whitespace-nowrap">
+              <a target="_blank" href="{{ url_for('sigma_line.sigma_chart_page', symbol=s.symbol, market=market, tf=cached.tf or '1d') }}" class="ts-sym" title="Open the sigma line chart">{{ s.symbol }}</a>
+              <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" class="ts-copy" title="Copy Ticker"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg></button>
+              <button type="button" onclick="toggleFav(this, '{{ s.symbol }}', {{ s.price }})" data-fav="{{ 1 if s.symbol in favorites else 0 }}" class="favBtn p-1 text-slate-400 hover:text-amber-500 rounded transition-colors {{ 'text-amber-500' if s.symbol in favorites else '' }}" title="{{ 'Remove from' if s.symbol in favorites else 'Add to' }} {{ 'India' if is_ind else 'US' }} Watchlist"><svg class="w-3.5 h-3.5" fill="{{ 'currentColor' if s.symbol in favorites else 'none' }}" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.1.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"></path></svg></button>
+            </span></td>
+            <td class="px-3 py-2.5 text-gray-500 dark:text-slate-400 whitespace-nowrap max-w-[14rem] truncate" data-val="{{ s.sector }}">{% if s.name %}<span class="text-gray-700 dark:text-slate-300">{{ s.name }}</span> · {% endif %}{{ s.sector }}</td>
+            <td class="px-3 py-2.5 font-bold {{ tcol }}" data-val="{{ s.trend }}">{{ s.trend }}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap" data-val="{{ s.signal or '' }}">
+              {% if s.signal == 'Fresh Buy' %}<span class="badge bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">Fresh Buy</span>
+              {% elif s.signal == 'Trending' %}<span class="badge bg-sky-100 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">Trending</span>
+              {% elif s.signal == 'Pullback' %}<span class="badge bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">Pullback</span>
+              {% else %}<span class="text-slate-400">—</span>{% endif %}
+            </td>
+            <td class="px-3 py-2.5 whitespace-nowrap text-gray-500 dark:text-slate-400">{% if s.trigger %}{{ s.trigger }} <span class="text-[10px] text-slate-400">({{ 'today' if s.trigger_age == 0 else s.trigger_age ~ ' bars ago' }})</span>{% else %}—{% endif %}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap tabular-nums text-slate-500" data-val="{{ s.signal_date or '' }}">{{ s.signal_date or '—' }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums font-black text-emerald-600 dark:text-emerald-400" data-val="{{ s.score if s.score is not none else -1 }}">{{ '%.0f'|format(s.score) if s.score is not none else '—' }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums font-bold" data-val="{{ s.price }}">{{ cur }}{{ '{:,.2f}'.format(s.price) }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if (s.daily_pct or 0) >= 0 else 'text-red-500' }}" data-val="{{ s.daily_pct or 0 }}">{{ '%+.2f'|format(s.daily_pct or 0) }}%</td>
+            <td class="px-3 py-2.5 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if s.ripple_state == 'Bull' else 'text-red-500' }}">{{ '{:,.2f}'.format(s.ripple) }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if s.wave_state == 'Bull' else 'text-red-500' }}">{{ '{:,.2f}'.format(s.wave) }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if s.tide_state == 'Bull' else 'text-red-500' }}">{{ '{:,.2f}'.format(s.tide) }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{{ '{:,.2f}'.format(s.bull_line) if s.bull_line else '—' }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums text-red-500">{{ '{:,.2f}'.format(s.bear_line) if s.bear_line else '—' }}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap {{ 'text-emerald-600 dark:text-emerald-400 font-bold' if s.momentum == 'Strong bullish' else ('text-red-500 font-bold' if s.momentum == 'Strong bearish' else 'text-slate-500') }}" title="segment now / previous">{{ s.momentum or '—' }}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap text-slate-500">{{ s.breakout or '—' }}</td>
+            <td class="px-3 py-2.5 text-center">{% if s.dot == 'Blue' %}<span class="inline-block w-2.5 h-2.5 rounded-full bg-blue-500" title="Blue dot"></span>{% elif s.dot == 'Pink' %}<span class="inline-block w-2.5 h-2.5 rounded-full bg-pink-400" title="Pink dot"></span>{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400 font-bold' if s.volume_status == 'High' else ('text-slate-400' if s.volume_status == 'Low' else '') }}" data-val="{{ s.vol_ratio }}">{{ s.volume_status or '' }} <span class="text-[10px] text-slate-400">{{ '%.2f'|format(s.vol_ratio) }}&times;</span></td>
+            <td class="px-3 py-2.5 text-right tabular-nums" data-val="{{ s.dist_wave }}">{{ '%+.1f'|format(s.dist_wave) }}%</td>
+            <td class="px-3 py-2.5 text-right tabular-nums">{{ '{:,.2f}'.format(s.safe_stop) }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums">{{ '{:,.2f}'.format(s.trail_stop) }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums {% if s.risk_pct and s.risk_pct > 8 %}text-amber-600 dark:text-amber-400 font-bold{% endif %}" data-val="{{ s.risk_pct or 0 }}">{{ '%.1f'|format(s.risk_pct) ~ '%' if s.risk_pct is not none else '—' }}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if s.roc >= 0 else 'text-red-500' }}" data-val="{{ s.roc }}">{{ '%+.1f'|format(s.roc) }}%</td>
+            <td class="px-3 py-2.5 text-right tabular-nums" data-val="{{ s.rs_pct }}">{{ s.rs_pct }}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap">{% for f in s.flags %}<span class="badge bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 mr-1">{{ f }}</span>{% else %}<span class="text-slate-400">—</span>{% endfor %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="28" class="px-4 py-10 text-center text-gray-400 dark:text-slate-500 font-bold uppercase tracking-widest text-[11px]">No results yet. Run the screener to populate.</td></tr>
+          {% endfor %}
+          <tr id="noMatch" style="display:none"><td colspan="28" class="px-4 py-8 text-center text-gray-400 dark:text-slate-500 font-bold uppercase tracking-widest text-[11px]">No stock meets the ticked conditions.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# ── History ── #}
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 shadow-sm">
+    <div class="px-5 py-3 border-b border-gray-100 dark:border-slate-800 flex flex-wrap items-center gap-3">
+      <h3 class="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">🕒 Last 5 Scans ({{ history|length }})</h3>
+      {% if history|length >= 2 %}
+      <span class="text-[11px] text-slate-400">Tick two scans to compare them.</span>
+      <button type="button" id="cmpBtn" class="ts-btn ts-btn-secondary" disabled>⇄ Compare</button>
+      {% endif %}
+    </div>
+    <div class="ts-table-wrap ts-compact">
+      <table class="min-w-full text-left text-xs">
+        <thead class="bg-slate-100 dark:bg-slate-800/60"><tr class="text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
+          <th class="px-3 py-2"></th><th class="px-4 py-2">Time</th><th class="px-4 py-2">Source</th><th class="px-4 py-2">TF</th><th class="px-4 py-2 text-right">Scanned</th>
+          <th class="px-4 py-2 text-right">Setups</th><th class="px-4 py-2 text-right">Bull</th><th class="px-4 py-2 text-right">Bear</th>
+          <th class="px-4 py-2 text-right">Fresh</th><th class="px-4 py-2 text-right">Trending</th><th class="px-4 py-2 text-right">Pullback</th>
+          <th class="px-4 py-2 text-right">Skipped</th><th class="px-4 py-2 text-right">Cache</th><th class="px-4 py-2 text-right">Took</th><th class="px-4 py-2"></th></tr></thead>
+        <tbody class="divide-y divide-gray-100 dark:divide-slate-800">
+          {% for h in history %}
+          <tr>
+            <td class="px-3 py-2"><input type="checkbox" class="cmpSel" value="{{ h.scan_id }}"></td>
+            <td class="px-4 py-2 whitespace-nowrap">{{ h.time }}</td><td class="px-4 py-2">{{ h.source }}</td>
+            <td class="px-4 py-2">{{ tf_label.get(h.tf, h.tf) }}</td><td class="px-4 py-2 text-right tabular-nums">{{ h.scanned_count }}</td>
+            <td class="px-4 py-2 text-right tabular-nums font-bold">{{ h.setups if h.setups is defined else (h.fresh + h.trending + h.pullback) }}</td>
+            <td class="px-4 py-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{{ h.bullish if h.bullish is defined else '—' }}</td>
+            <td class="px-4 py-2 text-right tabular-nums text-red-500">{{ h.bearish if h.bearish is defined else '—' }}</td>
+            <td class="px-4 py-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400 font-bold">{{ h.fresh }}</td>
+            <td class="px-4 py-2 text-right tabular-nums">{{ h.trending }}</td><td class="px-4 py-2 text-right tabular-nums">{{ h.pullback }}</td>
+            <td class="px-4 py-2 text-right tabular-nums">{{ h.skipped_total if h.skipped_total is defined else '—' }}</td>
+            <td class="px-4 py-2 text-right tabular-nums whitespace-nowrap" title="cache hits / fetched from yfinance">{% if h.cache_hits is defined %}{{ h.cache_hits }} / {{ h.yf_fetches }}{% else %}—{% endif %}</td>
+            <td class="px-4 py-2 text-right tabular-nums">{{ (h.duration_sec ~ 's') if h.duration_sec is defined and h.duration_sec is not none else '—' }}</td>
+            <td class="px-4 py-2 text-right whitespace-nowrap">
+              <a href="{{ url_for('sigma_line.sigma_export_history', market=market, scan_id=h.scan_id) }}" class="ts-btn ts-btn-secondary mr-1" title="Download this scan's setups as CSV">📥 CSV</a>
+              <a href="{{ url_for('sigma_line.sigma_export_history', market=market, scan_id=h.scan_id, fmt='xlsx') }}" class="ts-btn ts-btn-secondary mr-1" title="Download this scan as Excel">📊 Excel</a>
+              <form method="POST" class="inline" action="{{ url_for('sigma_line.sigma_restore', market=market, scan_id=h.scan_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="ts-btn ts-btn-secondary" type="submit">↩ Restore</button>
+              </form>
+              <form method="POST" class="inline" action="{{ url_for('sigma_line.sigma_delete_history', market=market, scan_id=h.scan_id) }}" onsubmit="return confirm('Delete this saved scan?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="ts-btn ts-btn-ghost text-red-500" type="submit" title="Delete this saved scan">🗑</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="15" class="px-4 py-6 text-center text-gray-400 dark:text-slate-500 text-[11px] uppercase tracking-widest font-bold">No scans yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+    Sigma lines here are rebuilt from the published rules (step lines from swing highs/lows, three sensitivities: ripple, wave, tide), not the author's own code, so levels can differ slightly from the TradingView indicator.
+    Exits: a close below the trailing stop (the wave line once it is green and under the price). A watch-list, not advice; always place the stop with the entry.
+    Company names come from the selected file when it has a name column (the default S&amp;P 500 list does, the Nifty 500 list does not).
+  </p>
+</div>
+
+<script>
+const SG_MARKET = '{{ market }}';
+// A page left open for hours has an expired CSRF token: fetch a fresh one right before every POST.
+async function sgToken() {
+  try { const r = await fetch("{{ url_for('sigma_line.sigma_csrf') }}", { cache: 'no-store' }); return (await r.json()).token; }
+  catch (e) { return '{{ csrf_token }}'; }
+}
+document.addEventListener('submit', async (e) => {
+  const f = e.target;
+  if (!f.matches || !f.matches('form[method="POST"], form[method="post"]') || f.dataset.fresh) return;
+  const inp = f.querySelector('input[name="csrf_token"]');
+  if (!inp) return;
+  e.preventDefault();
+  inp.value = await sgToken();
+  f.dataset.fresh = '1';
+  f.submit();
+}, true);
+function copyTicker(btn, sym) {
+  navigator.clipboard.writeText(sym).then(() => { btn.classList.add('text-emerald-400'); setTimeout(() => btn.classList.remove('text-emerald-400'), 600); }).catch(() => {});
+}
+async function toggleFav(btn, symbol, price) {
+  const adding = btn.dataset.fav !== '1';
+  const fd = new FormData();
+  fd.append('symbol', symbol); fd.append('added_price', price); fd.append('csrf_token', await sgToken());
+  const base = '{{ 'india' if is_ind else 'us' }}', where = '{{ 'India' if is_ind else 'US' }}';
+  fetch((adding ? '/add-favorite-' : '/remove-favorite-') + base, { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(d => {
+      if (d.status !== 'success') return;
+      btn.dataset.fav = adding ? '1' : '0';
+      btn.classList.toggle('text-amber-500', adding);
+      btn.querySelector('svg').setAttribute('fill', adding ? 'currentColor' : 'none');
+      btn.title = (adding ? 'Remove from ' : 'Add to ') + where + ' Watchlist';
+      document.querySelectorAll('#sigTable .favBtn').forEach(b => {});
+    }).catch(() => {});
+}
+async function sgClearSource() {
+  const fd = new FormData(); fd.append('csrf_token', await sgToken());
+  fetch("{{ url_for('sigma_line.sigma_clear_source', market=market) }}", { method: 'POST', body: fd })
+    .finally(() => { window.location.href = window.location.pathname; });
+}
+
+let sgMode = 'and';
+const sgRows = Array.from(document.querySelectorAll('#sigTable tbody tr[data-sym]'));
+const sgChecked = () => Array.from(document.querySelectorAll('#condBox input:checked')).map(i => i.dataset.cond);
+const sgLabels = () => Array.from(document.querySelectorAll('#condBox input:checked')).map(i => i.parentElement.querySelector('span').textContent.trim());
+const sgFilterText = () => { const l = sgLabels(); return l.length ? l.join(sgMode === 'and' ? ' AND ' : ' OR ') : 'all analysed stocks'; };
+function sgVisible() { return sgRows.filter(r => r.style.display !== 'none'); }
+
+function sgApply() {
+  const conds = sgChecked(), txt = document.getElementById('sgSearch').value.trim().toLowerCase();
+  let n = 0;
+  sgRows.forEach(r => {
+    const cats = r.dataset.cats.split(' ');
+    let ok = !conds.length || (sgMode === 'and' ? conds.every(c => cats.includes(c)) : conds.some(c => cats.includes(c)));
+    if (ok && txt && !r.dataset.txt.includes(txt)) ok = false;
+    r.style.display = ok ? '' : 'none';
+    if (ok) { n++; r.querySelector('.row-n').textContent = n; }
+  });
+  document.getElementById('visCount').textContent = n;
+  const nm = document.getElementById('noMatch'); if (nm) nm.style.display = (n === 0 && sgRows.length) ? '' : 'none';
+  sgSelInfo();
+}
+function sgSelInfo() {
+  const k = sgRows.filter(r => r.querySelector('.rowSel').checked).length;
+  document.getElementById('selInfo').textContent = k ? k + ' ticked: exports use the ticked rows' : '';
+}
+document.querySelectorAll('#condBox [data-count]').forEach(s => {
+  const c = s.dataset.count; s.textContent = '(' + sgRows.filter(r => r.dataset.cats.split(' ').includes(c)).length + ')';
+});
+document.querySelectorAll('#condBox input').forEach(i => i.addEventListener('change', sgApply));
+document.querySelectorAll('#modeBtns button').forEach(b => b.addEventListener('click', () => {
+  sgMode = b.dataset.mode;
+  document.querySelectorAll('#modeBtns button').forEach(x => { x.classList.toggle('bg-indigo-600', x === b); x.classList.toggle('text-white', x === b); });
+  sgApply();
+}));
+document.getElementById('clearFilters').addEventListener('click', () => { document.querySelectorAll('#condBox input').forEach(i => i.checked = false); sgApply(); });
+document.getElementById('setupOnly').addEventListener('click', () => { document.querySelectorAll('#condBox input').forEach(i => i.checked = i.dataset.cond === 'setup'); sgApply(); });
+document.getElementById('sgSearch').addEventListener('input', sgApply);
+document.getElementById('selAll').addEventListener('change', e => { sgVisible().forEach(r => r.querySelector('.rowSel').checked = e.target.checked); sgSelInfo(); });
+sgRows.forEach(r => r.querySelector('.rowSel').addEventListener('change', sgSelInfo));
+
+// column sort
+document.querySelectorAll('#sigTable th[data-sort]').forEach(th => th.addEventListener('click', () => {
+  const idx = Array.from(th.parentElement.children).indexOf(th), num = th.dataset.sort === 'num';
+  const dir = th.dataset.dir === 'asc' ? -1 : 1; th.dataset.dir = dir === 1 ? 'asc' : 'desc';
+  const tb = document.querySelector('#sigTable tbody'), nm = document.getElementById('noMatch');
+  const val = r => { const c = r.children[idx]; const v = c.dataset.val !== undefined ? c.dataset.val : c.textContent.trim(); return num ? parseFloat(v) : v.toLowerCase(); };
+  sgRows.sort((a, b) => { const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * dir; }).forEach(r => tb.insertBefore(r, nm));
+  sgApply();
+}));
+
+function sgExport(fmt) {
+  const ticked = sgRows.filter(r => r.querySelector('.rowSel').checked);
+  const set = ticked.length ? ticked : sgVisible();
+  if (!set.length) return;
+  const q = new URLSearchParams({ fmt, symbols: set.map(r => r.dataset.sym).join(','),
+    filters: (ticked.length ? 'ticked rows; ' : '') + sgFilterText() + ' [' + sgMode.toUpperCase() + ']' });
+  window.location.href = "{{ url_for('sigma_line.sigma_export', market=market) }}?" + q;
+}
+
+// compare two scans
+(function () {
+  const btn = document.getElementById('cmpBtn'); if (!btn) return;
+  const boxes = Array.from(document.querySelectorAll('.cmpSel'));
+  boxes.forEach(b => b.addEventListener('change', () => {
+    const on = boxes.filter(x => x.checked);
+    if (on.length > 2) b.checked = false;
+    btn.disabled = boxes.filter(x => x.checked).length !== 2;
+  }));
+  btn.addEventListener('click', () => {
+    const on = boxes.filter(x => x.checked).map(x => x.value);
+    if (on.length === 2) location.href = "{{ url_for('sigma_line.sigma_compare', market=market) }}?a=" + on[0] + "&b=" + on[1];
+  });
+})();
+// column chooser (display only: exports keep every column)
+(function () {
+  const KEY = 'sigmaCols.v1';
+  const COMPACT = ['trend', 'signal', 'trigger', 'score', 'price', 'day', 'wave', 'safestop', 'risk', 'flags'];
+  const ths = Array.from(document.querySelectorAll('#sigTable thead th'));
+  const boxes = Array.from(document.querySelectorAll('[data-colchk]'));
+  function apply() {
+    const hidden = new Set(boxes.filter(b => !b.checked).map(b => b.dataset.colchk));
+    ths.forEach((th, i) => {
+      const off = hidden.has(th.dataset.col);
+      th.style.display = off ? 'none' : '';
+      document.querySelectorAll('#sigTable tbody tr[data-sym]').forEach(r => { if (r.children[i]) r.children[i].style.display = off ? 'none' : ''; });
+    });
+    document.getElementById('colBtn').textContent = '▦ Columns' + (hidden.size ? ' (' + hidden.size + ' hidden)' : '') + ' ▾';
+    try { localStorage.setItem(KEY, JSON.stringify(Array.from(hidden))); } catch (e) {}
+  }
+  try { const h = JSON.parse(localStorage.getItem(KEY) || '[]'); boxes.forEach(b => b.checked = !h.includes(b.dataset.colchk)); } catch (e) {}
+  boxes.forEach(b => b.addEventListener('change', apply));
+  document.getElementById('colAll').addEventListener('click', () => { boxes.forEach(b => b.checked = true); apply(); });
+  document.getElementById('colCompact').addEventListener('click', () => { boxes.forEach(b => b.checked = COMPACT.includes(b.dataset.colchk)); apply(); });
+  document.getElementById('colBtn').addEventListener('click', (e) => { e.stopPropagation(); document.getElementById('colPanel').classList.toggle('hidden'); });
+  document.addEventListener('click', (e) => { if (!document.getElementById('colWrap').contains(e.target)) document.getElementById('colPanel').classList.add('hidden'); });
+  apply();
+})();
+sgApply();
+</script>
+{% endblock %}

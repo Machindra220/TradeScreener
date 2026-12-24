@@ -9,6 +9,13 @@
     font-size: 10px; font-weight: 800; text-transform: uppercase;
     letter-spacing: 0.04em; pointer-events: none;
   }
+  .price-ohlc {
+    position: absolute; top: 6px; left: 10px; z-index: 11; display: flex; flex-wrap: wrap; gap: 12px;
+    font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em;
+    pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+  }
+  .price-ohlc .oh-k { color: #6B7280; }
+  .price-ohlc b { font-weight: 800; }
   .pane-legend .leg-item { display: flex; align-items: center; gap: 4px; text-shadow: 0 1px 3px rgba(0,0,0,1); }
   .pane-legend .leg-swatch { width: 18px; height: 2px; border-radius: 2px; display: inline-block; }
   #price-bg-shading .band { position: absolute; top: 0; bottom: 0; }
@@ -142,7 +149,16 @@
     <div class="pane-wrap bg-gray-950">
       <div id="price-bg-shading" class="absolute inset-0 pointer-events-none z-0"></div>
       <div id="price-viewport" class="w-full relative" style="height:400px;"></div>
-      <div id="price-legend" class="pane-legend"></div>
+      <div id="price-ohlc" class="price-ohlc">
+        <span class="oh-k">O <b id="ov-open" class="text-gray-200">—</b></span>
+        <span class="oh-k">H <b id="ov-high" class="text-emerald-400">—</b></span>
+        <span class="oh-k">L <b id="ov-low" class="text-red-400">—</b></span>
+        <span class="oh-k">C <b id="ov-close" class="text-gray-200">—</b></span>
+        <span class="oh-k">Vol <b id="ov-vol" class="text-indigo-400">—</b></span>
+        <span class="oh-k">RS %tile <b id="ov-rspct" class="text-amber-400">—</b></span>
+        <span id="ov-52w" class="oh-k hidden">52W <b id="ov-52w-val" class="text-sky-400">—</b></span>
+      </div>
+      <div id="price-legend" class="pane-legend" style="top:24px;"></div>
     </div>
 
     <!-- Spinner -->
@@ -294,6 +310,7 @@ function initUSCharts() {
         }
       });
       if (time && candleMap[time]) updateOHLCV(candleMap[time]);
+      else if (!time) setOverlayOHLC(lastCandle);   // pointer left the chart: show the latest candle
     } finally { syncing = false; }
   }
   [chart1,chart2,chart3,chart4].forEach((c,i) => {
@@ -322,14 +339,28 @@ function initUSCharts() {
   [c1,c2,c3,c4].forEach(el => window.__rsRO.observe(el));
 }
 
+// On-chart OHLCV / RS %tile readout (works in normal and fullscreen mode)
+let lastCandle = null;   // latest candle, shown when nothing is hovered
+function setOverlayOHLC(c) {
+  if (!c) return;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+  set('ov-open',  c.open.toFixed(2));
+  set('ov-high',  c.high.toFixed(2));
+  set('ov-low',   c.low.toFixed(2));
+  set('ov-close', c.close.toFixed(2));
+  set('ov-vol',   c.volume >= 1e6 ? (c.volume/1e6).toFixed(2)+'M' : c.volume.toLocaleString());
+  set('ov-rspct', c.rs_pct !== undefined ? c.rs_pct : '—');
+}
+
 function updateOHLCV(c) {
+  setOverlayOHLC(c);
   document.getElementById('tip-open').innerText  = c.open.toFixed(2);
   document.getElementById('tip-high').innerText  = c.high.toFixed(2);
   document.getElementById('tip-low').innerText   = c.low.toFixed(2);
   document.getElementById('tip-close').innerText = c.close.toFixed(2);
   document.getElementById('tip-vol').innerText   = c.volume >= 1e6 ? (c.volume/1e6).toFixed(2)+'M' : c.volume.toLocaleString();
   document.getElementById('tip-rspct').innerText = c.rs_pct !== undefined ? c.rs_pct : '—';
-  document.getElementById('ohlcv-bar').classList.remove('hidden');
+  // The separate top bar stays hidden: the same values are now shown on the chart itself.
 }
 
 /* ── Fullscreen ── */
@@ -536,12 +567,19 @@ function loadUSChartTelemetry(symbol, range) {
         val.innerText = `${sign}${data.pct_from_52w}% from $${data.w52_high}`;
         val.className = data.pct_from_52w >= -5 ? 'text-emerald-400' : data.pct_from_52w >= -15 ? 'text-amber-400' : 'text-red-400';
         el.classList.remove('hidden');
+        const ov = document.getElementById('ov-52w-val');
+        if (ov) {
+          ov.innerText = val.innerText; ov.className = val.className;
+          document.getElementById('ov-52w').classList.remove('hidden');
+        }
       }
 
       const rsColor = state==='rising'?'#22C55E':state==='falling'?'#EF4444':'#F59E0B';
       rsLineS.applyOptions({ color:rsColor });
 
       data.series.candles.forEach(c => candleMap[c.time]=c);
+      lastCandle = data.series.candles.length ? data.series.candles[data.series.candles.length-1] : null;
+      setOverlayOHLC(lastCandle);
 
       candleSeries.setData(data.series.candles.map(c=>({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
 

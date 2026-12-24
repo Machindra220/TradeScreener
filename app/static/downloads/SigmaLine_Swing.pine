@@ -1,0 +1,339 @@
+//@version=6
+// ═══════════════════════════════════════════════════════════════════════════════
+//  Sigma Line Swing  (independent approximation)  -  Trading Screener App
+//
+//  NOT the official Sigma Line indicator and not an exact clone of it.  The author's formula is
+//  not published, so this rebuilds the *documented rules* of Dr. Pravin Mokashi's sigma line charts:
+//    * three step lines - RIPPLE (fast), WAVE (medium), TIDE (slow) - drawn from confirmed swing
+//      lows (bullish, under the price) or swing highs (bearish, over the price)
+//    * a CLOSE beyond a line is a BREAKOUT: the line flips side, first to the recent trough (up
+//      breakout) or peak (down breakout), then steps with every higher low / lower high
+//    * green bars = all three lines bullish, red = all bearish, white (or your weak colour) = mixed
+//    * blue dot = all three lines just turned green, pink dot = all three just turned red
+//    * bull line / bear line = average of the three lines while all three agree
+//    * fakeout = a bar crosses a line but closes back on the right side
+//    * entry / safe stop / trailing stop / exit and the gap-up rule from the method's rules
+//
+//  This is the same logic as the Sigma Line engine of the Trading Screener App (see its guide).
+//
+//  CONFIRMATION DELAY (no look-ahead, no history repaint)
+//    * A swing high/low is only known N bars after it happened (N = swing size), so a line steps
+//      up or down N bars after the swing.  This delay is unavoidable.
+//    * Everything is evaluated on bar CLOSE.  Signals, labels, dots and alerts are drawn only on
+//      confirmed bars.  The forming bar's lines can still move until it closes; closed bars never change.
+//    * Set alerts to "Once Per Bar Close".
+//    * No request.security / future data is used.
+//
+//  HOW TO USE: Pine Editor (bottom of the TradingView chart) -> select all, paste this file ->
+//  Save -> Add to chart.  Best on Daily (swing) or Weekly bars; chart style "Bars" (OHLC) matches
+//  the documents.  Study tool only, not financial advice.
+// ═══════════════════════════════════════════════════════════════════════════════
+indicator("Sigma Line Swing (approx.)", shorttitle="Sigma Line", overlay=true, max_bars_back=1000, max_labels_count=300, max_lines_count=50)
+
+// ── Inputs ───────────────────────────────────────────────────────────────────
+grpLines = "Lines"
+showTide   = input.bool(true,  "Tide",        group=grpLines)
+showWave   = input.bool(true,  "Wave",        group=grpLines)
+showRipple = input.bool(true,  "Ripple",      group=grpLines)
+showBull   = input.bool(true,  "Bull line (average while all three are green)", group=grpLines)
+showBear   = input.bool(false, "Bear line (average while all three are red)",   group=grpLines)
+showDots   = input.bool(true,  "Blue / pink dots", group=grpLines)
+colorBars  = input.bool(true,  "Colour the price bars", group=grpLines)
+colWeak    = input.color(color.white, "Weak / conflicting colour (white or orange)", group=grpLines)
+
+grpSwing = "Swing size (bars on each side of a peak / trough)"
+autoSwing = input.bool(true, "Automatic by timeframe (Daily 2/4/8, Weekly 2/3/5, Monthly 2/3/4)", group=grpSwing)
+manR = input.int(2, "Ripple (manual)", minval=1, maxval=60, group=grpSwing)
+manW = input.int(4, "Wave (manual)",   minval=1, maxval=60, group=grpSwing)
+manT = input.int(8, "Tide (manual)",   minval=1, maxval=60, group=grpSwing)
+
+grpSig = "Signals and trades"
+selName   = input.string("Wave", "Signals / trades follow this line", options=["Ripple", "Wave", "Tide"], group=grpSig)
+showBreak = input.bool(true,  "Breakout markers (B)",       group=grpSig)
+showFake  = input.bool(true,  "Fakeout markers (F)",        group=grpSig)
+showFlip  = input.bool(false, "Flip-complete markers",      group=grpSig)
+showTrade = input.bool(true,  "Entry / exit labels and stops", group=grpSig)
+stopBars  = input.int(5, "Safe stop = lowest low of the previous N bars", minval=1, maxval=30, group=grpSig)
+showSR    = input.bool(true,  "Support / resistance lines", group=grpSig)
+showTP    = input.bool(true,  "Latest trough / peak lines", group=grpSig)
+showTable = input.bool(true,  "Momentum table", group=grpSig)
+
+nR = autoSwing ? 2 : manR
+nW = autoSwing ? (timeframe.isweekly ? 3 : timeframe.ismonthly ? 3 : 4) : manW
+nT = autoSwing ? (timeframe.isweekly ? 5 : timeframe.ismonthly ? 4 : 8) : manT
+
+colGreen = color.new(#22ff22, 0)
+colRed   = color.new(#ff2222, 0)
+
+// ── One sigma line ───────────────────────────────────────────────────────────
+// Returns [level, state (+1 bullish / -1 bearish), flip (+1 up / -1 down breakout on this bar),
+//          settle (+1 / -1 on the bar the line finished flipping), current segment length, previous one]
+f_sigma(int n) =>
+    float pl = ta.pivotlow(low, n, n)          // known n bars after the pivot
+    float ph = ta.pivothigh(high, n, n)
+    float smaC  = ta.sma(close, 2 * n + 1)
+    float lowN  = ta.lowest(low, 2 * n + 1)
+    float highN = ta.highest(high, 2 * n + 1)
+    var float lv = na
+    var int st = 0
+    var bool pend = false
+    var int segNow = 0
+    var int segPrev = 0
+    var array<float> pls = array.new_float()
+    var array<float> phs = array.new_float()
+    int flip = 0
+    int settle = 0
+    float prevLv = lv
+
+    if not na(pl)
+        array.push(pls, pl)
+        if array.size(pls) > 120
+            array.shift(pls)
+    if not na(ph)
+        array.push(phs, ph)
+        if array.size(phs) > 120
+            array.shift(phs)
+
+    if bar_index == 2 * n
+        if close >= smaC
+            st := 1
+            lv := lowN
+        else
+            st := -1
+            lv := highN
+        pend := false
+    else if bar_index > 2 * n and st != 0
+        if st == 1
+            if close < lv                            // down breakout
+                st := -1
+                pend := true
+                flip := -1
+            else if pend                             // flip down to the latest trough below the price
+                int sz = array.size(pls)
+                if sz > 0
+                    for i = sz - 1 to 0
+                        float v = array.get(pls, i)
+                        if v < close
+                            lv := v
+                            pend := false
+                            settle := 1
+                            break
+            else if not na(pl) and pl > lv and pl < close      // higher low: step up
+                lv := pl
+        else
+            if close > lv                            // up breakout
+                st := 1
+                pend := true
+                flip := 1
+            else if pend                             // flip up to the latest peak above the price
+                int sz = array.size(phs)
+                if sz > 0
+                    for i = sz - 1 to 0
+                        float v = array.get(phs, i)
+                        if v > close
+                            lv := v
+                            pend := false
+                            settle := -1
+                            break
+            else if not na(ph) and ph < lv and ph > close      // lower high: step down
+                lv := ph
+
+    if not na(lv)
+        if na(prevLv) or lv != prevLv
+            segPrev := na(prevLv) ? 0 : segNow
+            segNow := 1
+        else
+            segNow += 1
+    [st == 0 ? na : lv, st, flip, settle, segNow, segPrev]
+
+[rLn, rSt, rFl, rSe, rSn, rSp] = f_sigma(nR)
+[wLn, wSt, wFl, wSe, wSn, wSp] = f_sigma(nW)
+[tLn, tSt, tFl, tSe, tSn, tSp] = f_sigma(nT)
+
+// ── Composite state ──────────────────────────────────────────────────────────
+allBull = rSt == 1 and wSt == 1 and tSt == 1
+allBear = rSt == -1 and wSt == -1 and tSt == -1
+blueDot = allBull and not allBull[1]
+pinkDot = allBear and not allBear[1]
+avgLn   = (rLn + wLn + tLn) / 3
+
+// bar colour follows the lines that are switched on
+nOn   = (showTide ? 1 : 0) + (showWave ? 1 : 0) + (showRipple ? 1 : 0)
+nBull = (showTide and tSt == 1 ? 1 : 0) + (showWave and wSt == 1 ? 1 : 0) + (showRipple and rSt == 1 ? 1 : 0)
+nBear = (showTide and tSt == -1 ? 1 : 0) + (showWave and wSt == -1 ? 1 : 0) + (showRipple and rSt == -1 ? 1 : 0)
+barCol = nOn == 0 ? colWeak : nBull == nOn ? colGreen : nBear == nOn ? colRed : colWeak
+barcolor(colorBars ? barCol : na)
+
+// ── Lines ────────────────────────────────────────────────────────────────────
+tideCol   = tSt == 1 ? colGreen : colRed
+waveCol   = wSt != tSt ? colWeak : (wSt == 1 ? colGreen : colRed)      // weak colour = disagrees with the tide
+rippleCol = rSt != tSt ? colWeak : (rSt == 1 ? colGreen : colRed)
+
+plot(showTide   ? tLn : na, "Tide",   color=tideCol,   linewidth=3, style=plot.style_stepline)
+plot(showWave   ? wLn : na, "Wave",   color=waveCol,   linewidth=2, style=plot.style_stepline)
+plot(showRipple ? rLn : na, "Ripple", color=rippleCol, linewidth=1, style=plot.style_stepline)
+
+plot(showBull and allBull ? avgLn : na, "Bull line", color=colGreen, linewidth=2, style=plot.style_linebr)
+plot(showBear and allBear ? avgLn : na, "Bear line", color=colRed,   linewidth=2, style=plot.style_linebr)
+
+// ── The line signals and trades follow ───────────────────────────────────────
+selIdx = selName == "Ripple" ? 0 : selName == "Wave" ? 1 : 2
+nSel   = selIdx == 0 ? nR : selIdx == 1 ? nW : nT
+selLn  = selIdx == 0 ? rLn : selIdx == 1 ? wLn : tLn
+selSt  = selIdx == 0 ? rSt : selIdx == 1 ? wSt : tSt
+selFl  = selIdx == 0 ? rFl : selIdx == 1 ? wFl : tFl
+selSe  = selIdx == 0 ? rSe : selIdx == 1 ? wSe : tSe
+
+brkUp    = selFl == 1
+brkDn    = selFl == -1
+fakeBear = selSt == 1 and low < selLn and close > selLn      // dipped under a green line, closed back above
+fakeBull = selSt == -1 and high > selLn and close < selLn    // poked over a red line, closed back below
+flipDone = selSe != 0
+conf     = barstate.isconfirmed
+
+plotshape(showDots and blueDot and conf, "Blue dot (all 3 lines green)", location=location.belowbar,
+          style=shape.circle, color=color.new(#3b82f6, 0), size=size.tiny)
+plotshape(showDots and pinkDot and conf, "Pink dot (all 3 lines red)", location=location.abovebar,
+          style=shape.circle, color=color.new(#f472b6, 0), size=size.tiny)
+plotshape(showBreak and brkUp and conf, "Up breakout", location=location.belowbar,
+          style=shape.triangleup, color=color.new(#34d399, 0), text="B", textcolor=color.new(#34d399, 0), size=size.tiny)
+plotshape(showBreak and brkDn and conf, "Down breakout", location=location.abovebar,
+          style=shape.triangledown, color=color.new(#f87171, 0), text="B", textcolor=color.new(#f87171, 0), size=size.tiny)
+plotshape(showFake and fakeBear and conf, "Bearish fakeout", location=location.belowbar,
+          style=shape.circle, color=color.new(#fbbf24, 0), text="F", textcolor=color.new(#fbbf24, 0), size=size.tiny)
+plotshape(showFake and fakeBull and conf, "Bullish fakeout", location=location.abovebar,
+          style=shape.circle, color=color.new(#fb923c, 0), text="F", textcolor=color.new(#fb923c, 0), size=size.tiny)
+plotshape(showFlip and flipDone and conf, "Line flip complete", location=location.bottom,
+          style=shape.square, color=color.new(#94a3b8, 0), text="flip", textcolor=color.new(#94a3b8, 0), size=size.tiny)
+
+// ── Momentum (documented rule: higher highs & lows + short segments = strong) ─
+hhhl = ta.highest(high, 10) > ta.highest(high, 10)[10] and ta.lowest(low, 10) > ta.lowest(low, 10)[10]
+lhll = ta.highest(high, 10) < ta.highest(high, 10)[10] and ta.lowest(low, 10) < ta.lowest(low, 10)[10]
+
+f_mom(int st, int sn, int sp) =>
+    bool shortSeg = sp > 0 and sn <= sp
+    st == 1 ? (hhhl and shortSeg ? "Strong bullish" : "Weak bullish") : (lhll and shortSeg ? "Strong bearish" : "Weak bearish")
+
+// ── Entry, safe stop, trailing stop, exit (long only) ────────────────────────
+// entry  : all three lines green AND (blue dot, or the selected line broke out upward, or a bearish fakeout)
+//          after a gap-up open (open above the previous high) wait for a close above that bar's high
+// safe stop : lowest low of the previous `stopBars` bars;  trail : the selected line once it is green and
+//          under the price, never lowered;  exit : close below the stop, or the selected line turns red
+priorLow = ta.lowest(low, stopBars)[1]
+trig  = allBull and (blueDot or selFl == 1 or fakeBear)
+gapUp = open > high[1]
+
+var bool  inPos     = false
+var float entryPx   = na
+var float safeStop  = na
+var float stopLvl   = na
+var float gapHigh   = na
+bool  buyNow  = false
+bool  exitNow = false
+float exitRet = na
+
+if not inPos
+    bool go = false
+    if not na(gapHigh)
+        if close > gapHigh
+            go := true
+            gapHigh := na
+        else if not allBull
+            gapHigh := na
+    else if trig
+        if gapUp
+            gapHigh := high
+        else
+            go := true
+    if go and not na(priorLow)
+        inPos := true
+        entryPx := close
+        safeStop := priorLow
+        stopLvl := priorLow
+        buyNow := true
+else
+    if selSt == 1 and not na(selLn) and selLn < close
+        stopLvl := math.max(stopLvl, selLn)
+    if close < stopLvl or selSt == -1
+        exitRet := (close / entryPx - 1) * 100
+        exitNow := true
+        inPos := false
+
+plot(showTrade and inPos ? entryPx  : na, "Entry",     color=color.new(#22d3ee, 0), linewidth=1, style=plot.style_linebr)
+plot(showTrade and inPos ? safeStop : na, "Safe stop", color=color.new(#f87171, 0), linewidth=1, style=plot.style_linebr)
+plot(showTrade and inPos ? stopLvl  : na, "Trail stop", color=color.new(#fb923c, 0), linewidth=2, style=plot.style_linebr)
+
+if showTrade and conf and buyNow
+    label.new(bar_index, low, "BUY", style=label.style_label_up, color=color.new(#22d3ee, 0),
+              textcolor=color.black, size=size.small)
+if showTrade and conf and exitNow
+    label.new(bar_index, high, "EXIT " + str.tostring(exitRet, "#.##") + "%", style=label.style_label_down,
+              color=color.new(#e879f9, 0), textcolor=color.black, size=size.small)
+
+// ── Support / resistance, latest trough / peak ───────────────────────────────
+float pSelL = ta.pivotlow(low, nSel, nSel)
+float pSelH = ta.pivothigh(high, nSel, nSel)
+var float lastPL = na
+var float lastPH = na
+if not na(pSelL)
+    lastPL := pSelL
+if not na(pSelH)
+    lastPH := pSelH
+
+f_lo(float v, float px) => (not na(v)) and v < px ? v : -1.0e18
+f_hi(float v, float px) => (not na(v)) and v > px ? v : 1.0e18
+float sup0 = math.max(f_lo(lastPL, close), f_lo(rLn, close), f_lo(wLn, close), f_lo(tLn, close))
+float res0 = math.min(f_hi(lastPH, close), f_hi(rLn, close), f_hi(wLn, close), f_hi(tLn, close))
+float supp = sup0 < -1.0e17 ? na : sup0
+float resi = res0 > 1.0e17 ? na : res0
+
+var line lnSup = na
+var line lnRes = na
+var line lnTr  = na
+var line lnPk  = na
+if barstate.islast
+    line.delete(lnSup)
+    line.delete(lnRes)
+    line.delete(lnTr)
+    line.delete(lnPk)
+    if showSR and not na(supp)
+        lnSup := line.new(bar_index - 30, supp, bar_index, supp, extend=extend.right, color=color.new(#10b981, 0), style=line.style_dashed)
+    if showSR and not na(resi)
+        lnRes := line.new(bar_index - 30, resi, bar_index, resi, extend=extend.right, color=color.new(#ef4444, 0), style=line.style_dashed)
+    if showTP and not na(lastPL)
+        lnTr := line.new(bar_index - 30, lastPL, bar_index, lastPL, extend=extend.right, color=color.new(#6ee7b7, 40), style=line.style_dotted)
+    if showTP and not na(lastPH)
+        lnPk := line.new(bar_index - 30, lastPH, bar_index, lastPH, extend=extend.right, color=color.new(#fca5a5, 40), style=line.style_dotted)
+
+// ── Momentum table ───────────────────────────────────────────────────────────
+var table tbl = table.new(position.top_right, 3, 6, bgcolor=color.new(color.black, 25), border_width=1, border_color=color.new(color.gray, 60))
+f_col(int st) => st == 1 ? colGreen : colRed
+if barstate.islast and showTable
+    table.cell(tbl, 0, 0, "Line", text_color=color.gray, text_size=size.small)
+    table.cell(tbl, 1, 0, "State", text_color=color.gray, text_size=size.small)
+    table.cell(tbl, 2, 0, "Momentum", text_color=color.gray, text_size=size.small)
+    table.cell(tbl, 0, 1, "Tide", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 1, tSt == 1 ? "Bull" : "Bear", text_color=f_col(tSt), text_size=size.small)
+    table.cell(tbl, 2, 1, f_mom(tSt, tSn, tSp), text_color=f_col(tSt), text_size=size.small)
+    table.cell(tbl, 0, 2, "Wave", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 2, wSt == 1 ? "Bull" : "Bear", text_color=f_col(wSt), text_size=size.small)
+    table.cell(tbl, 2, 2, f_mom(wSt, wSn, wSp), text_color=f_col(wSt), text_size=size.small)
+    table.cell(tbl, 0, 3, "Ripple", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 3, rSt == 1 ? "Bull" : "Bear", text_color=f_col(rSt), text_size=size.small)
+    table.cell(tbl, 2, 3, f_mom(rSt, rSn, rSp), text_color=f_col(rSt), text_size=size.small)
+    table.cell(tbl, 0, 4, "Support / Res.", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 4, na(supp) ? "-" : str.tostring(supp, format.mintick), text_color=color.new(#10b981, 0), text_size=size.small)
+    table.cell(tbl, 2, 4, na(resi) ? "-" : str.tostring(resi, format.mintick), text_color=color.new(#ef4444, 0), text_size=size.small)
+    table.cell(tbl, 0, 5, "Trade (" + selName + ")", text_color=color.white, text_size=size.small)
+    table.cell(tbl, 1, 5, inPos ? "Long" : "Flat", text_color=inPos ? color.new(#22d3ee, 0) : color.gray, text_size=size.small)
+    table.cell(tbl, 2, 5, inPos ? "stop " + str.tostring(stopLvl, format.mintick) : "-", text_color=color.new(#fb923c, 0), text_size=size.small)
+
+// ── Alerts (use "Once Per Bar Close") ────────────────────────────────────────
+alertcondition(blueDot and conf, "Sigma blue dot", "All three sigma lines turned green")
+alertcondition(pinkDot and conf, "Sigma pink dot", "All three sigma lines turned red")
+alertcondition(brkUp and conf, "Sigma up breakout", "Selected sigma line broke out upward")
+alertcondition(brkDn and conf, "Sigma down breakout", "Selected sigma line broke out downward")
+alertcondition(fakeBear and conf, "Sigma bearish fakeout", "Bearish fakeout above a green line")
+alertcondition(fakeBull and conf, "Sigma bullish fakeout", "Bullish fakeout under a red line")
+alertcondition(buyNow and conf, "Sigma long entry", "Sigma long entry signal (all lines green + trigger)")
+alertcondition(exitNow and conf, "Sigma long exit", "Sigma long exit: close below the trailing stop or the line turned red")

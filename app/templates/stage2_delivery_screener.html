@@ -1,121 +1,330 @@
-﻿{% extends "base_authenticated.html" %}
+{% extends "base_authenticated.html" %}
 {% block title %}Stage 2 Delivery Screener{% endblock %}
 {% block content %}
+<style>
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+  .sd-th { cursor: pointer; user-select: none; white-space: nowrap; }
+  .sd-th:hover { color: rgb(79 70 229); }
+  .dark .sd-th:hover { color: rgb(165 180 252); }
+  .sd-arrow { font-size: 8px; margin-left: 2px; }
+  #runScanBtn { position: relative; overflow: hidden; }
+</style>
 <div class="max-w-7xl mx-auto px-4 py-8">
-  <h1 class="ts-page-title mb-6">🚀 Stage 2 Delivery Screener</h1>
 
-  <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-6">
-    <form method="post" action="{{ url_for('stage2_delivery.stage2_delivery_screener_process') }}" id="screenerTriggerForm" class="flex flex-col sm:flex-row items-center justify-between gap-4">
-        <!-- 🔐 CSRF Protection -->
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="text-xs text-gray-500 dark:text-slate-400 font-medium">Scan for Stage 2 stocks experiencing high delivery volume spikes.</div>
-        <button type="submit" id="runScreenerButton"
-                class="ts-btn ts-btn-primary">
-          <span>🔍 Run Scan</span>
-          <span id="screenerSpinner" class="ml-3 hidden text-white animate-spin">⏳</span>
-        </button>
+  <!-- Header -->
+  <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
+    <div>
+      <div class="flex items-center gap-3 flex-wrap">
+        <h2 class="ts-page-title">🚀 Stage 2 Delivery Screener</h2>
+        <a href="{{ url_for('stage2_delivery.stage2_delivery_history') }}" class="ts-btn ts-btn-ghost">🗂 Delivery History</a>
+      </div>
+      <p class="text-[10px] font-bold text-gray-400 dark:text-slate-500 mt-1 uppercase tracking-widest flex flex-wrap gap-x-2 gap-y-1">
+        <span>Last Run: <span class="text-blue-600 dark:text-blue-400">{{ last.time|default('N/A') }}</span></span>
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Source: {{ last.source|default('None') }}</span>
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Benchmark: <span class="text-indigo-500 dark:text-indigo-300">{{ last.benchmark_label|default('N/A') }}</span></span>
+        {% if last.price_data_asof %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span title="Most recent trading-day close reflected in the price data used. Can differ from 'Last Run' when the cache has not been refreshed since.">Price Data As Of: <span class="text-indigo-500 dark:text-indigo-300">{{ last.price_data_asof }}</span></span>
+        {% endif %}
+        {% if last.cache_hits is defined and (last.cache_hits > 0 or last.yf_fetches > 0) %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span title="Symbols served from the local SQLite price cache vs fetched from yfinance on the last scan">
+          💾 Cache: <span class="text-emerald-500 dark:text-emerald-300">{{ last.cache_hits }} hits</span>
+          <span class="text-gray-400 dark:text-slate-500">·</span>
+          <span class="{% if last.yf_fetches > 0 %}text-amber-500 dark:text-amber-400{% else %}text-gray-400 dark:text-slate-500{% endif %}">{{ last.yf_fetches }} from yfinance</span>
+        </span>
+        {% endif %}
+        {% if last.scanned_count %}
+        <span class="text-gray-300 dark:text-slate-700">|</span>
+        <span>Scanned {{ last.scanned_count }} → {{ total_hits }} passed
+          {% if last.stage2_only %}<span class="text-emerald-600 dark:text-emerald-400">(Stage 2 only)</span>{% endif %}
+          {% if last.excluded_count or last.no_data_count %}
+          <span class="text-amber-500 dark:text-amber-400">({% if last.excluded_count %}{{ last.excluded_count }} had a spike ≥ {{ spike_min|int }}× but not Stage 2{% endif %}{% if last.excluded_count and last.no_data_count %}; {% endif %}{% if last.no_data_count %}{{ last.no_data_count }} without price data{% endif %})</span>
+          {% endif %}
+        </span>
+        {% endif %}
+      </p>
+    </div>
+    <div class="flex gap-3 shrink-0">
+      {% if stocks %}
+      <a id="exportLink" href="{{ url_for('stage2_delivery.stage2_delivery_export', sort=sort_by, symbol=symbol_filter) }}" data-base="{{ url_for('stage2_delivery.stage2_delivery_export') }}" class="ts-btn ts-btn-secondary">📥 Export CSV</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+    <p class="{% if category == 'error' %}text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-800/50{% else %}text-green-700 dark:text-green-300 bg-green-100 dark:bg-green-500/10 border-green-300 dark:border-green-800/50{% endif %} border rounded-xl px-4 py-3 mb-4 text-xs font-bold">⚠️ {{ message }}</p>
+    {% endfor %}
+  {% endwith %}
+  {% if request.args.get('scanned') and last.history_note %}
+  <p class="text-green-700 dark:text-green-300 bg-green-100 dark:bg-green-500/10 border border-green-300 dark:border-green-800/50 rounded-xl px-4 py-3 mb-4 text-xs font-bold">✅ Scan complete. {{ last.history_note }}</p>
+  {% elif request.args.get('scanned') %}
+  <p class="text-green-700 dark:text-green-300 bg-green-100 dark:bg-green-500/10 border border-green-300 dark:border-green-800/50 rounded-xl px-4 py-3 mb-4 text-xs font-bold">✅ Scan complete.</p>
+  {% endif %}
+
+  <!-- Source + run -->
+  <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-6">
+    {% if not is_default_source %}
+    <form id="clearSourceForm" method="POST" action="{{ url_for('stage2_delivery.stage2_delivery_clear_source') }}" class="hidden">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    </form>
+    {% endif %}
+
+    <form method="POST" enctype="multipart/form-data" id="scanForm" action="{{ url_for('stage2_delivery.stage2_delivery_screener_process') }}" class="flex flex-col lg:flex-row lg:items-center gap-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" id="useDefault" name="use_default" value="0">
+
+      <div class="flex-1 min-w-0">
+        <label id="csvDropZone" for="csvFileInput" class="ts-file">
+          <span class="text-sm leading-none shrink-0">📁</span>
+          <span class="ts-file-action">Choose CSV / XLSX</span>
+          <span class="text-[11px] text-slate-500 dark:text-slate-400 hidden lg:inline shrink-0">or drag &amp; drop</span>
+          <span id="fileNameDisplay" class="ts-file-name italic">No file chosen — will use {{ 'Nifty 500 default' if is_default_source else active_file }}</span>
+          <input type="file" id="csvFileInput" name="file" accept=".csv,.xlsx,.xls" class="hidden">
+        </label>
+        <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[9px]">
+          {% if is_default_source %}
+          <span class="font-bold text-blue-500 dark:text-blue-400 uppercase">📊 Source: {{ default_label }}</span>
+          {% else %}
+          <span class="font-bold text-green-600 dark:text-emerald-400 uppercase">✅ Source: {{ active_file }}</span>
+          <button type="button" onclick="document.getElementById('useDefault').value='1'; document.getElementById('scanForm').requestSubmit();"
+                  class="px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 font-black uppercase hover:bg-blue-50 dark:hover:bg-blue-500/10 transition"
+                  title="Run this scan on the built-in Nifty 500 list without clearing your pinned file">📊 Use Default</button>
+          <button type="button" onclick="if(confirm('Clear uploaded file? Next scan will use the Nifty 500 default.')) document.getElementById('clearSourceForm').submit();"
+                  class="px-2 py-0.5 rounded-full border border-red-200 dark:border-red-500/30 text-red-500 dark:text-red-400 font-black uppercase hover:bg-red-50 dark:hover:bg-red-500/10 transition">✕ Clear</button>
+          {% endif %}
+          <span class="text-gray-400 dark:text-slate-500 normal-case font-medium">File needs a <b>Symbol</b> column (NSE tickers, with or without .NS).</span>
+        </div>
+      </div>
+
+      <label class="flex items-center gap-2 text-[11px] font-bold text-gray-600 dark:text-slate-300 shrink-0 cursor-pointer"
+             title="Keep only stocks in a Stage 2 uptrend: price above the 150-day and 50-day averages, 150-day above a rising 200-day.">
+        <input type="hidden" name="stage2_only" value="0">
+        <input type="checkbox" name="stage2_only" value="1" {% if last.stage2_only is not defined or last.stage2_only %}checked{% endif %} class="rounded border-gray-300 dark:border-slate-600">
+        Stage 2 trend only
+      </label>
+
+      <button type="submit" id="runScanBtn" class="ts-btn ts-btn-primary shrink-0 disabled:opacity-90 disabled:cursor-not-allowed">
+        <span id="runScanLabel">🔍 Run Scan</span>
+      </button>
     </form>
   </div>
 
-  {% if summary_message %}
-    <p class="text-green-700 dark:text-green-300 bg-green-100 dark:bg-green-500/10 border border-green-300 dark:border-green-800/50 rounded-xl px-4 py-3 mb-6 text-xs font-bold">
-      {{ summary_message }}
-    </p>
-  {% endif %}
-
-  <form method="get" class="mb-8 flex gap-4 flex-wrap bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none items-center">
-      <input type="text" name="symbol" placeholder="Filter by symbol" value="{{ symbol_filter }}"
-             class="ts-input w-48">
-      <select name="sort" class="ts-input">
-          <option value="delivery_spike" {% if sort_by == 'delivery_spike' %}selected{% endif %}>Delivery Spike</option>
-          <option value="volume" {% if sort_by == 'volume' %}selected{% endif %}>Volume</option>
-          <option value="roc" {% if sort_by == 'roc' %}selected{% endif %}>ROC (21D)</option>
-          <option value="rs" {% if sort_by == 'rs' %}selected{% endif %}>RS vs Index</option>
+  <!-- Filters (live: no page reload) -->
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="ts-chip filter-chip" data-active="true" data-filter="all" onclick="setChip(this)">All</button>
+      <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="strong" onclick="setChip(this)" title="Volume at least 6× the 20-day average">🔥 Strong (≥ 6×)</button>
+      <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="moderate" onclick="setChip(this)" title="Volume 4× to 6× the 20-day average">⚡ Moderate (4–6×)</button>
+      <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="mild" onclick="setChip(this)" title="Volume 3× to 4× the 20-day average">📈 Mild (3–4×)</button>
+      <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="outperf" onclick="setChip(this)" title="21-day return above the Nifty 50's">🏆 Beating Nifty</button>
+      <button type="button" class="ts-chip filter-chip" data-active="false" data-filter="near-high" onclick="setChip(this)" title="Within 10% of the 52-week high">🎯 Near 52W High</button>
+    </div>
+    <form method="get" id="filterForm" class="flex flex-wrap items-center gap-3" onsubmit="return false;">
+      <input type="text" id="symbolFilter" name="symbol" placeholder="Filter by symbol" value="{{ symbol_filter }}" class="ts-input w-44" autocomplete="off">
+      <select id="sortSelect" name="sort" class="ts-input">
+        <option value="delivery_spike" {% if sort_by == 'delivery_spike' %}selected{% endif %}>Sort: Delivery Spike</option>
+        <option value="volume" {% if sort_by == 'volume' %}selected{% endif %}>Sort: Volume</option>
+        <option value="roc" {% if sort_by == 'roc' %}selected{% endif %}>Sort: ROC (21D)</option>
+        <option value="rs" {% if sort_by == 'rs' %}selected{% endif %}>Sort: RS vs Index</option>
       </select>
-      <button type="submit" class="ts-btn ts-btn-primary">🔍 Apply</button>
-      <a href="{{ url_for('stage2_delivery.stage2_delivery_screener_view') }}"
-         class="px-6 py-2.5 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 rounded-xl font-bold text-xs uppercase hover:bg-gray-200 dark:hover:bg-slate-700 transition border border-gray-200 dark:border-slate-700">🔄 Reset</a>
-  </form>
+      <button type="button" class="ts-btn ts-btn-ghost" onclick="resetFilters()">🔄 Reset</button>
+      <span id="shownCount" class="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500">{{ stocks|length }} of {{ total_hits }} shown</span>
+    </form>
+  </div>
 
+  <!-- Results -->
   <div class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none overflow-hidden mb-8">
-    <div class="ts-table-wrap">
+    <div class="ts-table-wrap ts-compact">
       <table class="min-w-full text-left text-xs" id="sortable-table">
-        <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
-          <tr>
-            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">#</th>
-            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Date</th>
-            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Symbol</th>
-            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Price</th>
-            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Volume</th>
-            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">Delivery Spike</th>
-            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">ROC (21D)</th>
-            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400">RS vs Index</th>
-            <th class="px-6 py-4 font-bold uppercase text-gray-400 dark:text-slate-400">Tag</th>
+        <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
+          <tr class="text-gray-400 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">
+            <th class="px-4 py-3">#</th>
+            <th class="px-4 py-3 sd-th" data-type="text" onclick="sortTbl(this)">Symbol<span class="sd-arrow"></span></th>
+            <th class="px-4 py-3 sd-th" data-type="text" onclick="sortTbl(this)">Date<span class="sd-arrow"></span></th>
+            <th class="px-4 py-3 sd-th text-right" data-type="num" onclick="sortTbl(this)">Price<span class="sd-arrow"></span></th>
+            <th class="px-4 py-3 sd-th text-right" data-type="num" onclick="sortTbl(this)">Volume<span class="sd-arrow"></span></th>
+            <th class="px-4 py-3 sd-th text-right" data-type="num" onclick="sortTbl(this)" title="Latest volume ÷ average of the previous 20 sessions">Delivery Spike<span class="sd-arrow"></span></th>
+            <th class="px-4 py-3 sd-th text-right" data-type="num" onclick="sortTbl(this)">ROC (21D)<span class="sd-arrow"></span></th>
+            <th class="px-4 py-3 sd-th text-right" data-type="num" onclick="sortTbl(this)" title="21-day return minus the Nifty 50's 21-day return">RS vs Index<span class="sd-arrow"></span></th>
+            <th class="px-4 py-3 sd-th text-right" data-type="num" onclick="sortTbl(this)">From 52W High<span class="sd-arrow"></span></th>
+            <th class="px-4 py-3 sd-th text-center" data-type="text" onclick="sortTbl(this)">Tag<span class="sd-arrow"></span></th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-200 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
           {% for stock in stocks %}
-          <tr class="hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-slate-50/60 dark:even:bg-slate-800/20 group">
-            <td class="px-6 py-4 font-bold text-gray-400 dark:text-slate-500">{{ loop.index }}</td>
-            <td class="px-6 py-4 font-medium text-gray-500 dark:text-slate-400">{{ stock.date.strftime('%d-%b-%Y') }}</td>
-            <td class="px-6 py-4 font-black text-indigo-700 dark:text-indigo-300">
+          <tr class="sd-row hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10 transition-colors even:bg-slate-50/60 dark:even:bg-slate-800/20"
+              data-symbol="{{ stock.symbol_clean }}" data-tag="{{ stock.tag|lower }}" data-spike="{{ stock.delivery_spike }}" data-volume="{{ stock.volume }}"
+              data-roc="{{ stock.roc_21d }}" data-rs="{{ stock.rs_vs_index_21d }}" data-high="{{ stock.pct_from_52w_high if stock.pct_from_52w_high is not none else -999 }}">
+            <td class="px-4 py-3 font-bold text-gray-400 dark:text-slate-500 tabular-nums row-idx">{{ loop.index }}</td>
+            <td class="px-4 py-3" data-sort="{{ stock.symbol_clean }}">
               <div class="flex items-center gap-2">
-                <a id="symbol-{{ loop.index }}" href="/analytics-chart-ind?symbol={{ stock.symbol_clean }}.NS" target="_blank" class="ts-sym">{{ stock.symbol_clean }}</a>
-                <button onclick="copyToClipboard('symbol-{{ loop.index }}')" class="ts-copy" title="Copy Ticker">
+                <a id="symbol-{{ loop.index }}" href="/analytics-chart-ind?symbol={{ stock.symbol_clean }}" target="_blank" class="ts-sym">{{ stock.symbol_clean }}</a>
+                <button type="button" onclick="copyToClipboard('symbol-{{ loop.index }}')" class="ts-copy" title="Copy Ticker">
                   <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
                 </button>
               </div>
             </td>
-            <td class="px-6 py-4 font-bold text-gray-900 dark:text-slate-100">₹{{ "%.2f"|format(stock.price) }}</td>
-            <td class="px-6 py-4 font-mono text-gray-600 dark:text-slate-400">{{ "{:,}".format(stock.volume) }}</td>
-            <td class="px-6 py-4 font-black text-indigo-600 dark:text-indigo-400">{{ stock.delivery_spike }}x</td>
-            <td class="px-6 py-4 font-bold {% if stock.roc_21d >= 10 %}text-green-600 dark:text-emerald-400{% elif stock.roc_21d <= -5 %}text-red-500 dark:text-red-400{% endif %}">
-              {{ stock.roc_21d }}%
-            </td>
-            <td class="px-6 py-4 font-bold {% if stock.rs_vs_index_21d >= 5 %}text-green-600 dark:text-emerald-400{% elif stock.rs_vs_index_21d <= -5 %}text-red-500 dark:text-red-400{% endif %}">
-              {{ stock.rs_vs_index_21d }}%
-            </td>
-            <td class="px-6 py-4">
-              <span class="px-2 py-1 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-300 rounded text-[9px] font-bold uppercase">{{ stock.tag }}</span>
+            <td class="px-4 py-3 font-medium text-gray-500 dark:text-slate-400 whitespace-nowrap" data-sort="{{ stock.date }}">{{ stock.date }}</td>
+            <td class="px-4 py-3 text-right tabular-nums font-bold text-gray-900 dark:text-slate-100" data-sort="{{ stock.price }}">₹{{ "{:,.2f}".format(stock.price) }}</td>
+            <td class="px-4 py-3 text-right tabular-nums text-gray-600 dark:text-slate-400" data-sort="{{ stock.volume }}">{{ "{:,}".format(stock.volume) }}</td>
+            <td class="px-4 py-3 text-right tabular-nums font-black text-indigo-600 dark:text-indigo-400" data-sort="{{ stock.delivery_spike }}">{{ "%.2f"|format(stock.delivery_spike) }}×</td>
+            <td class="px-4 py-3 text-right tabular-nums font-bold {% if stock.roc_21d >= 10 %}text-green-600 dark:text-emerald-400{% elif stock.roc_21d <= -5 %}text-red-500 dark:text-red-400{% endif %}" data-sort="{{ stock.roc_21d }}">{{ "%+.2f"|format(stock.roc_21d) }}%</td>
+            <td class="px-4 py-3 text-right tabular-nums font-bold {% if stock.rs_vs_index_21d >= 5 %}text-green-600 dark:text-emerald-400{% elif stock.rs_vs_index_21d <= -5 %}text-red-500 dark:text-red-400{% endif %}" data-sort="{{ stock.rs_vs_index_21d }}">{{ "%+.2f"|format(stock.rs_vs_index_21d) }}%</td>
+            <td class="px-4 py-3 text-right tabular-nums text-gray-600 dark:text-slate-400" data-sort="{{ stock.pct_from_52w_high if stock.pct_from_52w_high is not none else -999 }}">{% if stock.pct_from_52w_high is not none %}{{ "%.1f"|format(stock.pct_from_52w_high) }}%{% else %}—{% endif %}</td>
+            <td class="px-4 py-3 text-center" data-sort="{{ stock.tag }}">
+              <span class="badge {% if stock.tag == 'Strong' %}bg-rose-100 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30{% elif stock.tag == 'Moderate' %}bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30{% else %}bg-sky-100 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30{% endif %}">{{ stock.tag }}</span>
             </td>
           </tr>
           {% else %}
-          <tr>
-            <td colspan="9" class="ts-empty">No data available for your current query.</td>
+          <tr id="emptyRow">
+            <td colspan="10" class="ts-empty">
+              {% if last.time %}No stocks match the current filter.{% else %}No scan yet. Choose a file (or use the Nifty 500 default) and click Run Scan.{% endif %}
+            </td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </div>
+
+  <!-- Scan history -->
+  <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none mb-8">
+    <h3 class="text-[10px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-2">🕒 Last {{ history|length if history else 5 }} Scans History</h3>
+    {% if history %}
+    <div class="divide-y divide-gray-200 dark:divide-slate-800">
+      {% for entry in history %}
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 px-1 hover:bg-gray-50/70 dark:hover:bg-slate-800/40 rounded-lg transition">
+        <span class="text-[9px] font-black text-blue-500 dark:text-blue-400 uppercase whitespace-nowrap w-[130px] shrink-0">{{ entry.time }}</span>
+        <span class="text-xs font-bold text-gray-700 dark:text-slate-300 truncate flex-1 min-w-[100px]">{{ entry.source }}</span>
+        {% if entry.stage2_only is not none %}
+        <span class="text-[9px] font-bold text-gray-400 dark:text-slate-500 uppercase whitespace-nowrap">{{ 'Stage 2 only' if entry.stage2_only else 'All trends' }}</span>
+        {% endif %}
+        {% if entry.scanned %}<span class="text-[9px] font-bold text-gray-400 dark:text-slate-500 uppercase whitespace-nowrap">{{ entry.scanned }} scanned</span>{% endif %}
+        <span class="text-[9px] font-bold text-gray-400 dark:text-slate-500 uppercase whitespace-nowrap">{{ entry.count }} stocks</span>
+        <form method="POST" action="{{ url_for('stage2_delivery.stage2_delivery_restore', snapshot_id=entry.snapshot_id) }}" class="ml-auto shrink-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" onclick="return confirm('Restore results from this scan? This replaces what is currently displayed.');"
+                  class="inline-flex items-center gap-1 text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 tracking-wider">🔄 Restore</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="ts-empty-inline">No scans yet.</p>
+    {% endif %}
+  </div>
+
+  <!-- How it works -->
+  <p class="text-[11px] text-gray-400 dark:text-slate-500 leading-relaxed">
+    <strong>How it works:</strong> the screener reads daily prices from the shared price cache and lists stocks whose latest volume is at least {{ spike_min|int }}× the average of the previous 20 sessions
+    (a proxy for heavy delivery/accumulation). With “Stage 2 trend only” on, a stock must also be in a Stage 2 uptrend. RS vs Index compares the 21-day return with the Nifty 50.
+    Stage 2-filtered scans are also saved to Delivery History.
+  </p>
 </div>
 
 <script>
 function copyToClipboard(id) {
   const el = document.getElementById(id);
-  if (el) {
-    navigator.clipboard.writeText(el.textContent);
+  if (el) navigator.clipboard.writeText(el.textContent.trim());
+}
+
+function updateFileName(input) {
+  const d = document.getElementById('fileNameDisplay');
+  if (input.files.length > 0) {
+    d.textContent = input.files[0].name;
+    d.classList.remove('italic', 'text-gray-400', 'dark:text-slate-500');
+    d.classList.add('text-blue-600', 'font-bold');
   }
 }
 
-document.getElementById("screenerTriggerForm")?.addEventListener("submit", function(e) {
-  const btn = document.getElementById("runScreenerButton");
-  const spinner = document.getElementById("screenerSpinner");
+(function setupDropZone() {
+  const zone = document.getElementById('csvDropZone');
+  const input = document.getElementById('csvFileInput');
+  if (!zone || !input) return;
+  input.addEventListener('change', () => updateFileName(input));
+  ['dragover', 'dragleave', 'drop'].forEach(evt => zone.addEventListener(evt, e => e.preventDefault()));
+  zone.addEventListener('dragover', () => zone.classList.add('border-blue-400'));
+  zone.addEventListener('dragleave', () => zone.classList.remove('border-blue-400'));
+  zone.addEventListener('drop', e => {
+    zone.classList.remove('border-blue-400');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      input.files = e.dataTransfer.files;
+      updateFileName(input);
+    }
+  });
+})();
 
-  btn.disabled = true;
-  btn.textContent = "Processing...";
-  spinner.classList.remove("hidden");
+document.getElementById('scanForm')?.addEventListener('submit', function () {
+  const btn = document.getElementById('runScanBtn');
+  setTimeout(() => { btn.disabled = true; }, 0);   // after the form data is captured
+  document.getElementById('runScanLabel').textContent = '⏳ Scanning…';
 });
 
-window.addEventListener("load", function() {
-  const message = document.querySelector("[data-summary-message]")?.textContent;
-  if (message) {
-    const toast = document.createElement("div");
-    toast.textContent = message;
-    toast.className = "fixed bottom-4 right-4 bg-green-600 text-white px-4 py-2 rounded shadow-lg z-50 text-xs font-bold";
-    document.body.appendChild(toast);
-    setTimeout(() => toast.remove(), 4000);
+// Client-side column sort (uses each cell's data-sort value)
+function sortTbl(th) {
+  const table = document.getElementById('sortable-table');
+  const body = table.tBodies[0];
+  const idx = Array.from(th.parentNode.children).indexOf(th);
+  const num = th.dataset.type === 'num';
+  const asc = th.dataset.dir !== 'asc';
+  table.querySelectorAll('.sd-th').forEach(h => { h.dataset.dir = ''; h.querySelector('.sd-arrow').textContent = ''; });
+  th.dataset.dir = asc ? 'asc' : 'desc';
+  th.querySelector('.sd-arrow').textContent = asc ? '▲' : '▼';
+  const val = r => { const c = r.children[idx]; const v = c.dataset.sort ?? c.textContent.trim(); return num ? parseFloat(v) : v.toLowerCase(); };
+  const rows = Array.from(body.querySelectorAll('tr')).filter(r => r.querySelector('.row-idx'));
+  rows.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1); });
+  rows.forEach((r, i) => { r.querySelector('.row-idx').textContent = i + 1; body.appendChild(r); });
+}
+
+// ---- Live filtering / sorting ----
+const SORT_KEYS = { delivery_spike: 'spike', volume: 'volume', roc: 'roc', rs: 'rs' };
+let activeChip = 'all';
+function chipMatch(r) {
+  switch (activeChip) {
+    case 'strong': case 'moderate': case 'mild': return r.dataset.tag === activeChip;
+    case 'outperf': return parseFloat(r.dataset.rs) > 0;
+    case 'near-high': return parseFloat(r.dataset.high) >= -10;
+    default: return true;
   }
-});
+}
+function applyFilters() {
+  const q = document.getElementById('symbolFilter').value.toUpperCase().trim();
+  const sortKey = SORT_KEYS[document.getElementById('sortSelect').value] || 'spike';
+  const body = document.getElementById('sortable-table').tBodies[0];
+  const rows = Array.from(body.querySelectorAll('tr.sd-row'));
+  rows.sort((a, b) => parseFloat(b.dataset[sortKey]) - parseFloat(a.dataset[sortKey]));
+  let shown = 0;
+  rows.forEach(r => {
+    const ok = (!q || r.dataset.symbol.includes(q)) && chipMatch(r);
+    r.classList.toggle('hidden', !ok);
+    if (ok) { shown++; r.querySelector('.row-idx').textContent = shown; }
+    body.appendChild(r);
+  });
+  document.getElementById('shownCount').textContent = shown + ' of ' + rows.length + ' shown';
+  const link = document.getElementById('exportLink');
+  if (link) link.href = link.dataset.base + '?sort=' + encodeURIComponent(document.getElementById('sortSelect').value) + '&symbol=' + encodeURIComponent(q);
+  table_clearArrows();
+}
+function table_clearArrows() {
+  document.querySelectorAll('#sortable-table .sd-th').forEach(h => { h.dataset.dir = ''; h.querySelector('.sd-arrow').textContent = ''; });
+}
+function setChip(btn) {
+  activeChip = btn.dataset.filter;
+  document.querySelectorAll('.filter-chip').forEach(b => b.dataset.active = (b === btn) ? 'true' : 'false');
+  applyFilters();
+}
+function resetFilters() {
+  document.getElementById('symbolFilter').value = '';
+  document.getElementById('sortSelect').value = 'delivery_spike';
+  setChip(document.querySelector('.filter-chip[data-filter="all"]'));
+}
+document.getElementById('symbolFilter')?.addEventListener('input', applyFilters);
+document.getElementById('sortSelect')?.addEventListener('change', applyFilters);
+applyFilters();
 </script>
 {% endblock %}

@@ -105,7 +105,15 @@
         <div class="pane-wrap relative bg-gray-950">
             <div id="price-bg-shading" class="absolute inset-0 pointer-events-none"></div>
             <div id="price-viewport" class="w-full relative" style="height:380px;"></div>
-            <div id="price-legend" class="pane-legend"></div>
+            <div id="price-ohlc" class="price-ohlc">
+                <span class="oh-k">O <b id="ov-open" class="text-gray-200">—</b></span>
+                <span class="oh-k">H <b id="ov-high" class="text-green-400">—</b></span>
+                <span class="oh-k">L <b id="ov-low" class="text-red-400">—</b></span>
+                <span class="oh-k">C <b id="ov-close" class="text-gray-200">—</b></span>
+                <span class="oh-k">Vol <b id="ov-vol" class="text-indigo-400">—</b></span>
+                <span class="oh-k">RS %tile <b id="ov-rspct" class="text-amber-400">—</b></span>
+            </div>
+            <div id="price-legend" class="pane-legend" style="top:24px;"></div>
         </div>
 
         <div id="chart-spinner" class="absolute inset-0 bg-gray-950/85 backdrop-blur-sm flex items-center justify-center z-50">
@@ -124,6 +132,13 @@
             font-size: 10px; font-weight: 800; text-transform: uppercase;
             letter-spacing: 0.02em; pointer-events: none;
         }
+        .price-ohlc {
+            position: absolute; top: 6px; left: 10px; z-index: 11; display: flex; flex-wrap: wrap; gap: 12px;
+            font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em;
+            pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+        }
+        .price-ohlc .oh-k { color: #6B7280; }
+        .price-ohlc b { font-weight: 800; }
         .pane-legend .leg-item { display: flex; align-items: center; gap: 4px; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
         .pane-legend .leg-swatch { width: 10px; height: 2px; border-radius: 2px; display: inline-block; }
         .pane-legend .leg-swatch.dot { width: 7px; height: 7px; border-radius: 50%; }
@@ -184,6 +199,7 @@ let candleSeries, volSeries, rsLineS, rsSma10S, rsEma21S, rsSma50S, spxSeries, d
 let rsOverlaySeries; // This line is for quick view RS Diversion with SPX
 let ema10S, ema20S, ema50S, ema100S, ema200S, benchGhostS;
 let candleMap = {};
+let lastCandle = null;       // latest candle, shown in the on-chart readout when nothing is hovered
 let lastTelemetry = null;     // last successful fetch, reused by export/share/fullscreen redraw
 let currentSymbol = '{{ default_stock }}';
 let currentRange = '6M';
@@ -309,6 +325,7 @@ function initINDCharts() {
                 all.forEach(({ chart }) => {
                     if (chart !== sourceChart) { try { chart.clearCrosshairPosition(); } catch(e) {} }
                 });
+                setOverlayOHLC(lastCandle);   // pointer left the chart: show the latest candle again
             }
         } finally {
             isSyncing = false;
@@ -344,14 +361,31 @@ function initINDCharts() {
     [c1, c2, c3, c4].forEach(el => window.__rsResizeObserver.observe(el));
 }
 
+function _fmtVol(v) {
+    return v >= 1e7 ? (v/1e7).toFixed(2)+'Cr' : v >= 1e5 ? (v/1e5).toFixed(1)+'L' : v;
+}
+
+// On-chart OHLCV / RS %tile readout (works in normal and fullscreen mode)
+function setOverlayOHLC(c) {
+    if (!c) return;
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+    set('ov-open',  c.open.toFixed(2));
+    set('ov-high',  c.high.toFixed(2));
+    set('ov-low',   c.low.toFixed(2));
+    set('ov-close', c.close.toFixed(2));
+    set('ov-vol',   _fmtVol(c.volume));
+    set('ov-rspct', c.rs_pct !== undefined ? c.rs_pct : '—');
+}
+
 function updateOHLCVTooltip(c) {
+    setOverlayOHLC(c);
     document.getElementById('tip-open').innerText  = c.open.toFixed(2);
     document.getElementById('tip-high').innerText  = c.high.toFixed(2);
     document.getElementById('tip-low').innerText   = c.low.toFixed(2);
     document.getElementById('tip-close').innerText = c.close.toFixed(2);
     document.getElementById('tip-vol').innerText   = c.volume >= 1e7 ? (c.volume/1e7).toFixed(2)+'Cr' : c.volume >= 1e5 ? (c.volume/1e5).toFixed(1)+'L' : c.volume;
     document.getElementById('tip-rspct').innerText = c.rs_pct !== undefined ? c.rs_pct : '—';
-    document.getElementById('ohlcv-bar').classList.remove('hidden');
+    // The separate top bar stays hidden: the same values are now shown on the chart itself.
 }
 
 /* ---------------- Fullscreen ---------------- */
@@ -713,6 +747,8 @@ function loadINDChartTelemetry(symbol, range) {
             rsLineS.applyOptions({ color: rsColor });
 
             data.series.candles.forEach(c => candleMap[c.time] = c);
+            lastCandle = data.series.candles.length ? data.series.candles[data.series.candles.length - 1] : null;
+            setOverlayOHLC(lastCandle);
 
             // Populate data streams across tracking panels
             candleSeries.setData(data.series.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));

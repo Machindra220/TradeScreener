@@ -667,6 +667,27 @@ def q_us_view():
     return _view('US', 'qullamaggie_us.html')
 
 
+@qullamaggie_bp.route("/qullamaggie/clear-source/<market>", methods=["POST"])
+def qullamaggie_clear_source(market):
+    """Forget the uploaded ticker file so the next scan uses the default index list."""
+    market = market.upper()
+    if market not in ('IND', 'US'):
+        return jsonify({"status": "error"}), 400
+    cfg_file = LAST_CFG_IND if market == 'IND' else LAST_CFG_US
+    try:
+        if os.path.exists(cfg_file):
+            try:
+                old_fp = json.load(open(cfg_file)).get('path', '')
+                if old_fp and os.path.exists(old_fp) and os.path.abspath(old_fp).startswith(os.path.abspath(UPLOAD_FOLDER)):
+                    os.remove(old_fp)
+            except Exception:
+                pass
+            os.remove(cfg_file)
+    except OSError:
+        pass
+    return jsonify({"status": "ok"})
+
+
 @qullamaggie_bp.route("/qullamaggie-method")
 def q_method_view():
     return render_template('qullamaggie_method.html')

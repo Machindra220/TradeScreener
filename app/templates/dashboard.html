@@ -216,6 +216,10 @@
                       <span class="bg-blue-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded">O</span>
                     {% endif %}
                     {% set _sym = (trade.stock_name|upper|replace('.NS','')|replace('.BO',''))|urlencode %}{% set _chart = ('/analytics-chart-us?symbol=' ~ _sym) if trade.market == 'US' else ('/analytics-chart-ind?symbol=' ~ _sym ~ '.NS') %}<a href="{{ _chart }}" target="_blank" rel="noopener" title="Open {{ trade.stock_name }} chart" class="ts-sym uppercase tracking-tight text-sm">{{ trade.stock_name }}</a>
+                    <button type="button" data-ticker="{{ trade.stock_name|upper|replace('.NS','')|replace('.BO','') }}" onclick="copyTicker(this)"
+                            class="ts-copy copy-ticker-btn" title="Copy Ticker" aria-label="Copy Ticker">
+                      <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+                    </button>
                   </div>
 
                   <div class="text-[9px] font-bold text-blue-600 dark:text-blue-400 uppercase mt-1">
@@ -291,7 +295,13 @@
         <ul class="space-y-3">
           {% for t in incomplete_trades %}
             <li class="flex items-center justify-between bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/40 rounded-xl px-4 py-3 shadow-sm">
-              {% set _sym = (t.stock_name|upper|replace('.NS','')|replace('.BO',''))|urlencode %}{% set _chart = ('/analytics-chart-us?symbol=' ~ _sym) if t.market == 'US' else ('/analytics-chart-ind?symbol=' ~ _sym ~ '.NS') %}<a href="{{ _chart }}" target="_blank" rel="noopener" title="Open {{ t.stock_name }} chart" class="ts-sym text-xs uppercase">{{ t.stock_name }}</a>
+              <div class="flex items-center gap-1.5">
+                {% set _sym = (t.stock_name|upper|replace('.NS','')|replace('.BO',''))|urlencode %}{% set _chart = ('/analytics-chart-us?symbol=' ~ _sym) if t.market == 'US' else ('/analytics-chart-ind?symbol=' ~ _sym ~ '.NS') %}<a href="{{ _chart }}" target="_blank" rel="noopener" title="Open {{ t.stock_name }} chart" class="ts-sym text-xs uppercase">{{ t.stock_name }}</a>
+                <button type="button" data-ticker="{{ t.stock_name|upper|replace('.NS','')|replace('.BO','') }}" onclick="copyTicker(this)"
+                        class="ts-copy copy-ticker-btn" title="Copy Ticker" aria-label="Copy Ticker">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+                </button>
+              </div>
               <div class="flex items-center gap-1">
                 <!-- 🔍 View -->
                 <a href="{{ url_for('trades.view_trade', trade_id=t.id) }}" class="ts-icon-btn ts-icon-btn-edit" title="View Trade" aria-label="View Trade"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></a>
@@ -311,5 +321,14 @@
       </div>
     {% endif %}
 </div>
+
+<script>
+function copyTicker(btn) {
+  navigator.clipboard.writeText(btn.dataset.ticker).then(() => {
+    btn.classList.add('text-emerald-500', 'dark:text-emerald-400');
+    setTimeout(() => btn.classList.remove('text-emerald-500', 'dark:text-emerald-400'), 600);
+  }).catch(() => {});
+}
+</script>
 
 {% endblock %}

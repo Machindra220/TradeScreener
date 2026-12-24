@@ -1,0 +1,415 @@
+{% extends 'base_authenticated.html' %}
+{% block title %}Sigma Line Guide{% endblock %}
+{% block content %}
+{% macro card_start(title, dot='bg-indigo-500', id='') %}
+<section {% if id %}id="{{ id }}"{% endif %} class="bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-800 p-6 shadow-sm mb-6">
+  <h2 class="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-slate-100 mb-4 flex items-center gap-2">
+    <span class="w-2.5 h-2.5 rounded-full {{ dot }}"></span>{{ title }}
+  </h2>
+{% endmacro %}
+<div class="max-w-6xl mx-auto px-4 py-8 text-sm text-gray-700 dark:text-slate-300 leading-relaxed">
+
+  {# ── Header ── #}
+  <div class="flex flex-wrap items-center justify-between gap-4 mb-6 pb-6 border-b border-gray-100 dark:border-slate-800">
+    <div>
+      <h1 class="ts-page-title">📘 Sigma Line Guide</h1>
+      <p class="text-xs text-gray-500 dark:text-slate-400 mt-1">Dr. Pravin Mokashi's sigma line method · screener · chart · TradingView script</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="{{ url_for('sigma_line.sigma_ind_view') }}" class="ts-btn ts-btn-primary">🇮🇳 India Screener</a>
+      <a href="{{ url_for('sigma_line.sigma_us_view') }}" class="ts-btn ts-btn-primary">🇺🇸 US Screener</a>
+      <a href="{{ url_for('sigma_line.sigma_chart_page') }}" class="ts-btn ts-btn-secondary">📊 Sigma Chart</a>
+    </div>
+  </div>
+
+  {# ── Contents ── #}
+  <nav class="flex flex-wrap gap-2 mb-6 text-[11px] font-bold uppercase tracking-wide">
+    {% for h, label in [('what','What it is'),('colors','Colours'),('events','Breakouts & flips'),('strength','Strength'),('screener','Screener'),('chart','Chart'),('rules','Trading rules'),('playbook','Entry, SL & exit'),('routine','Routine'),('markers','Chart markers'),('mistakes','Mistakes & FAQ'),('pine','TradingView script'),('official','Official vs approximation'),('refs','References'),('limits','Limits')] %}
+    <a href="#{{ h }}" class="px-3 py-1 rounded-full border border-gray-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 text-indigo-600 dark:text-indigo-300">{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {{ card_start('What the sigma line is', 'bg-indigo-500', 'what') }}
+  <p class="mb-3">A sigma line is a <b>step line</b> drawn under (or over) the price from the chart's most important swing lows and highs. One line stands in for trend, support/resistance targets and momentum, so a chart needs only price bars and up to three lines. If you can see whether the bars sit above a green line or below a red line, you can read the trend.</p>
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4"><div class="font-black text-emerald-600 dark:text-emerald-400">Ripple</div><div class="text-xs mt-1">The fast line. Closest to the price, used for exits and for tight entries.</div></div>
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4"><div class="font-black text-sky-600 dark:text-sky-400">Wave</div><div class="text-xs mt-1">The medium line. The default trailing-stop line in this app.</div></div>
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4"><div class="font-black text-indigo-600 dark:text-indigo-400">Tide</div><div class="text-xs mt-1">The slow line. The overall trend; a position is safe only while the tide holds.</div></div>
+  </div>
+  <p class="mt-3 text-xs">All three are built the same way; they only differ in <b>swing size</b> (how many bars on each side a peak or trough needs to count). Defaults on the daily chart: ripple {{ params['1d'].ripple }}, wave {{ params['1d'].wave }}, tide {{ params['1d'].tide }} bars; weekly {{ params['1wk'].ripple }} / {{ params['1wk'].wave }} / {{ params['1wk'].tide }}. Check all three and use the one that gives the clearest signal; re-check the others often.</p>
+  </section>
+
+  {{ card_start('Colours and dots', 'bg-emerald-500', 'colors') }}
+  <div class="overflow-x-auto"><table class="min-w-full text-left text-xs">
+    <thead class="bg-gray-50 dark:bg-slate-800/60"><tr><th class="px-4 py-2 uppercase text-gray-400">Item</th><th class="px-4 py-2 uppercase text-gray-400">Meaning</th></tr></thead>
+    <tbody class="divide-y divide-gray-100 dark:divide-slate-800">
+      <tr><td class="px-4 py-2 font-bold text-emerald-600 dark:text-emerald-400">Green line</td><td class="px-4 py-2">Strongly bullish trend and momentum. It sits <b>under</b> the price and acts as support.</td></tr>
+      <tr><td class="px-4 py-2 font-bold text-red-500">Red line</td><td class="px-4 py-2">Strongly bearish. It sits <b>over</b> the price and acts as resistance.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">White / orange line</td><td class="px-4 py-2">Weak or conflicting: that line disagrees with the tide. Trust it less.</td></tr>
+      <tr><td class="px-4 py-2 font-bold text-emerald-600 dark:text-emerald-400">Green price bar</td><td class="px-4 py-2">Tide, wave and ripple are all bullish (price closed above all three lines).</td></tr>
+      <tr><td class="px-4 py-2 font-bold text-red-500">Red price bar</td><td class="px-4 py-2">All three lines bearish.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">White price bar</td><td class="px-4 py-2">Mixed: the lines disagree. Weak trend or momentum; stand aside.</td></tr>
+      <tr><td class="px-4 py-2 font-bold text-blue-500">Blue dot (below the bar)</td><td class="px-4 py-2">All three lines have just turned green: the strongest long trigger.</td></tr>
+      <tr><td class="px-4 py-2 font-bold text-pink-400">Pink dot (above the bar)</td><td class="px-4 py-2">All three lines have just turned red: avoid longs, exit existing ones.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">Bull line / bear line</td><td class="px-4 py-2">The average of the three lines while all three agree. Bars above the green bull line are in a strong uptrend.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  {{ card_start('Breakouts, fakeouts and flips', 'bg-sky-500', 'events') }}
+  <ul class="list-disc pl-5 space-y-1.5">
+    <li><b>Up breakout:</b> a green bar closes above a red (or white) line. The line then <b>flips down</b> to the recent trough and afterwards steps up with every higher low.</li>
+    <li><b>Down breakout:</b> a red bar closes below a green (or white) line. The line flips up to the recent peak and then steps down with every lower high.</li>
+    <li><b>Bearish fakeout:</b> a green bar dips below the green line but <b>closes above it</b>. The dip failed, so it is a good low-risk entry if the trend continues.</li>
+    <li><b>Bullish fakeout:</b> the mirror image for bears: a red bar pokes above a red line but closes below it.</li>
+    <li><b>Flip timing:</b> after a breakout the line takes a few bars to flip. Until then use the <b>previous minor low</b> as the safe stop.</li>
+    <li><b>Healthy after a flip:</b> segments keep making <b>higher highs and higher lows</b>. If a flipped green segment starts making <b>lower</b> highs and lows, the trend is not reliable.</li>
+    <li><b>Targets:</b> earlier peaks and higher line segments above the price are resistances and price targets; troughs and lower segments below are supports.</li>
+  </ul>
+  </section>
+
+  {{ card_start('Reading strength and warnings', 'bg-amber-500', 'strength') }}
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div>
+      <div class="font-black text-emerald-600 dark:text-emerald-400 mb-1">Strong uptrend</div>
+      <ul class="list-disc pl-5 space-y-1 text-xs">
+        <li>Green bars above the green sigma line(s)</li>
+        <li><b>Short</b> line segments (equal to or shorter than the one before)</li>
+        <li>Price bars making higher highs and higher lows</li>
+        <li>Closes above the previous price peak or line segment</li>
+      </ul>
+    </div>
+    <div>
+      <div class="font-black text-amber-600 dark:text-amber-400 mb-1">Dangerous / weakening</div>
+      <ul class="list-disc pl-5 space-y-1 text-xs">
+        <li>Green bars making lower highs and lower lows (<i>LH+LL bars</i>)</li>
+        <li>A <b>long</b>, extended line segment (<i>Long segment</i>)</li>
+        <li>Bars failing to break the previous peak or line segment</li>
+        <li>A green bar closing far below its high: check the peak above as resistance (<i>Weak close</i>)</li>
+        <li>Price far above the line (<i>Extended</i>): move the stop closer or book partial profit</li>
+      </ul>
+    </div>
+  </div>
+  </section>
+
+  {{ card_start('The Sigma Line Swing Screener', 'bg-indigo-500', 'screener') }}
+  <p class="mb-3">Open <b>🇮🇳 Sigma Line</b> or <b>🇺🇸 Sigma Line</b> in the sidebar. The screener rebuilds the three lines for every stock, lists the <b>long</b> setups and ranks them. Use the <b>Daily</b> timeframe for swing trades (days to weeks) and <b>Weekly</b> for short-term investing (a few months).</p>
+
+  <div class="overflow-x-auto mb-4"><table class="min-w-full text-left text-xs">
+    <thead class="bg-gray-50 dark:bg-slate-800/60"><tr><th class="px-4 py-2 uppercase text-gray-400">Signal</th><th class="px-4 py-2 uppercase text-gray-400">Rule</th><th class="px-4 py-2 uppercase text-gray-400">How to use it</th></tr></thead>
+    <tbody class="divide-y divide-gray-100 dark:divide-slate-800">
+      <tr><td class="px-4 py-2 font-black text-emerald-600 dark:text-emerald-400">Fresh Buy</td>
+          <td class="px-4 py-2">All three lines green <b>and</b> a trigger in the last bars: a blue dot (within 5 bars), a wave/ripple up breakout (within 5 bars) or a bearish fakeout (within 3 bars). Price within 8% of the wave line and not extended (&gt;15% above it).</td>
+          <td class="px-4 py-2">Entry candidates. The stop is close, so risk is small. Open the chart, confirm, then place the stop with the order.</td></tr>
+      <tr><td class="px-4 py-2 font-black text-sky-600 dark:text-sky-400">Trending</td>
+          <td class="px-4 py-2">All three lines green, higher highs and higher lows over the last 10 bars versus the 10 before, and no lower-high/lower-low warning on the last 3 bars.</td>
+          <td class="px-4 py-2">Already moving. Wait for a pullback to the wave line (or a fakeout), or use as a list to trail existing positions.</td></tr>
+      <tr><td class="px-4 py-2 font-black text-amber-600 dark:text-amber-400">Pullback</td>
+          <td class="px-4 py-2">Tide and wave still green, ripple red.</td>
+          <td class="px-4 py-2">A retracement inside an uptrend. Watch for the ripple to turn green again; that is a fresh entry close to the line.</td></tr>
+    </tbody></table></div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-gray-500">Columns</div>
+      <ul class="space-y-1">
+        <li><b>Score</b> (0-100): signal quality 30, closeness to the wave line 25, momentum rank 25, volume 10, clean structure 10.</li>
+        <li><b>Trigger</b>: what fired and how many bars ago.</li>
+        <li><b>Ripple / Wave / Tide</b>: current line levels (green = bullish, red = bearish).</li>
+        <li><b>Above Wave</b>: how far the price is above the wave line. Smaller = closer, safer entry.</li>
+        <li><b>Safe Stop</b>: the previous minor low (lowest low of the last 5 bars). <b>Risk</b> = entry to that stop, in % (amber above 8%).</li>
+        <li><b>ROC</b> and <b>RS %ile</b>: 63-day (13-week) return and its rank among all stocks scanned: the momentum filter.</li>
+        <li><b>Vol</b>: 10-bar average volume divided by the 50-bar average.</li>
+        <li><b>HH/HL</b>: higher highs and higher lows on the bars. <b>Flags</b>: warnings from the list above.</li>
+      </ul>
+    </div>
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-gray-500">Page features</div>
+      <ul class="space-y-1">
+        <li><b>Info line</b> under the title: last run, source file, timeframe, line swing sizes, price data date, <b>cache hits vs yfinance fetches</b>, run time, how many stocks were scanned, how many setups were found, and a list of <b>skipped stocks with the reason</b> (no price data, too little history, price below minimum, low volume, not computable).</li>
+        <li><b>File selection</b>: choose a CSV or Excel file with a <i>symbol</i> column (an optional <i>sector</i> column is used). Without a file it scans Nifty 500 (India) or S&amp;P 500 (US). <b>✕ Clear</b> goes back to the default list.</li>
+        <li><b>Filters</b>: tick any of 19 conditions (all three lines bullish, blue dot confirmed, price above bull line, strong momentum, bullish breakout, potential breakout, bullish fakeout reversal, fresh flip, volume confirmation, watchlist candidate, plus the bearish ones). Choose <b>ALL (AND)</b> to require every ticked condition or <b>ANY (OR)</b> for at least one; with nothing ticked every analysed stock is shown, bullish, bearish or mixed. Hover a condition for its rule. A symbol/sector search and sortable columns sit on the results table.</li>
+        <li><b>Table</b>: trend, signal and trigger date, price, day %, the three lines, bull and bear line, momentum, breakout status, dot, volume, stops, risk, ROC and RS percentile. Company names are shown when the file has a name column (the S&amp;P 500 list does).</li>
+        <li><b>Symbol</b> opens the Sigma Line chart. <b>📋</b> copies the ticker; the bookmark icon adds it to your India or US watchlist and turns amber (click again to remove it).</li>
+        <li><b>File &amp; scan details</b> and <b>Skipped stocks</b> panels: valid / invalid / duplicate symbols in the selected file, cache hits and misses, and every skipped symbol with its reason.</li>
+        <li><b>Export</b>: <b>CSV</b> or <b>Excel</b> of the ticked rows, or of every row currently shown. Files carry the scan time and the filter text; Excel adds Scan info and Skipped sheets.</li>
+        <li><b>Last 5 scans</b>: counts, cache and run time per scan; <b>Restore</b>, export as CSV or Excel, <b>🗑 delete</b>, or tick two and press <b>Compare</b> to see new, dropped and changed setups.</li>
+        <li>Minimum price: ₹50 (India) / $5 (US); minimum 50-bar average volume: 50,000 shares.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="mt-3 text-xs text-gray-500 dark:text-slate-400">Run the daily scan after the market close. Weekly scans are best after Friday's close; a weekend run uses the completed week. The first weekly scan fetches weekly prices from yfinance (a few minutes); later runs reuse the cache.</p>
+  </section>
+
+  {{ card_start('The Sigma Line Chart', 'bg-violet-500', 'chart') }}
+  <p class="mb-3">Open it from <b>Charts → Sigma Line Chart</b>, or click any symbol in the screener. It draws price bars coloured by the lines, the three step lines, the bull/bear lines and the blue/pink dots, like the TradingView indicator.</p>
+  <ul class="list-disc pl-5 space-y-1.5 text-xs">
+    <li><b>Symbol, market, timeframe</b> (Daily / Weekly) at the top; type a symbol and press Enter. Index symbols work too (^NSEI, ^GSPC).</li>
+    <li><b>Lines:</b> switch tide, wave, ripple, bull line, bear line and the dots on or off. The bar colour follows the lines that are switched on, so with only the tide on you see the tide's trend.</li>
+    <li><b>Swing size:</b> change the ripple, wave and tide sizes and press <b>Apply</b> to make the lines more or less sensitive (smaller = more steps). <b>Reset</b> restores the defaults. Use this to match your TradingView indicator.</li>
+    <li><b>📋 Copy</b> copies the ticker; <b>⭐ Watchlist</b> adds it to the India or US watchlist.</li>
+    <li><b>Sigma read</b> panel: current signal, line levels and distances, safe stop and risk, trail stop, structure and flags.</li>
+  </ul>
+  </section>
+
+  {{ card_start('Trading rules (from the method)', 'bg-emerald-500', 'rules') }}
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-gray-500">Entry</div>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>Buy only with strong bullish trend and momentum: green bars above green lines.</li>
+        <li>Enter after an up breakout or a bearish fakeout, <b>close to the line</b>, so the stop is small.</li>
+        <li>Avoid entering in the middle of a rally unless a line is close by.</li>
+        <li>After a <b>gap-up open</b>, enter only after a close above the high of that gap bar, not before.</li>
+        <li>An entry is complete only after the <b>stop-loss</b> is placed.</li>
+      </ul>
+    </div>
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-gray-500">Stops and exits</div>
+      <ul class="list-disc pl-5 space-y-1">
+        <li><b>Safe stop:</b> below the previous minor low.</li>
+        <li><b>Trailing stop:</b> below the selected sigma line after it flips up, then below each higher segment. Never move a stop down.</li>
+        <li>If the price runs far above the line, check a closer line (ripple) or <b>book partial profit</b>; reload on a bounce from the line.</li>
+        <li><b>Exit</b> when a red bar closes below the ripple line, or when wave and tide both turn red. When in doubt, get out and stay out.</li>
+        <li>Then <b>sit tight</b> until the trailed stop is hit. Never average a losing trade; never let a winner become a loser.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="mt-3 text-xs"><b>Risk:</b> the method suggests risking no more than 5-10% of the trading account on one trade; many traders use far less. <b>Timeframes:</b> swing trades use 75-minute and daily charts, short-term investing weekly charts, long-term investing monthly charts. This app's screener covers daily and weekly. <b>Special days</b> (results, budgets, policy decisions) are best avoided. The app is long-only: the method's short-selling rules are the mirror image.</p>
+  </section>
+
+  {{ card_start('Trade playbook: entry, stop-loss, trailing and exit', 'bg-cyan-500', 'playbook') }}
+  <p class="mb-3 text-xs">Step by step, in the order you act. The same rules drive the BUY / EXIT markers on the chart and in the TradingView script. The screener columns <b>Safe Stop</b>, <b>Trail Stop</b> and <b>Risk</b> give the numbers.</p>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+    <div class="rounded-xl border border-emerald-300 dark:border-emerald-700/40 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-emerald-600 dark:text-emerald-400">1. When to enter (all must be true)</div>
+      <ol class="list-decimal pl-5 space-y-1">
+        <li><b>Trend:</b> tide, wave and ripple are all green and the bars are green (all three agree). The index is green or at least not red.</li>
+        <li><b>Trigger</b> in the last few bars (any one): a <b>blue dot</b>; the selected line (wave by default) has an <b>up breakout</b> (a bar closed above it); or a <b>bearish fakeout</b> (dipped under the green line, closed back above).</li>
+        <li><b>Close to the line:</b> price within about 8% of the wave line and not extended (more than about 15% above it). Closer = smaller stop = better trade.</li>
+        <li><b>Risk acceptable:</b> distance from the entry to the safe stop is under about 8% (the screener's Risk column turns amber above that).</li>
+        <li><b>Structure:</b> higher highs and higher lows, short line segments, room to the next resistance. No warning flags (LH+LL bars, Long segment, Extended, Weak close).</li>
+        <li><b>Gap-up rule:</b> if the bar opens above the previous bar's high, do not chase it. Enter only after a bar <b>closes above the high of that gap bar</b>. If the lines stop agreeing before that, drop the idea.</li>
+        <li><b>Not a special day:</b> avoid results, budget or policy-decision days.</li>
+      </ol>
+      <p class="mt-2 text-slate-500 dark:text-slate-400"><b>Entry types:</b> (a) <i>Breakout entry</i>: after an up breakout, right after the close above the line. (b) <i>Fakeout entry</i>: after the close back above a green line. (c) <i>Rally entry</i>: during a rally only if a line is close below, so the stop stays small. (d) <i>Pullback entry</i>: when a Pullback stock's ripple turns green again.</p>
+    </div>
+
+    <div class="rounded-xl border border-red-300 dark:border-red-700/40 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-red-500">2. Where to place the stop-loss</div>
+      <ol class="list-decimal pl-5 space-y-1">
+        <li><b>Safe stop = just below the previous minor low</b>, the lowest low of the last 5 bars before your entry (this is the screener's Safe Stop). Put a little room under it (a tick or a few paise) so a plain touch does not stop you out.</li>
+        <li>If the selected line is already green and sits <b>between</b> that low and the price, the line is the closer, better stop: use the higher of the two.</li>
+        <li>Place the stop <b>with the order</b>, as a stop-loss order. An entry without a stop is not complete.</li>
+        <li><b>Size the position from the stop</b>, not from your hopes: <br>
+          <code class="text-[11px]">quantity = (account × risk %) ÷ (entry − stop)</code></li>
+        <li>The method allows up to 5-10% of the account at risk per trade; most traders use far less (1-2%). The smaller the stop distance, the larger the position for the same money at risk.</li>
+        <li>Never widen a stop, never remove it, never average a losing trade.</li>
+      </ol>
+      <div class="mt-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 p-3">
+        <div class="font-bold mb-1">Worked example (illustrative numbers)</div>
+        Entry ₹500, minor low ₹470 → stop ₹469.5, risk ₹30.5 (6.1%). Account ₹10,00,000, risk 1% = ₹10,000 → quantity = 10,000 ÷ 30.5 ≈ 327 shares (position about ₹1.64 lakh).
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-orange-300 dark:border-orange-700/40 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-orange-500">3. How to trail the stop</div>
+      <ol class="list-decimal pl-5 space-y-1">
+        <li><b>Choose the trailing line:</b> wave is the default (balanced); ripple is tighter (locks profit sooner, stops out more often); tide is looser (stays in big trends, gives back more).</li>
+        <li><b>Start</b> at the safe stop. Keep it there until the selected line is <b>green and below the price</b>.</li>
+        <li><b>Then trail</b>: move the stop to just under the selected line each time it steps up (after the line has flipped down to the trough and then moves up with every higher low). Check once a day after the close.</li>
+        <li><b>Never move a stop down.</b> If the line drops back, keep the higher stop you already have.</li>
+        <li>On a gap or fast run far above the line, move to a closer line (ripple) or lock part of the gain (next section) rather than waiting for the slow line to catch up.</li>
+        <li>Short, steady segments mean strong momentum: stay in and keep trailing. Long flat segments mean weakening momentum: tighten.</li>
+      </ol>
+      <div class="mt-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 p-3">
+        <div class="font-bold mb-1">Example continued</div>
+        Wave line flips up to ₹480 → stop ₹480 (risk now just ₹20 on the way in, entry safe). Price rallies; wave steps to ₹505 → stop ₹505 (entry is now protected: worst case a small gain). Next step ₹540 → stop ₹540, and so on.
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-fuchsia-300 dark:border-fuchsia-700/40 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-fuchsia-500">4. When to exit</div>
+      <ul class="list-disc pl-5 space-y-1">
+        <li><b>Stop hit:</b> a bar <b>closes below the trailing stop</b>. That is the exit (the chart shows EXIT with the result).</li>
+        <li><b>Line turns red:</b> the selected line has a down breakout (a bar closes below it). Exit even if your price stop is lower.</li>
+        <li><b>Ripple warning:</b> a red bar closes under the ripple line while the price is far above the wave: tighten or exit part.</li>
+        <li><b>Trend over:</b> wave and tide both red, or a pink dot (all three red): exit fully and stay out.</li>
+        <li><b>Danger signs while in profit:</b> lower highs and lower lows on green bars, a long extended segment, repeated weak closes: book profit or move to the ripple line.</li>
+        <li><b>When in doubt, get out and stay out.</b> You can always re-enter on the next valid entry.</li>
+      </ul>
+      <p class="mt-2 text-slate-500 dark:text-slate-400"><b>Partial profit:</b> when the price is far above the line (an Extended flag), sell a part (for example a third or a half) and trail the rest. Reload on a bounce off the line with a fresh entry and a new stop.</p>
+    </div>
+  </div>
+
+  <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-gray-500">After the trade</div>
+      <ul class="list-disc pl-5 space-y-1">
+        <li><b>Stopped out:</b> accept it; the loss is the size you planned. Re-enter only on a new valid trigger, not to "win it back".</li>
+        <li><b>Re-entry after a profitable exit:</b> if the lines stay green and a new breakout, fakeout or blue dot appears close to the line, a new entry with a new stop is fine.</li>
+        <li><b>Keep a log</b> of entry, stop, exit and the signal type. Over time it shows which setups work for you.</li>
+      </ul>
+    </div>
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-gray-500">Where to see it in the app</div>
+      <ul class="list-disc pl-5 space-y-1">
+        <li><b>Screener:</b> Safe Stop, Trail Stop, Risk and Above Wave columns for every stock.</li>
+        <li><b>Chart:</b> BUY / EXIT markers, entry, safe-stop and trail lines for the open trade, support and resistance, and the exit rule in the Sigma read panel. Switch <b>Signals for</b> between ripple, wave and tide to compare trailing lines.</li>
+        <li><b>TradingView:</b> the same markers, stop lines and alerts (long entry, long exit) from the Pine script.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="mt-3 text-[11px] text-gray-400 dark:text-slate-500">Rules come from the published sigma line method; the 5-bar minor low, 8% / 15% distance limits and default trailing line are this app's settings. Example numbers are illustrative only. Not financial advice.</p>
+  </section>
+
+  {{ card_start('A simple routine', 'bg-sky-500', 'routine') }}
+  <ol class="list-decimal pl-5 space-y-1.5 text-xs">
+    <li>After the close, run the <b>Daily</b> scan (India or US). Check the info line: price date, cache hits and the skipped reasons look sensible.</li>
+    <li>Filter to <b>Fresh Buy</b>; sort by score. Skip anything with several flags or a Risk above 8%.</li>
+    <li>Open each candidate on the Sigma Line Chart. Confirm green bars above green lines, short segments, higher lows and room to the next resistance.</li>
+    <li>Add the best to the watchlist (★). Next session, enter only if the price still holds above the line (after a gap-up, only after a close above the gap bar's high). Place the stop with the order.</li>
+    <li>For open trades look at <b>Trending</b>/<b>Pullback</b> and the chart: trail the stop under the wave or tide line and book partial profit when the price is far above it.</li>
+    <li>On weekends run the <b>Weekly</b> scan for short-term investing ideas.</li>
+  </ol>
+  </section>
+
+  {{ card_start('Chart markers and levels', 'bg-violet-500', 'markers') }}
+  <p class="mb-3 text-xs">The chart and the TradingView script draw the same things. Markers follow the line chosen in <b>Signals for</b> (wave by default).</p>
+  <div class="overflow-x-auto"><table class="min-w-full text-left text-xs">
+    <thead class="bg-gray-50 dark:bg-slate-800/60"><tr><th class="px-4 py-2 uppercase text-gray-400">Mark</th><th class="px-4 py-2 uppercase text-gray-400">Meaning</th></tr></thead>
+    <tbody class="divide-y divide-gray-100 dark:divide-slate-800">
+      <tr><td class="px-4 py-2 font-bold text-emerald-500">▲ B / <span class="text-red-400">▼ B</span></td><td class="px-4 py-2">Breakout: a bar <b>closed</b> beyond the line (up or down). The line flips to the other side of the price.</td></tr>
+      <tr><td class="px-4 py-2 font-bold text-amber-400">F</td><td class="px-4 py-2">Fakeout: the bar crossed the line but closed back on its original side (yellow = bearish fakeout above a green line, orange = bullish fakeout under a red line).</td></tr>
+      <tr><td class="px-4 py-2 font-bold text-slate-400">flip</td><td class="px-4 py-2">The line has finished flipping: after an up breakout it dropped to the recent trough, after a down breakout it rose to the recent peak. Off by default.</td></tr>
+      <tr><td class="px-4 py-2 font-bold text-cyan-400">BUY</td><td class="px-4 py-2">Long entry: all three lines green and a trigger (blue dot, up breakout of the selected line, or a bearish fakeout). After a gap-up open the entry waits for a close above that bar's high.</td></tr>
+      <tr><td class="px-4 py-2 font-bold text-fuchsia-400">EXIT +x%</td><td class="px-4 py-2">The close fell below the trailing stop, or the selected line turned red. The percentage is the trade's result from the entry close.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">Entry, Safe stop, Trail stop</td><td class="px-4 py-2">Cyan entry level; red dashed safe stop (lowest low of the previous 5 bars); orange trail stop (the selected line once it is green and under the price, never lowered). Drawn while the trade is open.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">Support / Resistance</td><td class="px-4 py-2">The nearest level below / above the close, taken from the three lines and the latest confirmed swing low / high.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">Trough / Peak</td><td class="px-4 py-2">The latest confirmed swing low and high at the selected line's swing size. A swing is only confirmed after that many bars, so it never appears early.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  {{ card_start('Common mistakes, checklist and FAQ', 'bg-red-500', 'mistakes') }}
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-gray-500">Common mistakes</div>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>Buying in the middle of a rally, far from the line, so the stop is huge.</li>
+        <li>Entering without placing the stop, or moving the stop <b>down</b>.</li>
+        <li>Buying a gap-up open instead of waiting for a close above the gap bar's high.</li>
+        <li>Averaging a losing trade, or holding when the trailing stop is hit "because it will bounce".</li>
+        <li>Ignoring the index: a green stock under a red Nifty / S&amp;P 500 fails more often.</li>
+        <li>Trusting a signal with several warning flags, a long extended segment or a risk above 8%.</li>
+        <li>Treating screener output as advice rather than a list to check on the chart.</li>
+      </ul>
+    </div>
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-gray-500">Before you buy: checklist</div>
+      <ul class="space-y-1">
+        <li>☐ Index chart green (or at least not red)?</li>
+        <li>☐ All three lines green, bars green, price above the bull line?</li>
+        <li>☐ A fresh trigger: blue dot, up breakout or fakeout within a few bars?</li>
+        <li>☐ Price close to the line, risk to the safe stop small (under about 8%)?</li>
+        <li>☐ Higher highs and lows, short segments, room to the next resistance?</li>
+        <li>☐ Position size set from the stop, stop placed with the order?</li>
+        <li>☐ Not a result / budget / policy day?</li>
+      </ul>
+    </div>
+  </div>
+  <div class="mt-4 space-y-2 text-xs">
+    <details class="rounded-xl border border-gray-100 dark:border-slate-800 px-4 py-2"><summary class="cursor-pointer font-bold">Why do my lines differ from the TradingView indicator?</summary><p class="mt-1">This app rebuilds the lines from the published rules; the author's exact formula is not public. Use the swing-size boxes on the chart to tune it, and expect small differences in some steps (for example a base low that his line steps up to earlier).</p></details>
+    <details class="rounded-xl border border-gray-100 dark:border-slate-800 px-4 py-2"><summary class="cursor-pointer font-bold">Does a signal ever change after it appears?</summary><p class="mt-1">Closed bars never change: this is tested. A swing high or low is only known after N more bars, so the line steps with that delay, and the forming (today's) bar can still move until it closes.</p></details>
+    <details class="rounded-xl border border-gray-100 dark:border-slate-800 px-4 py-2"><summary class="cursor-pointer font-bold">Why is a stock marked Pullback but my chart shows red bars?</summary><p class="mt-1">Pullback means tide and wave are green but the ripple is red. Bars are green only when <i>all three</i> lines agree, so they look white or red on the chart during a pullback.</p></details>
+    <details class="rounded-xl border border-gray-100 dark:border-slate-800 px-4 py-2"><summary class="cursor-pointer font-bold">Why is "Price above bull line" always true when all three lines are green?</summary><p class="mt-1">The bull line is the average of the three green lines, and each of them is under the price, so the average is too. It is a useful visual (the line to watch) but adds no extra filter.</p></details>
+    <details class="rounded-xl border border-gray-100 dark:border-slate-800 px-4 py-2"><summary class="cursor-pointer font-bold">Can I short with it?</summary><p class="mt-1">The screener lists bearish stocks (all three lines red, pink dot, below the bear line) and the chart marks down breakouts, but entries, stops and the trade rules are long-only.</p></details>
+  </div>
+  </section>
+
+  {{ card_start('TradingView Pine Script', 'bg-fuchsia-500', 'pine') }}
+  <p class="mb-3">Want the same lines on TradingView? Download the script or copy it below. <b>SigmaLine_Swing.pine</b> (Pine Script <b>v6</b>) uses the same logic as this app: the tide, wave and ripple step lines, coloured bars, blue/pink dots, bull/bear lines, breakout (B) and fakeout (F) markers, optional flip markers, BUY / EXIT labels with entry, safe-stop and trailing-stop lines, support/resistance and latest trough/peak lines, a momentum table and eight alert conditions.</p>
+  <div class="flex flex-wrap gap-2 mb-3">
+    <a href="{{ url_for('sigma_line.sigma_pinescript') }}" class="ts-btn ts-btn-primary">📥 Download SigmaLine_Swing.pine</a>
+    <button type="button" id="copyPine" class="ts-btn ts-btn-secondary">📋 Copy code</button>
+    <button type="button" id="togglePine" class="ts-btn ts-btn-ghost">👁 Show / hide code</button>
+  </div>
+  <ol class="list-decimal pl-5 space-y-1 text-xs mb-3">
+    <li>Open a chart on TradingView and click <b>Pine Editor</b> at the bottom.</li>
+    <li>Click <b>Copy code</b> above (or open the downloaded file and copy its contents), select everything in the editor, and paste.</li>
+    <li>Click <b>Save</b>, then <b>Add to chart</b>. For the look in the documents set the chart style to <b>Bars</b> (OHLC).</li>
+    <li>In the indicator's <b>Settings</b> choose which lines and markers to show and which line (ripple, wave or tide) the signals and trades follow. Swing sizes are automatic by timeframe (Daily 2/4/8, Weekly 2/3/5, Monthly 2/3/4); untick <i>Automatic</i> to type your own. The weak-line colour can be white or orange.</li>
+    <li>Optional: right-click the indicator → <b>Add alert</b>, pick a Sigma condition (blue dot, pink dot, up/down breakout, fakeouts, long entry, long exit) and set it to <b>Once Per Bar Close</b>.</li>
+  </ol>
+  <p class="text-xs text-amber-600 dark:text-amber-400 mb-3">The script is an independent approximation, not the official indicator and not an exact clone: line levels can differ slightly from Dr. Mokashi's own, and from this app where the data differs (TradingView data vs cached Yahoo data). <b>Confirmation delay:</b> a swing high/low is only known N bars after it happens, so lines step with that delay; signals, labels and alerts are drawn on closed bars only and no future data is used. The script follows this app's logic but could not be compiled in TradingView from here: if the Pine Editor reports an error, send the exact message.</p>
+  <pre id="pineCode" class="hidden max-h-[28rem] overflow-auto rounded-xl bg-slate-950 text-slate-200 text-[11px] leading-snug p-4 border border-slate-800">{{ pine_code }}</pre>
+  </section>
+
+  {{ card_start('Documented rules vs this app\'s approximation', 'bg-amber-500', 'official') }}
+  <div class="overflow-x-auto"><table class="min-w-full text-left text-xs">
+    <thead class="bg-gray-50 dark:bg-slate-800/60"><tr><th class="px-4 py-2 uppercase text-gray-400">Topic</th><th class="px-4 py-2 uppercase text-emerald-500">From the published method</th><th class="px-4 py-2 uppercase text-amber-500">Chosen by this app</th></tr></thead>
+    <tbody class="divide-y divide-gray-100 dark:divide-slate-800">
+      <tr><td class="px-4 py-2 font-bold">Line construction</td><td class="px-4 py-2">Step line from prominent peaks and troughs; three lines (tide, wave, ripple) of different sensitivity.</td><td class="px-4 py-2">Confirmed swing pivots with half-windows 2 / 4 / 8 (daily), 2 / 3 / 5 (weekly). The formula itself is not public.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">Colours, bars, dots</td><td class="px-4 py-2">Green bullish, red bearish, weak/conflicting shown differently; blue / pink dot when all three agree; bull / bear line is their average.</td><td class="px-4 py-2">Weak is drawn white (as in the published charts); you can choose orange in the Pine script.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">Breakout, fakeout, flip</td><td class="px-4 py-2">Close beyond the line; bar crossing but closing back; line flips after a breakout, then steps with higher lows.</td><td class="px-4 py-2">Exactly these definitions, evaluated on closes.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">Momentum</td><td class="px-4 py-2">Higher highs and lows with shorter line segments = strong; long or flat segments = weak.</td><td class="px-4 py-2">Last 10 bars vs the 10 before for highs and lows; current segment no longer than the previous one.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">Entry and stops</td><td class="px-4 py-2">Enter after a breakout / fakeout close to the line; gap-up: wait for a close above the gap bar's high; safe stop below the previous minor low; trail below the line.</td><td class="px-4 py-2">Minor low = lowest low of the previous 5 bars; trail = selected line (default wave), never lowered; exit on a close below it.</td></tr>
+      <tr><td class="px-4 py-2 font-bold">Screener scoring and filters</td><td class="px-4 py-2">Not part of the method.</td><td class="px-4 py-2">Fresh Buy / Trending / Pullback, the 0-100 score, volume and RS filters and the 19 conditions are this app's own.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  {{ card_start('References and further reading', 'bg-sky-500', 'refs') }}
+  <p class="mb-3 text-xs">The sigma line method was published by Dr. Pravin Mokashi. Use these to learn it from the source and to compare with this app.</p>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-gray-500">Online</div>
+      <ul class="space-y-2">
+        <li>🌐 <a class="text-indigo-600 dark:text-indigo-300 underline" href="https://sigmalinetrading.com/introduction-to-sigma-line" target="_blank" rel="noopener noreferrer">Sigma Line Trading: Introduction to Sigma Line</a><br><span class="text-slate-500">Official website: the method, colours, entries and exits.</span></li>
+        <li>▶️ <a class="text-indigo-600 dark:text-indigo-300 underline" href="https://www.youtube.com/@sigmalinetrading/videos" target="_blank" rel="noopener noreferrer">Sigma Line Trading on YouTube</a><br><span class="text-slate-500">Official channel: video lessons and chart examples.</span></li>
+      </ul>
+    </div>
+    <div class="rounded-xl border border-gray-100 dark:border-slate-800 p-4">
+      <div class="font-black mb-2 uppercase tracking-wide text-gray-500">What this app was built from</div>
+      <ul class="list-disc pl-5 space-y-1.5">
+        <li><b>Dr. Pravin Mokashi's "Sigma Line Charts" (Version 1.0)</b> PDF documents: the definitions, rules and trading guidance summarised in this guide.</li>
+        <li><b>Annotated TradingView chart screenshots</b> published by Dr. Pravin Mokashi (the "Sigma Line Trading Professional Version" indicator on Nifty): used to check the look of the lines, bars, bull line, breakouts and flips.</li>
+        <li><b>This app's own choices</b> (swing sizes, scoring, filters, 5-bar minor low) are listed in <a class="text-indigo-600 dark:text-indigo-300 underline" href="#official">Documented rules vs approximation</a>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="mt-4 flex flex-wrap gap-2 text-xs">
+    <span class="font-black uppercase tracking-wide text-gray-500 self-center">In this app:</span>
+    <a href="{{ url_for('sigma_line.sigma_ind_view') }}" class="ts-btn ts-btn-secondary">🇮🇳 India screener</a>
+    <a href="{{ url_for('sigma_line.sigma_us_view') }}" class="ts-btn ts-btn-secondary">🇺🇸 US screener</a>
+    <a href="{{ url_for('sigma_line.sigma_chart_page') }}" class="ts-btn ts-btn-secondary">📊 Sigma Line Chart</a>
+    <a href="{{ url_for('sigma_line.sigma_pinescript') }}" class="ts-btn ts-btn-secondary">📥 Pine Script (TradingView)</a>
+  </div>
+  <p class="mt-3 text-[11px] text-gray-400 dark:text-slate-500">External sites belong to their owners and may change or require sign-in. This app is not affiliated with Dr. Mokashi or Sigma Line Trading.</p>
+  </section>
+
+  {{ card_start('Limits and good practice', 'bg-red-500', 'limits') }}
+  <ul class="list-disc pl-5 space-y-1.5 text-xs">
+    <li><b>An approximation.</b> The sigma line formula is not published. These lines are rebuilt from the published rules and charts; adjust the swing sizes on the chart to match your TradingView view.</li>
+    <li><b>A watch-list, not advice.</b> Setups are candidates. Confirm on the chart, size the position from the stop, and accept that many signals fail; the method relies on small losses and big winners.</li>
+    <li><b>Daily and weekly only.</b> Intraday (scalping and the 75-minute chart) and monthly charts are not covered by the screener.</li>
+    <li><b>Market matters.</b> Most stocks follow the index: check the index chart (^NSEI / ^GSPC) is also green first.</li>
+    <li><b>News and views are of no use</b> in this method: trade what you see on the chart, always with a stop.</li>
+  </ul>
+  <p class="mt-3 text-[11px] text-gray-400 dark:text-slate-500">Educational material. Sigma Line Charts are Dr. Pravin Mokashi's discovery (sigmalinetrading.com); this app is not affiliated with him.</p>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  const pre = document.getElementById('pineCode');
+  document.getElementById('togglePine').addEventListener('click', () => pre.classList.toggle('hidden'));
+  document.getElementById('copyPine').addEventListener('click', function () {
+    const btn = this;
+    navigator.clipboard.writeText(pre.textContent).then(() => {
+      btn.textContent = '✔ Copied';
+      setTimeout(() => btn.textContent = '📋 Copy code', 1200);
+    }).catch(() => { pre.classList.remove('hidden'); });
+  });
+})();
+</script>
+{% endblock %}

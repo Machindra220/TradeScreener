@@ -1,0 +1,376 @@
+{% extends "base_authenticated.html" %}
+{% block title %}Sigma Line Chart — {{ symbol }}{% endblock %}
+
+{% block content %}
+<div class="max-w-screen-2xl mx-auto px-4 py-4 space-y-3">
+
+  <div id="fsRoot" class="space-y-3">
+  <div class="flex flex-wrap items-center gap-3">
+    <h1 class="ts-page-title">📊 Sigma Line Chart</h1>
+    <form id="symForm" class="flex flex-wrap items-center gap-2" onsubmit="return false;">
+      <input id="symInput" class="ts-input w-36" value="{{ symbol }}" placeholder="Symbol e.g. TCS">
+      <select id="mktSel" class="ts-input">
+        <option value="IND" {% if market == 'IND' %}selected{% endif %}>India</option>
+        <option value="US" {% if market == 'US' %}selected{% endif %}>US</option>
+      </select>
+      <div class="flex gap-1" id="tfBtns">
+        <button type="button" class="ts-chip" data-tf="1d">Daily</button>
+        <button type="button" class="ts-chip" data-tf="1wk">Weekly</button>
+      </div>
+      <button id="goBtn" class="ts-btn ts-btn-primary" type="button">Load</button>
+      <button id="copyBtn" class="ts-btn ts-btn-secondary" type="button" title="Copy ticker">📋 Copy</button>
+      <button id="favBtn" class="ts-btn ts-btn-secondary" type="button" title="Add to watchlist">⭐ Watchlist</button>
+      <a href="{{ url_for('sigma_line.sigma_guide') }}" class="ts-btn ts-btn-ghost" target="_blank">📘 Guide</a>
+      <div class="relative" id="optWrap">
+        <button id="optBtn" class="ts-btn ts-btn-secondary" type="button" title="Lines, signals, swing size">⚙ Chart options ▾</button>
+        <div id="optPanel" class="hidden absolute left-0 top-full mt-1 z-30 w-[22rem] max-w-[92vw] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-4 text-xs text-slate-600 dark:text-slate-300 space-y-3">
+          <div>
+            <div class="font-black uppercase tracking-wider text-[10px] text-slate-400 mb-1.5">Lines</div>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
+              <label class="flex items-center gap-1.5"><input type="checkbox" id="chkTide" checked> Tide</label>
+              <label class="flex items-center gap-1.5"><input type="checkbox" id="chkWave" checked> Wave</label>
+              <label class="flex items-center gap-1.5"><input type="checkbox" id="chkRipple" checked> Ripple</label>
+              <label class="flex items-center gap-1.5"><input type="checkbox" id="chkBull" checked> Bull line</label>
+              <label class="flex items-center gap-1.5"><input type="checkbox" id="chkBear"> Bear line</label>
+              <label class="flex items-center gap-1.5"><input type="checkbox" id="chkDots" checked> Blue / pink dots</label>
+            </div>
+          </div>
+          <div>
+            <div class="font-black uppercase tracking-wider text-[10px] text-slate-400 mb-1.5">Signals for
+              <select id="lineSel" class="ts-input ml-2 normal-case"><option value="ripple">Ripple</option><option value="wave" selected>Wave</option><option value="tide">Tide</option></select></div>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
+              <label class="flex items-center gap-1.5" title="Green bar closes above the line (▲) or red bar closes below it (▼)"><input type="checkbox" id="chkBreak"> Breakouts</label>
+              <label class="flex items-center gap-1.5" title="Bar crossed the line but closed back on the right side (F)"><input type="checkbox" id="chkFake"> Fakeouts</label>
+              <label class="flex items-center gap-1.5" title="The line finished flipping to the other side of the price"><input type="checkbox" id="chkFlip"> Flips</label>
+              <label class="flex items-center gap-1.5" title="Long entry (Buy) and exit markers"><input type="checkbox" id="chkTrades" checked> Entry / exit</label>
+              <label class="flex items-center gap-1.5" title="Nearest support and resistance"><input type="checkbox" id="chkSR"> Support / resistance</label>
+              <label class="flex items-center gap-1.5" title="Latest confirmed trough and peak"><input type="checkbox" id="chkTP"> Trough / peak</label>
+              <label class="flex items-center gap-1.5" title="Entry, safe stop and trailing stop of the open trade"><input type="checkbox" id="chkStops" checked> Entry &amp; stops</label>
+            </div>
+          </div>
+          <div>
+            <div class="font-black uppercase tracking-wider text-[10px] text-slate-400 mb-1.5">Colours
+              <select id="palSel" class="ts-input ml-2 normal-case" title="Soft is easier on the eyes; Classic matches the neon TradingView indicator"><option value="soft" selected>Soft (easy on the eyes)</option><option value="classic">Classic (TradingView neon)</option></select></div>
+          </div>
+          <div>
+            <div class="font-black uppercase tracking-wider text-[10px] text-slate-400 mb-1.5" title="Bars on each side of a peak or trough. Smaller = more sensitive line.">Swing size (bars)</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="flex items-center gap-1">Ripple <input type="number" id="pR" min="1" max="60" class="ts-input w-14"></label>
+              <label class="flex items-center gap-1">Wave <input type="number" id="pW" min="1" max="60" class="ts-input w-14"></label>
+              <label class="flex items-center gap-1">Tide <input type="number" id="pT" min="1" max="60" class="ts-input w-14"></label>
+              <button type="button" id="applyP" class="ts-btn ts-btn-secondary">Apply</button>
+              <button type="button" id="resetP" class="ts-btn ts-btn-secondary">Reset</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-800">
+            <span class="text-[10px] text-slate-400">Choices are remembered for every symbol you open.</span>
+            <button type="button" id="optReset" class="ts-btn ts-btn-ghost">Default view</button>
+          </div>
+        </div>
+      </div>
+      <select id="typeSel" class="ts-input" title="Price display"><option value="bars">OHLC bars</option><option value="candles">Candlesticks</option></select>
+      <button id="fsBtn" class="ts-btn ts-btn-secondary" type="button" title="Fullscreen">⛶ Fullscreen</button>
+    </form>
+    <span id="status" class="text-xs text-slate-500"></span>
+  </div>
+
+  <div class="flex flex-col lg:flex-row gap-3">
+    <div id="chartWrap" class="relative flex-1 min-w-0 rounded-xl border border-slate-800 overflow-hidden" style="background:#0b1220">
+      <button id="fsExit" type="button" class="hidden absolute top-2 left-2 z-10 px-2 py-1 rounded-md text-[11px] font-bold bg-slate-800/80 text-slate-200 border border-slate-600 hover:bg-slate-700">✕ Exit fullscreen (Esc)</button>
+      <div id="chart" style="width:100%; height:calc(100vh - 330px); min-height:420px;"></div>
+    </div>
+    <div class="lg:w-72 shrink-0 bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 p-4 text-xs space-y-2" id="panel">
+      <div class="font-black uppercase tracking-wider text-[10px] text-slate-400">Sigma read</div>
+      <div id="panelBody" class="space-y-1.5 text-slate-600 dark:text-slate-300">Loading…</div>
+    </div>
+  </div>
+  </div>
+
+  <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+    <b class="text-emerald-500">Green</b> bars: tide, wave &amp; ripple all bullish &nbsp;·&nbsp; <b class="text-red-500">Red</b> bars: all bearish &nbsp;·&nbsp; <b>White</b>: mixed (weak).
+    Lines: green = bullish (under the bars), red = bearish (over the bars), white = disagrees with the tide.
+    Blue dot = all three lines turned green; pink dot = all three turned red.
+    <b>B</b> = breakout (▲ up, ▼ down), <b>F</b> = fakeout (bar crossed the line but closed back), flip = the line finished moving to the other side of the price;
+    BUY / EXIT follow the entry and trailing-stop rules in the guide (research aid, not advice).
+    The lines are rebuilt from the published sigma line rules, not the author's own code: adjust the swing sizes to match your TradingView indicator.
+  </p>
+</div>
+
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+const DEFAULTS = {{ defaults|tojson }};
+// Soft palette is easy on the eyes; Classic matches the neon TradingView indicator.
+const PAL = {
+  soft:    { green: '#3fbf72', red: '#e0565b', weak: '#aab4c3', bg: '#0b1220', grid: '#121c2e', w: [2, 1, 1],
+    m: { up: '#74b896', down: '#cf7f83', fkBear: '#c9b27a', fkBull: '#c99c78', flip: '#8b97a8', buy: '#6fb3c4', exit: '#b98fc4', blue: '#6e97d4', pink: '#cf94ae', sup: '#5fae93', res: '#cf7f83', tr: '#8cc4b0', pk: '#d4a5a8', entry: '#6fb3c4', stop: '#cf7f83', trail: '#cf9a6f' } },
+  classic: { green: '#22ff22', red: '#ff2222', weak: '#ffffff', bg: '#000000', grid: '#0f172a', w: [3, 2, 1],
+    m: { up: '#34d399', down: '#f87171', fkBear: '#fbbf24', fkBull: '#fb923c', flip: '#94a3b8', buy: '#22d3ee', exit: '#e879f9', blue: '#3b82f6', pink: '#f472b6', sup: '#10b981', res: '#ef4444', tr: '#6ee7b7', pk: '#fca5a5', entry: '#22d3ee', stop: '#f87171', trail: '#fb923c' } },
+};
+let GREEN = PAL.soft.green, RED = PAL.soft.red, WHITE = PAL.soft.weak, MC = PAL.soft.m;
+let tf = "{{ tf }}", data = null;
+
+const el = document.getElementById('chart');
+const chart = LightweightCharts.createChart(el, {
+  layout: { background: { color: PAL.soft.bg }, textColor: '#cbd5e1' },
+  grid: { vertLines: { color: PAL.soft.grid }, horzLines: { color: PAL.soft.grid } },
+  rightPriceScale: { borderColor: '#334155' },
+  timeScale: { borderColor: '#334155', timeVisible: false },
+  crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+});
+const bars = chart.addBarSeries({ upColor: GREEN, downColor: RED, thinBars: false, priceLineVisible: false });
+const candles = chart.addCandlestickSeries({ upColor: GREEN, downColor: RED, borderVisible: true, wickUpColor: GREEN,
+  wickDownColor: RED, priceLineVisible: false, visible: false });
+const mk = (w) => chart.addLineSeries({ lineWidth: w, lineType: LightweightCharts.LineType.WithSteps,
+  priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+const sTide = mk(PAL.soft.w[0]), sWave = mk(PAL.soft.w[1]), sRipple = mk(PAL.soft.w[2]);
+// bull / bear average lines exist only where all three lines agree: one series per run so gaps stay gaps
+const avgSeries = { bull: [], bear: [] };
+function drawAvg(kind, values, color, show) {
+  avgSeries[kind].forEach(s => chart.removeSeries(s));
+  avgSeries[kind] = [];
+  if (!show) return;
+  let run = [];
+  const flush = () => {
+    if (run.length) {
+      const s = chart.addLineSeries({ color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      s.setData(run); avgSeries[kind].push(s);
+    }
+    run = [];
+  };
+  data.bars.forEach((b, i) => { if (values[i] == null) flush(); else run.push({ time: b.time, value: values[i] }); });
+  flush();
+}
+new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth, height: el.clientHeight })).observe(el);
+
+const $ = (id) => document.getElementById(id);
+const CHART_H0 = document.getElementById('chart').style.height;
+function applyPal() {
+  const p = PAL[$('palSel').value] || PAL.soft;
+  GREEN = p.green; RED = p.red; WHITE = p.weak; MC = p.m;
+  chart.applyOptions({ layout: { background: { color: p.bg } }, grid: { vertLines: { color: p.grid }, horzLines: { color: p.grid } } });
+  $('chartWrap').style.background = p.bg;
+  bars.applyOptions({ upColor: GREEN, downColor: RED });
+  candles.applyOptions({ upColor: GREEN, downColor: RED, wickUpColor: GREEN, wickDownColor: RED });
+  sTide.applyOptions({ lineWidth: p.w[0] }); sWave.applyOptions({ lineWidth: p.w[1] }); sRipple.applyOptions({ lineWidth: p.w[2] });
+}
+const sel = () => ({ tide: $('chkTide').checked, wave: $('chkWave').checked, ripple: $('chkRipple').checked });
+
+function lineData(name) {
+  const v = data.lines[name], st = data.states[name], tide = data.states.tide;
+  return data.bars.map((b, i) => {
+    if (v[i] == null) return { time: b.time };
+    let col = st[i] === 1 ? GREEN : RED;
+    if (name !== 'tide' && st[i] !== tide[i]) col = WHITE;
+    return { time: b.time, value: v[i], color: col };
+  });
+}
+
+let priceLines = [];
+const activeSeries = () => $('typeSel').value === 'candles' ? candles : bars;
+
+function addLine(ser, price, color, title, style) {
+  if (price == null) return;
+  priceLines.push([ser, ser.createPriceLine({ price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title })]);
+}
+
+function render() {
+  if (!data) return;
+  const s = sel(), names = Object.keys(s).filter(k => s[k]);
+  const colored = data.bars.map((b, i) => {
+    let bull = 0, bear = 0;
+    names.forEach(n => { if (data.states[n][i] === 1) bull++; else bear++; });
+    const col = !names.length ? WHITE : bull === names.length ? GREEN : bear === names.length ? RED : WHITE;
+    return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, color: col, wickColor: col, borderColor: col };
+  });
+  const isC = $('typeSel').value === 'candles';
+  bars.applyOptions({ visible: !isC }); candles.applyOptions({ visible: isC });
+  bars.setData(isC ? [] : colored);
+  candles.setData(isC ? colored : []);
+  [['tide', sTide], ['wave', sWave], ['ripple', sRipple]].forEach(([n, ser]) => {
+    ser.applyOptions({ visible: s[n] });
+    ser.setData(lineData(n));
+  });
+  drawAvg('bull', data.bull_line, GREEN, $('chkBull').checked);
+  drawAvg('bear', data.bear_line, RED, $('chkBear').checked);
+
+  // markers (only for the selected line) ─────────────────────────────
+  const L = data.selected_line, marks = [];
+  data.events.forEach(e => {
+    if (e.type === 'blue_dot') { if ($('chkDots').checked) marks.push({ time: e.time, position: 'belowBar', shape: 'circle', color: MC.blue, size: 1 }); return; }
+    if (e.type === 'pink_dot') { if ($('chkDots').checked) marks.push({ time: e.time, position: 'aboveBar', shape: 'circle', color: MC.pink, size: 1 }); return; }
+    if (e.line !== L) return;
+    if (e.type === 'breakout_up' && $('chkBreak').checked) marks.push({ time: e.time, position: 'belowBar', shape: 'arrowUp', color: MC.up, text: 'B', size: 1 });
+    else if (e.type === 'breakout_down' && $('chkBreak').checked) marks.push({ time: e.time, position: 'aboveBar', shape: 'arrowDown', color: MC.down, text: 'B', size: 1 });
+    else if (e.type === 'fakeout_bear' && $('chkFake').checked) marks.push({ time: e.time, position: 'belowBar', shape: 'circle', color: MC.fkBear, text: 'F', size: 1 });
+    else if (e.type === 'fakeout_bull' && $('chkFake').checked) marks.push({ time: e.time, position: 'aboveBar', shape: 'circle', color: MC.fkBull, text: 'F', size: 1 });
+    else if (e.type === 'flip' && $('chkFlip').checked) marks.push({ time: e.time, position: e.price < data.bars.find(b => b.time === e.time).close ? 'belowBar' : 'aboveBar', shape: 'square', color: MC.flip, text: 'flip', size: 0 });
+  });
+  if ($('chkTrades').checked) data.trades.forEach(x => {
+    marks.push({ time: x.entry_time, position: 'belowBar', shape: 'arrowUp', color: MC.buy, text: 'BUY', size: 2 });
+    if (x.exit_time) marks.push({ time: x.exit_time, position: 'aboveBar', shape: 'arrowDown', color: MC.exit, text: 'EXIT ' + (x.ret_pct >= 0 ? '+' : '') + x.ret_pct + '%', size: 2 });
+  });
+  marks.sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0);
+  const act = activeSeries();
+  (act === bars ? candles : bars).setMarkers([]);
+  act.setMarkers(marks);
+
+  // price levels ─────────────────────────────────────────────────────
+  priceLines.forEach(([ser, pl]) => { try { ser.removePriceLine(pl); } catch (e) {} });
+  priceLines = [];
+  const lv = data.levels, D = LightweightCharts.LineStyle.Dashed, DT = LightweightCharts.LineStyle.Dotted;
+  if ($('chkSR').checked) { addLine(act, lv.support, MC.sup, 'Support', D); addLine(act, lv.resistance, MC.res, 'Resistance', D); }
+  if ($('chkTP').checked) {
+    addLine(act, lv.latest_trough && lv.latest_trough.price, MC.tr, 'Trough', DT);
+    addLine(act, lv.latest_peak && lv.latest_peak.price, MC.pk, 'Peak', DT);
+  }
+  const open = data.trades.length && data.trades[data.trades.length - 1].open ? data.trades[data.trades.length - 1] : null;
+  if (open && $('chkStops').checked) {
+    addLine(act, open.entry, MC.entry, 'Entry', LightweightCharts.LineStyle.Solid);
+    addLine(act, open.safe_stop, MC.stop, 'Safe stop', D);
+    addLine(act, open.stop, MC.trail, 'Trail stop', D);
+  }
+}
+
+function extra(a) {
+  const M = data.momentum, lv = data.levels, L = data.selected_line, tr = data.trades, last = tr.length ? tr[tr.length - 1] : null;
+  const brk = [...data.events].reverse().find(e => e.line === L && (e.type === 'breakout_up' || e.type === 'breakout_down'));
+  const mc = (m) => m.label.includes('Strong') ? (m.state === 'Bull' ? 'text-emerald-500' : 'text-red-500') : 'text-amber-500';
+  const f = (v) => v == null ? '—' : v;
+  let trade = '<span class="text-slate-400">No trade signal in the window</span>';
+  if (last && last.open) trade = `Open since ${last.entry_time}: entry <b>${last.entry}</b>, safe stop <b>${last.safe_stop}</b>, trail <b>${last.stop}</b> <span class="text-slate-400">(${last.ret_pct >= 0 ? '+' : ''}${last.ret_pct}%)</span>`;
+  else if (last) trade = `Last trade ${last.entry_time} → ${last.exit_time}: <b class="${last.ret_pct >= 0 ? 'text-emerald-500' : 'text-red-500'}">${last.ret_pct >= 0 ? '+' : ''}${last.ret_pct}%</b>`;
+  return `<hr class="border-slate-200 dark:border-slate-800">
+    <div class="font-black uppercase tracking-wider text-[10px] text-slate-400">Momentum</div>
+    ${['tide', 'wave', 'ripple'].map(n => `<div>${n[0].toUpperCase() + n.slice(1)}: <b class="${mc(M[n])}">${M[n].label}</b> <span class="text-slate-400">· segment ${M[n].segment_now}${M[n].segment_prev != null ? ' vs ' + M[n].segment_prev : ''}</span></div>`).join('')}
+    <hr class="border-slate-200 dark:border-slate-800">
+    <div>Support <b>${f(lv.support)}</b> · Resistance <b>${f(lv.resistance)}</b></div>
+    <div>Latest trough <b>${lv.latest_trough ? lv.latest_trough.price : '—'}</b> <span class="text-slate-400">${lv.latest_trough ? lv.latest_trough.time : ''}</span></div>
+    <div>Latest peak <b>${lv.latest_peak ? lv.latest_peak.price : '—'}</b> <span class="text-slate-400">${lv.latest_peak ? lv.latest_peak.time : ''}</span></div>
+    <div>Latest ${L} breakout: ${brk ? `<b class="${brk.type === 'breakout_up' ? 'text-emerald-500' : 'text-red-500'}">${brk.type === 'breakout_up' ? 'up' : 'down'}</b> <span class="text-slate-400">${brk.time}</span>` : '<span class="text-slate-400">none in window</span>'}</div>
+    <hr class="border-slate-200 dark:border-slate-800">
+    <div>${trade}</div>
+    <div class="text-slate-400">Exit: a close below the trailing stop (the ${L} line once it is green and under the price), or the ${L} line turning red.</div>`;
+}
+
+function panel(a, sym) {
+  const b = $('panelBody');
+  if (!a) { b.textContent = 'Not enough data for the analysis.'; return; }
+  const col = (s) => s === 'Bull' ? 'text-emerald-500' : 'text-red-500';
+  const sig = a.signal ? `<span class="font-black ${a.signal === 'Fresh Buy' ? 'text-emerald-500' : a.signal === 'Trending' ? 'text-sky-500' : 'text-amber-500'}">${a.signal}</span>` : '<span class="text-slate-400">No long setup</span>';
+  b.innerHTML = `
+    <div>Signal: ${sig}${a.trigger ? ` <span class="text-slate-400">· ${a.trigger} (${a.trigger_age === 0 ? 'today' : a.trigger_age + ' bars ago'})</span>` : ''}</div>
+    <div>Price <b>${a.price}</b></div>
+    <div>Tide <b class="${col(a.tide_state)}">${a.tide}</b> <span class="text-slate-400">(${a.dist_tide >= 0 ? '+' : ''}${a.dist_tide}% ${a.tide_state})</span></div>
+    <div>Wave <b class="${col(a.wave_state)}">${a.wave}</b> <span class="text-slate-400">(${a.dist_wave >= 0 ? '+' : ''}${a.dist_wave}% ${a.wave_state})</span></div>
+    <div>Ripple <b class="${col(a.ripple_state)}">${a.ripple}</b> <span class="text-slate-400">(${a.dist_ripple >= 0 ? '+' : ''}${a.dist_ripple}% ${a.ripple_state})</span></div>
+    <hr class="border-slate-200 dark:border-slate-800">
+    <div>Safe stop <b>${a.safe_stop}</b> ${a.risk_pct != null ? `<span class="text-slate-400">(risk ${a.risk_pct}%)</span>` : ''}</div>
+    <div>Trail below <b>${a.trail_stop}</b></div>
+    <div>Higher highs &amp; lows: <b>${a.hh_hl ? 'Yes' : 'No'}</b></div>
+    <div>Segments: <b>${a.seg_strong ? 'Short (strong)' : 'Longer (weaker)'}</b></div>
+    ${extra(a)}
+    <div>${a.flags.length ? a.flags.map(f => `<span class="badge bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 mr-1">${f}</span>`).join('') : '<span class="text-slate-400">No warning flags</span>'}</div>`;
+}
+
+async function load(useParams) {
+  const sym = $('symInput').value.trim();
+  if (!sym) return;
+  $('status').textContent = 'Loading…';
+  const q = new URLSearchParams({ symbol: sym, market: $('mktSel').value, tf, line: $('lineSel').value });
+  if (useParams) { q.set('r', $('pR').value); q.set('w', $('pW').value); q.set('t', $('pT').value); }
+  try {
+    const r = await fetch('/sigma-chart/data?' + q);
+    const j = await r.json();
+    if (!r.ok) { $('status').textContent = j.error || 'Error'; return; }
+    data = j;
+    $('pR').value = j.params.ripple; $('pW').value = j.params.wave; $('pT').value = j.params.tide;
+    $('status').textContent = j.symbol + ' · ' + j.bars.length + ' bars';
+    render(); panel(j.analysis, j.symbol);
+    chart.timeScale().fitContent();
+    const url = new URL(location); url.searchParams.set('symbol', sym); url.searchParams.set('market', $('mktSel').value); url.searchParams.set('tf', tf);
+    history.replaceState(null, '', url);
+  } catch (e) { $('status').textContent = 'Failed to load: ' + e; }
+}
+
+function setTf(v) {
+  tf = v;
+  document.querySelectorAll('#tfBtns button').forEach(b => b.classList.toggle('ts-chip-active', b.dataset.tf === v));
+}
+document.querySelectorAll('#tfBtns button').forEach(b => b.addEventListener('click', () => { setTf(b.dataset.tf); load(false); }));
+$('goBtn').addEventListener('click', () => load(false));
+$('copyBtn').addEventListener('click', () => {
+  const s = ($('symInput').value || '').trim().replace(/\.NS$/i, '');
+  if (!s) return;
+  navigator.clipboard.writeText(s).then(() => { $('copyBtn').textContent = '✔ Copied'; setTimeout(() => $('copyBtn').textContent = '📋 Copy', 900); }).catch(() => {});
+});
+$('favBtn').addEventListener('click', async () => {
+  if (!data) return;
+  const sym = data.symbol.replace(/\.NS$/i, '');
+  const price = data.bars[data.bars.length - 1].close;
+  const fd = new FormData();
+  fd.append('symbol', sym); fd.append('added_price', price); fd.append('csrf_token', await (await fetch("{{ url_for('sigma_line.sigma_csrf') }}", { cache: 'no-store' })).json().then(j => j.token));
+  fetch($('mktSel').value === 'IND' ? '/add-favorite-india' : '/add-favorite-us', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(d => { $('favBtn').textContent = d.status === 'success' ? '⭐ Added' : '⭐ ' + (d.message || 'Not added'); setTimeout(() => $('favBtn').textContent = '⭐ Watchlist', 1500); })
+    .catch(() => {});
+});
+$('symInput').addEventListener('keydown', e => { if (e.key === 'Enter') load(false); });
+$('mktSel').addEventListener('change', () => load(false));
+$('applyP').addEventListener('click', () => load(true));
+$('resetP').addEventListener('click', () => load(false));
+['chkTide', 'chkWave', 'chkRipple', 'chkBull', 'chkBear', 'chkDots', 'chkBreak', 'chkFake', 'chkFlip', 'chkTrades', 'chkSR', 'chkTP', 'chkStops', 'typeSel']
+  .forEach(id => $(id).addEventListener('change', render));
+$('lineSel').addEventListener('change', () => load(false));
+// ── remember the chart options for every symbol ──────────────────────────────
+const OPT_IDS = ['chkTide', 'chkWave', 'chkRipple', 'chkBull', 'chkBear', 'chkDots', 'chkBreak', 'chkFake', 'chkFlip', 'chkTrades', 'chkSR', 'chkTP', 'chkStops'];
+const OPT_KEY = 'sigmaChartOpts.v1';
+const OPT_DEFAULT = {};
+OPT_IDS.forEach(id => OPT_DEFAULT[id] = $(id).checked);
+OPT_DEFAULT.typeSel = $('typeSel').value; OPT_DEFAULT.lineSel = $('lineSel').value; OPT_DEFAULT.palSel = $('palSel').value;
+function optApply(o) {
+  OPT_IDS.forEach(id => { if (id in o) $(id).checked = !!o[id]; });
+  if (o.typeSel) $('typeSel').value = o.typeSel;
+  if (o.lineSel) $('lineSel').value = o.lineSel;
+  if (o.palSel) $('palSel').value = o.palSel;
+  applyPal();
+}
+function optSave() {
+  const o = {}; OPT_IDS.forEach(id => o[id] = $(id).checked);
+  o.typeSel = $('typeSel').value; o.lineSel = $('lineSel').value; o.palSel = $('palSel').value;
+  try { localStorage.setItem(OPT_KEY, JSON.stringify(o)); } catch (e) {}
+}
+try { optApply(JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); } catch (e) {}
+applyPal();
+OPT_IDS.concat(['typeSel', 'lineSel', 'palSel']).forEach(id => $(id).addEventListener('change', optSave));
+$('palSel').addEventListener('change', () => { applyPal(); render(); });
+$('optBtn').addEventListener('click', (e) => { e.stopPropagation(); $('optPanel').classList.toggle('hidden'); });
+document.addEventListener('click', (e) => { if (!$('optWrap').contains(e.target)) $('optPanel').classList.add('hidden'); });
+$('optReset').addEventListener('click', () => { optApply(OPT_DEFAULT); optSave(); if ($('lineSel').value !== (data && data.selected_line)) load(false); else render(); });
+// Fullscreen: the browser's Fullscreen API when allowed, otherwise a full-window overlay (Esc or the button exits).
+let pseudoFs = false;
+function fsResize(full) {
+  const root = $('fsRoot');
+  $('fsExit').classList.add('hidden');
+  root.classList.toggle('fs-on', full);
+  root.style.cssText = full ? 'background:' + (PAL[$('palSel').value] || PAL.soft).bg + ';padding:12px;overflow:auto;' + (pseudoFs ? 'position:fixed;inset:0;z-index:60;' : '') : '';
+  $('fsBtn').textContent = full ? '✕ Exit fullscreen' : '⛶ Fullscreen';
+  // chart fills what is left under the toolbar; the Sigma read panel stays beside it
+  setTimeout(() => {
+    $('chart').style.height = full ? Math.max(300, innerHeight - root.firstElementChild.offsetHeight - 36) + 'px' : CHART_H0;
+    chart.applyOptions({ width: el.clientWidth, height: el.clientHeight });
+  }, 30);
+}
+function setPseudoFs(on) { pseudoFs = on; fsResize(on); }
+$('fsBtn').addEventListener('click', async () => {
+  if (pseudoFs) return setPseudoFs(false);
+  if (document.fullscreenElement) return document.exitFullscreen();
+  try { await $('fsRoot').requestFullscreen(); }
+  catch (e) { setPseudoFs(true); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pseudoFs) setPseudoFs(false); });
+document.addEventListener('fullscreenchange', () => fsResize(!!document.fullscreenElement));
+window.addEventListener('resize', () => { if ($('fsRoot').classList.contains('fs-on')) fsResize(true); });
+setTf(tf);
+load(false);
+</script>
+{% endblock %}

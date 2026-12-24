@@ -113,6 +113,7 @@
     <div class="flex items-center gap-3 flex-wrap">
       <h3 class="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">Next Doubler Candidates</h3>
       <span class="badge bg-violet-100 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30">{{ cands | length }} stocks</span>
+      <a href="{{ url_for('rocket_stocks.rocket_stocks_export_candidates', market=mkt_id) }}" class="ts-btn ts-btn-secondary ml-auto">📥 Export CSV</a>
     </div>
     <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
       Ranked watch-list, not a forecast. Rule (from a 2010&ndash;2025 study of Indian stocks): top-40% 12-month strength in the scanned list + 50-day volume &ge; 1.2&times; the 200-day + daily range (ATR) &ge; 3% + Stage 2 uptrend, and not yet up 100%.
@@ -133,7 +134,15 @@
         {% set sym_display = c.symbol | replace('.NS','') | replace('.BO','') if mkt_id == 'IND' else c.symbol %}
         <tr class="hover:bg-violet-50/50 dark:hover:bg-violet-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20">
           <td class="px-3 py-3 text-gray-400 dark:text-slate-500 tabular-nums font-bold">{{ loop.index }}</td>
-          <td class="px-3 py-3"><a target="_blank" href="/analytics-chart-{{ 'ind' if mkt_id == 'IND' else 'us' }}?symbol={{ sym_display }}" class="ts-sym">{{ sym_display }}</a></td>
+          <td class="px-3 py-3">
+            <div class="flex items-center gap-1.5">
+              <a target="_blank" href="/analytics-chart-{{ 'ind' if mkt_id == 'IND' else 'us' }}?symbol={{ sym_display }}" class="ts-sym">{{ sym_display }}</a>
+              <button type="button" onclick="copyTicker(this, '{{ sym_display }}')"
+                      class="ts-copy copy-ticker-btn" title="Copy Ticker">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
+              </button>
+            </div>
+          </td>
           <td class="px-3 py-3 text-right tabular-nums font-black text-violet-600 dark:text-violet-400">{{ '%.0f' | format(c.score) }}</td>
           <td class="px-3 py-3 text-right tabular-nums">{{ cur }}{{ '{:,.2f}'.format(c.price) }}</td>
           <td class="px-3 py-3 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if c.ret_12m > 0 else 'text-rose-600 dark:text-rose-400' }}">{{ '%+.0f' | format(c.ret_12m) }}%</td>
@@ -273,7 +282,17 @@
       </div>
 
       <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[9px]">
-        <span class="font-bold text-blue-500 dark:text-blue-400 uppercase">📊 Source: <span id="sourceLabel">{{ cached.source_label or default_label }}</span></span>
+        <span class="font-bold text-blue-500 dark:text-blue-400 uppercase">📊 Source: <span id="sourceLabel">{{ active_source or cached.source_label or default_label }}</span></span>
+        {% if not is_default_source %}
+        <button type="button" onclick="rocketClearSource()" class="px-2 py-0.5 rounded-full border border-red-200 dark:border-red-500/30 text-red-500 dark:text-red-400 font-black uppercase hover:bg-red-50 dark:hover:bg-red-500/10 transition">✕ Clear</button>
+        <script>
+          function rocketClearSource() {
+            const fd = new FormData(); fd.append('csrf_token', '{{ csrf_token }}');
+            fetch("{{ url_for('rocket_stocks.rocket_clear_source', market='US') }}", { method: 'POST', body: fd })
+              .finally(() => { window.location.href = window.location.pathname; });
+          }
+        </script>
+        {% endif %}
         <span class="text-gray-300 dark:text-slate-700">·</span>
         <span class="font-bold text-gray-400 dark:text-slate-500 uppercase">Upload CSV/XLSX with a <code class="font-mono">symbol</code> column to override</span>
       </div>

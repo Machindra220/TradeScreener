@@ -583,8 +583,11 @@ def _handle(market: str):
         return redirect(url_for(PAGE[market]))
 
     cached = _load_results(market)
+    _src_path, _src_name = resolve_source(market)
     return render_template(
         TEMPLATE[market],
+        active_source=_src_name,
+        is_default_source=(_src_path == DEFAULT_CSV[market]),
         market=market,
         cached=cached,
         history=_load_history(market),
@@ -640,6 +643,28 @@ def _load_results(market: str) -> dict:
         except Exception:
             pass
     return {}
+
+
+@rocket_stocks_bp.route("/rocket-stocks/clear-source/<market>", methods=["POST"])
+def rocket_clear_source(market):
+    """Forget the uploaded ticker file for one market; the next scan uses the default index list."""
+    market = market.upper()
+    if market not in DEFAULT_CSV:
+        return jsonify({"status": "error"}), 400
+    try:
+        if os.path.exists(LAST_CSV_FILE):
+            cfg = json.load(open(LAST_CSV_FILE))
+            fp = cfg.pop(f"path_{market}", None)
+            cfg.pop(f"name_{market}", None)
+            others = {v for k, v in cfg.items() if k.startswith("path_")}
+            if fp and fp not in others and os.path.exists(fp) \
+                    and os.path.abspath(fp).startswith(os.path.abspath(UPLOAD_FOLDER)):
+                os.remove(fp)
+            with open(LAST_CSV_FILE, 'w') as f:
+                json.dump(cfg, f)
+    except Exception:
+        pass
+    return jsonify({"status": "ok"})
 
 
 @rocket_stocks_bp.route("/rocket-stocks/progress")
@@ -728,6 +753,44 @@ def rocket_stocks_export():
         mimetype="text/csv",
         as_attachment=True,
         download_name=filename,
+    )
+
+
+@rocket_stocks_bp.route("/rocket-stocks/export-candidates")
+def rocket_stocks_export_candidates():
+    """CSV of the Next Doubler Candidates table (same data as shown on the page)."""
+    market = request.args.get("market", "US").upper()
+    if market not in ("US", "IND"):
+        market = "US"
+
+    cached = _load_results(market)
+    cands = cached.get("candidates", [])
+    if not cands:
+        return redirect(url_for(PAGE[market]))
+
+    labels = {"tripler-growth": "Tripler growth", "strong": "Strong", "weak": "Weak",
+              "no-data": "Data missing", "not-checked": "Not checked"}
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Rank", "Symbol", "Score", "Price", "1Y Return %", "6M Return %", "RS Percentile",
+        "Vol 50D/200D", "ATR %", "Pct From 52W High", "Stage 2",
+        "EPS Growth %", "Rev Growth %", "ROE %", "Debt/Equity", "Market Cap", "Growth Label",
+    ])
+    for i, c in enumerate(cands, 1):
+        writer.writerow([
+            i, c.get("symbol"), c.get("score"), c.get("price"), c.get("ret_12m"), c.get("ret_6m"),
+            c.get("rs_pct"), c.get("vol_ratio"), c.get("atr_pct"), c.get("pct_from_high"), c.get("stage2"),
+            c.get("eps_growth_pct"), c.get("rev_growth_pct"), c.get("roe_pct"), c.get("debt_equity"),
+            c.get("market_cap"), labels.get(c.get("growth_badge"), c.get("growth_badge")),
+        ])
+
+    run_time = cached.get("last_run_time", "export").replace(":", "-").replace(" ", "_")
+    return send_file(
+        io.BytesIO(output.getvalue().encode("utf-8-sig")),
+        mimetype="text/csv",
+        as_attachment=True,
+        download_name=f"doubler_candidates_{market}_{run_time}.csv",
     )
 
 

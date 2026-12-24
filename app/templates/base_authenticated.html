@@ -189,7 +189,12 @@
     html.wide-mode .max-w-4xl,
     html.wide-mode .max-w-5xl,
     html.wide-mode .max-w-6xl,
-    html.wide-mode .max-w-7xl {
+    html.wide-mode .max-w-7xl,
+    html.wide-mode .max-w-screen-sm,
+    html.wide-mode .max-w-screen-md,
+    html.wide-mode .max-w-screen-lg,
+    html.wide-mode .max-w-screen-xl,
+    html.wide-mode .max-w-screen-2xl {
       max-width: none !important;
     }
   </style>
@@ -352,6 +357,7 @@
         {{ navlink('convergence.signal_convergence_us_view','🇺🇸 Signal Convergence',   'chart-bar') }}
         {{ navlink('qullamaggie.q_us_view',                '🇺🇸 Qullamaggie',          'trending-up') }}
         {{ navlink('rsi_breakout.rsi_breakout_us_view',    '🇺🇸 RSI Breakout',         'trending-up') }}
+        {{ navlink('sigma_line.sigma_us_view',             '🇺🇸 Sigma Line',           'chart-bar') }}
         {{ navlink('stage2_launchpad_us.view',             '🇺🇸 Stage2 Launchpad',     'paper-airplane') }}
         </div>
       </div>
@@ -392,6 +398,7 @@
         {{ navlink('ipo_screener.ipo_india_view',           '🇮🇳 IPO Screener',            'trophy') }}
         {{ navlink('qullamaggie.q_ind_view',               '🇮🇳 Qullamaggie',             'trending-up') }}
         {{ navlink('rsi_breakout.rsi_breakout_ind_view',   '🇮🇳 RSI Breakout',            'trending-up') }}
+        {{ navlink('sigma_line.sigma_ind_view',            '🇮🇳 Sigma Line',              'chart-bar') }}
         {{ navlink('stage2_launchpad_india.view',          '🇮🇳 Stage2 Launchpad',        'paper-airplane') }}
         </div>
       </div>
@@ -432,6 +439,7 @@
         {{ navlink('chart_weinstein.weinstein_dashboard',           'Weinstein Analysis',   'trending-up') }}
         {{ navlink('chart_multiframe.multiframe_dashboard',         'Multi-Timeframe',      'carousel') }}
         {{ navlink('chart.chart_view',           'Analysis Chart',      'carousel') }}
+        {{ navlink('sigma_line.sigma_chart_page',                   'Sigma Line Chart',     'trending-up') }}
         </div>
       </div>
 
@@ -547,6 +555,7 @@
         {{ navlink('rocket_stocks.rocket_stocks_guide', 'Rocket Stocks Guide', 'carousel') }}
         {{ navlink('minervini_guide.minervini_vcp_techfund_guide', 'Minervini · VCP · TechFund Guide', 'carousel') }}
         {{ navlink('trendline_screener.trendline_guide', 'Trendline Breakouts Guide', 'carousel') }}
+        {{ navlink('sigma_line.sigma_guide', 'Sigma Line Guide', 'carousel') }}
         {{ navlink('minervini_guide.ipo_lists_guide', 'IPO Lists Guide', 'carousel') }}
         {{ navlink('qullamaggie.q_method_view',                      'Qullamaggie Method',               'book-open') }}
         </div>

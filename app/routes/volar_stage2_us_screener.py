@@ -132,10 +132,14 @@ def _normalise_df(df, sym=None):
     return df
 
 
-def is_volar_us_candidate(symbol, index_df, stock_df):
+def is_volar_us_candidate(symbol, index_df, stock_df, strict=True):
     """
     Evaluates a single US symbol against Stage-2 criteria using pre-fetched
     DataFrames from the shared cache — NO network I/O inside this function.
+
+    strict=True (scans): stocks failing the Stage-2 rules return None.
+    strict=False (watchlist): the stock is always returned when its numbers can be
+    computed, with "stage2_ok" False and a "status" text saying which rule it fails.
     """
     try:
         # Normalise both DataFrames — handles simple-column AND MultiIndex
@@ -143,7 +147,7 @@ def is_volar_us_candidate(symbol, index_df, stock_df):
         # on MultiIndex DataFrames and the symbol is silently skipped.
         stock_df = _normalise_df(stock_df, symbol)
         index_df = _normalise_df(index_df)
-        if stock_df is None or stock_df.empty or index_df is None or index_df.empty or len(stock_df) < 200:
+        if stock_df is None or stock_df.empty or index_df is None or index_df.empty or len(stock_df) < (200 if strict else 60):
             return None
         if 'Close' not in stock_df.columns or 'Close' not in index_df.columns:
             return None
@@ -151,7 +155,7 @@ def is_volar_us_candidate(symbol, index_df, stock_df):
         # Volume liquidity filter — skip illiquid stocks (20-day avg vol < 100k)
         if 'Volume' in stock_df.columns:
             _avg_vol20 = float(stock_df['Volume'].tail(20).mean())
-            if _avg_vol20 < 100_000:
+            if _avg_vol20 < 100_000 and strict:
                 return None
 
         close = stock_df["Close"]
@@ -191,8 +195,16 @@ def is_volar_us_candidate(symbol, index_df, stock_df):
 
         # is not None check — never `if volar_val and rs_val`, which treats
         # 0.0 (a legitimate value) as falsy and silently drops the stock.
-        if pullback < 0.3 and current_price > ema_200 and volar_val is not None and rs_val is not None:
+        _issues = []
+        if pullback >= 0.3:
+            _issues.append("Pullback ≥ 30%")
+        if current_price <= ema_200:
+            _issues.append("Below EMA200")
+        _ok = not _issues
+        if (_ok or not strict) and volar_val is not None and rs_val is not None:
             return {
+                "stage2_ok":         _ok,
+                "status":            " · ".join(_issues),
                 "symbol":            symbol,
                 "symbol_clean":      symbol,      # US tickers have no suffix to strip
                 "price":             round(current_price,  2),
@@ -723,33 +735,42 @@ def view_favorites_us():
         sym    = entry["symbol"]
         raw_df  = price_data.get(sym)
         norm_df = _normalise_df(raw_df, sym) if raw_df is not None else None
-        data    = is_volar_us_candidate(sym, index_df, norm_df) if index_df is not None else None
-        if data:
-            data["symbol_clean"]     = sym
-            data["added_price"]      = entry.get("added_price")
-            data["added_date"]       = entry.get("added_date")
-            data["current_price"]    = data["price"]
-            ap = entry.get("added_price")
-            if ap and ap > 0:
-                data["change_since_add"] = round(((data["current_price"] - ap) / ap) * 100, 2)
-            else:
-                data["change_since_add"] = None
-            raw_results.append(data)
-
-    # Compute rs_percentile across the watchlist batch
-    if raw_results:
-        import pandas as _pd
-        df_fav = _pd.DataFrame(raw_results)
-        rs_col = "relative_strength" if "relative_strength" in df_fav.columns else None
-        if rs_col:
-            df_fav["rs_percentile"] = (
-                df_fav[rs_col].rank(pct=True).mul(100).round(0).fillna(0).astype(int)
-            )
+        try:
+            data = is_volar_us_candidate(sym, index_df, norm_df, strict=False) if index_df is not None else None
+        except Exception as exc:
+            print(f"[view_favorites_us] Error {sym}: {exc}")
+            data = None
+        if not data:
+            # Never silently drop a saved stock: show what we can with a status
+            data = {"symbol": sym, "stage2_ok": False, "status": "Data unavailable"}
+            if norm_df is not None and not norm_df.empty and "Close" in norm_df.columns:
+                data["price"] = round(float(norm_df["Close"].iloc[-1]), 2)
+                data["status"] = "Not enough history"
+        data["symbol_clean"]  = sym
+        data["added_price"]   = entry.get("added_price")
+        data["added_date"]    = entry.get("added_date")
+        price_now = data.get("price")
+        data["current_price"] = price_now
+        ap = entry.get("added_price")
+        if ap and ap > 0 and price_now:
+            data["change_since_add"] = round(((price_now - ap) / ap) * 100, 2)
         else:
-            df_fav["rs_percentile"] = 0
+            data["change_since_add"] = None
+        raw_results.append(data)
+
+    # rs_percentile is ranked across the stocks that have an RS value; stocks whose numbers
+    # could not be computed are listed after them (never dropped).
+    ranked   = [r for r in raw_results if r.get("relative_strength") is not None]
+    unranked = [r for r in raw_results if r.get("relative_strength") is None]
+    stocks = []
+    if ranked:
+        import pandas as _pd
+        df_fav = _pd.DataFrame(ranked)
+        df_fav["rs_percentile"] = (
+            df_fav["relative_strength"].rank(pct=True).mul(100).round(0).fillna(0).astype(int)
+        )
         stocks = df_fav.to_dict(orient="records")
-    else:
-        stocks = []
+    stocks.extend(unranked)
 
     return render_template("view_favorites.html", stocks=stocks, market="US", currency="$",
                            benchmark_label=f"{US_INDEX[1]} ({US_INDEX[0]})")
