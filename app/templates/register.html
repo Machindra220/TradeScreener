@@ -1,15 +1,12 @@
 {% extends "base_public.html" %}
 {% block title %}Register — TradeScreener{% endblock %}
 {% block content %}
-{{ card_header("Create your account") }}
+{% with auth_title="Create your account", auth_subtitle="Start screening for swing trading setups in minutes." %}{% include '_auth_header.html' %}{% endwith %}
 
-<div class="pt-6 px-1">
-
+<div class="pt-6">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for category, message in messages %}
-      <div class="mb-4 px-4 py-2 rounded bg-blue-100 text-blue-800 text-sm dark:bg-blue-900/40 dark:text-blue-300">
-        {{ message }}
-      </div>
+      <div role="alert" class="auth-alert {{ 'is-error' if category == 'error' else '' }}">{{ message }}</div>
     {% endfor %}
   {% endwith %}
 
@@ -17,35 +14,30 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
     <div>
-      <label for="username" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Username</label>
-      <input type="text" name="username" id="username" placeholder="Choose a username" required
-             class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:ring-2 focus:ring-cyan-500 dark:bg-gray-700 dark:text-white" />
+      <label for="username" class="auth-label">Username</label>
+      <input type="text" name="username" id="username" placeholder="Choose a username" required autocomplete="username" class="auth-input" />
     </div>
 
     <div>
-      <label for="email" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email address</label>
-      <input type="email" name="email" id="email" placeholder="you@example.com" required
-             class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:ring-2 focus:ring-cyan-500 dark:bg-gray-700 dark:text-white" />
+      <label for="email" class="auth-label">Email address</label>
+      <input type="email" name="email" id="email" placeholder="you@example.com" required autocomplete="email" class="auth-input" />
     </div>
 
     <div>
-      <label for="password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Password</label>
-      <input type="password" name="password" id="password" placeholder="Create a secure password" required
-             class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded focus:outline-none focus:ring-2 focus:ring-cyan-500 dark:bg-gray-700 dark:text-white" />
+      <label for="password" class="auth-label">Password</label>
+      <div class="auth-pw">
+        <input type="password" name="password" id="password" placeholder="Create a secure password" required autocomplete="new-password" class="auth-input" />
+        <button type="button" data-pw-toggle="password" aria-label="Show password" aria-pressed="false">Show</button>
+      </div>
     </div>
 
-    <button type="submit"
-            class="w-full px-4 py-2.5 text-white font-semibold rounded transition"
-            style="background:linear-gradient(135deg,#0B1E45,#0e3a8c);box-shadow:0 2px 12px rgba(6,182,212,.2)">
-      Create Account
-    </button>
+    <button type="submit" class="auth-btn">Create Account</button>
   </form>
 
-  <div class="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
+  <div class="mt-6 text-center text-sm auth-muted">
     <p>Already have an account?
-      <a href="{{ url_for('auth.login') }}" class="font-medium text-cyan-600 dark:text-cyan-400 hover:underline">Sign In</a>
+      <a href="{{ url_for('auth.login') }}" class="auth-link">Sign In</a>
     </p>
   </div>
 </div>
-
 {% endblock %}

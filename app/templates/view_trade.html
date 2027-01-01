@@ -1,18 +1,18 @@
 ﻿{% extends "base_authenticated.html" %}
 {% block title %}Trade Details{% endblock %}
 {% block content %}
-<div class="max-w-6xl mx-auto px-4 py-8">
+<div class="max-w-6xl mx-auto px-4 py-2">
 
     <!-- Header Section -->
-    <div class="text-center mb-10">
-        <h2 class="ts-page-title flex items-center">
+    <div class="text-center mb-3">
+        <h2 class="ts-page-title flex items-center justify-center">
             {{ trade.stock_name }}
             <span class="ml-3 px-2.5 py-1 rounded-xl text-[10px] font-black tracking-widest uppercase {{ 'bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40' if status == 'Open' else 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 border border-gray-200 dark:border-slate-700' }}">
                 {{ status | upper }}
             </span>
         </h2>
-        <p class="text-gray-400 dark:text-slate-500 text-[10px] font-bold uppercase tracking-widest mt-2">Transaction Ledger & Performance</p>
-        <div class="mt-2 flex items-center justify-center gap-2">
+        <div class="mt-1.5 flex items-center justify-center gap-2">
+          <span class="text-gray-400 dark:text-slate-500 text-[10px] font-bold uppercase tracking-widest">Transaction Ledger & Performance</span>
           <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase border
             {% if (trade.market or 'India') == 'US' %}bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800{% else %}bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800{% endif %}">
             {{ '🇺🇸 US ($)' if (trade.market or 'India') == 'US' else '🇮🇳 India (₹)' }}
@@ -25,17 +25,17 @@
     <!-- 🔔 Flash Messages -->
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
-        <div class="mb-6 px-4 py-3 rounded-xl bg-blue-100 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300 text-xs font-bold text-center">
+        <div class="mb-3 px-4 py-1.5 rounded-xl bg-blue-100 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300 text-xs font-bold text-center">
           {{ message }}
         </div>
       {% endfor %}
     {% endwith %}
 
     <!-- 📈 Trade Summary Cards -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 max-w-4xl mx-auto">
-        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none text-center">
+    <div class="grid grid-cols-3 gap-3 mb-4 max-w-4xl mx-auto">
+        <div class="bg-white dark:bg-slate-900 px-4 py-2.5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none text-center">
             <p class="text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Realized P&L</p>
-            <div class="text-xl font-black">
+            <div class="text-lg font-black leading-tight">
                 {% if pnl is not none %}
                     <span class="{{ 'text-green-600 dark:text-emerald-400' if pnl >= 0 else 'text-red-600 dark:text-red-400' }}">
                         {{ currency if pnl >= 0 else '-' ~ currency }}{{ pnl|abs }}
@@ -44,14 +44,14 @@
             </div>
         </div>
 
-        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none text-center">
+        <div class="bg-white dark:bg-slate-900 px-4 py-2.5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none text-center">
             <p class="text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Duration</p>
-            <div class="text-xl font-black text-gray-900 dark:text-white">
+            <div class="text-lg font-black leading-tight text-gray-900 dark:text-white">
                 {{ duration_days }} <span class="text-xs font-normal text-gray-400 dark:text-slate-500">Days</span>
             </div>
         </div>
 
-        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none text-center flex flex-col items-center justify-center">
+        <div class="bg-white dark:bg-slate-900 px-4 py-2.5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none text-center flex flex-col items-center justify-center">
             <p class="text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">Status</p>
             <div class="flex items-center gap-2">
                 <span class="h-2 w-2 rounded-full {{ 'bg-emerald-500 animate-pulse' if status == 'Open' else 'bg-gray-400 dark:bg-slate-600' }}"></span>
@@ -61,17 +61,17 @@
     </div>
 
     <!-- Entry / Exit Forms Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 max-w-4xl mx-auto">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-2 mb-6 max-w-4xl mx-auto">
       
       <!-- Buy Entry Form -->
       <div class="group">
-        <div class="flex items-center mb-3 px-1">
+        <div class="flex items-center mb-1.5 px-1">
             <h3 class="text-xs font-black text-gray-800 dark:text-slate-200 uppercase tracking-wider flex items-center">
                 <span class="w-1.5 h-4 bg-emerald-500 rounded mr-2"></span> Buy Entry
             </h3>
         </div>
         <form method="POST" action="{{ url_for('trades.add_entry', trade_id=trade.id) }}"
-              class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none hover:shadow-md transition-shadow space-y-3">
+              class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none hover:shadow-md transition-shadow space-y-2">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
           <div class="grid grid-cols-2 gap-3">
@@ -88,21 +88,23 @@
               </div>
           </div>
 
-          <div>
-            <label for="buy_date" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Date</label>
-            <input type="date" name="date" id="buy_date" required value="{{ current_date }}"
-                   class="ts-input w-full">
-          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="buy_date" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Date</label>
+              <input type="date" name="date" id="buy_date" required value="{{ current_date }}"
+                     class="ts-input w-full">
+            </div>
 
-          <div>
-            <label for="buy_note" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Note</label>
-            <textarea name="note" id="buy_note" rows="1"
-                      placeholder="Rationale..."
-                      class="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 rounded-xl outline-none transition-all text-xs"></textarea>
+            <div>
+              <label for="buy_note" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Note</label>
+              <textarea name="note" id="buy_note" rows="1"
+                        placeholder="Rationale..."
+                        class="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 rounded-xl outline-none transition-all text-xs resize-none"></textarea>
+            </div>
           </div>
 
           <button type="submit"
-                  class="w-full py-2.5 bg-green-600 hover:bg-green-700 text-white font-black text-xs uppercase rounded-xl transition-all shadow-md shadow-green-200 dark:shadow-green-950/40 flex items-center justify-center">
+                  class="w-full py-2 bg-green-600 hover:bg-green-700 text-white font-black text-xs uppercase rounded-xl transition-all shadow-md shadow-green-200 dark:shadow-green-950/40 flex items-center justify-center">
             <span>Add Buy</span>
           </button>
         </form>
@@ -110,13 +112,13 @@
 
       <!-- Sell Exit Form -->
       <div class="group">
-        <div class="flex items-center mb-3 px-1">
+        <div class="flex items-center mb-1.5 px-1">
             <h3 class="text-xs font-black text-gray-800 dark:text-slate-200 uppercase tracking-wider flex items-center">
                 <span class="w-1.5 h-4 bg-red-500 rounded mr-2"></span> Sell Exit
             </h3>
         </div>
         <form method="POST" action="{{ url_for('trades.add_exit', trade_id=trade.id) }}"
-              class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none hover:shadow-md transition-shadow space-y-3">
+              class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none hover:shadow-md transition-shadow space-y-2">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
           <div class="grid grid-cols-2 gap-3">
@@ -133,27 +135,29 @@
               </div>
           </div>
 
-          <div>
-            <label for="sell_date" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Date</label>
-            <input type="date" name="date" id="sell_date" required value="{{ current_date }}"
-                   class="ts-input w-full">
-          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="sell_date" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Date</label>
+              <input type="date" name="date" id="sell_date" required value="{{ current_date }}"
+                     class="ts-input w-full">
+            </div>
 
-          <div>
-            <label for="sell_note" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Note</label>
-            <textarea name="note" id="sell_note" rows="1"
-                      placeholder="Outcome..."
-                      class="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 focus:border-red-500 focus:ring-2 focus:ring-red-500/10 rounded-xl outline-none transition-all text-xs"></textarea>
+            <div>
+              <label for="sell_note" class="block text-[9px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1 ml-1">Note</label>
+              <textarea name="note" id="sell_note" rows="1"
+                        placeholder="Outcome..."
+                        class="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-slate-100 border border-gray-300 dark:border-slate-700 focus:border-red-500 focus:ring-2 focus:ring-red-500/10 rounded-xl outline-none transition-all text-xs resize-none"></textarea>
+            </div>
           </div>
 
           <button type="submit"
-                  class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white font-black text-xs uppercase rounded-xl transition-all shadow-md shadow-red-200 dark:shadow-red-950/40 flex items-center justify-center">
+                  class="w-full py-2 bg-red-600 hover:bg-red-700 text-white font-black text-xs uppercase rounded-xl transition-all shadow-md shadow-red-200 dark:shadow-red-950/40 flex items-center justify-center">
             <span>Add Sell</span>
           </button>
         </form>
       </div>
 
-      <div class="lg:col-span-2 flex justify-center gap-6 mt-2">
+      <div class="lg:col-span-2 flex justify-center gap-6 mt-1">
           <a href="{{ url_for('trades.dashboard') }}" class="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors inline-flex items-center">
               <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
               Dashboard

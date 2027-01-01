@@ -1,0 +1,49 @@
+{# Login background: fixed swing-trading chart patterns (deterministic OHLC, see services/login_patterns.py).
+   Patterns never move individually; each chart only drifts slowly as a whole. Decorative: aria-hidden, no market data. #}
+<style>
+  .pat-bg { position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none;
+    background:
+      radial-gradient(ellipse 60% 50% at 15% 15%, rgba(16,185,129,.10), transparent 70%),
+      radial-gradient(ellipse 55% 50% at 88% 85%, rgba(56,189,248,.07), transparent 70%),
+      linear-gradient(160deg,#060d1b 0%,#0a1628 55%,#050a14 100%); }
+  .pat-bg .pat-gridbg { position:absolute; inset:0; opacity:.06;
+    background-image:linear-gradient(#06B6D4 1px,transparent 1px),linear-gradient(90deg,#06B6D4 1px,transparent 1px);
+    background-size:72px 72px; }
+  .pat { --w:min(30%, calc((100vw - 490px) / 2 - 2vw)); position:absolute; will-change:transform; animation:pat-drift var(--d,60s) ease-in-out infinite alternate; }
+  .pat svg { display:block; width:100%; height:auto; overflow:visible; }
+  .pat-tl  { left:2%;  top:5%;    width:var(--w); opacity:.62; --d:64s; --dx:8px;  --dy:6px; }
+  .pat-tr  { right:2%; top:7%;    width:var(--w); opacity:.58; --d:72s; --dx:-8px; --dy:8px; }
+  .pat-bl  { left:3%;  bottom:5%; width:var(--w); opacity:.6;  --d:70s; --dx:6px;  --dy:-8px; }
+  .pat-br  { right:3%; bottom:6%; width:var(--w); opacity:.56; --d:78s; --dx:-6px; --dy:-6px; }
+  .pat-hs  { left:2%;  top:42%;   width:min(19%, var(--w)); opacity:.5; --d:84s; --dx:6px; --dy:4px; }
+  .pat-mid { left:31%; top:32%;   width:25%; opacity:.16; --d:90s; --dx:10px; --dy:4px; filter:blur(1.5px); }
+  @keyframes pat-drift { from { transform:translate3d(0,0,0); } to { transform:translate3d(var(--dx),var(--dy),0); } }
+  .pat-label { font:600 7.5px ui-sans-serif,system-ui,sans-serif; letter-spacing:.14em; fill:#94a3b8; opacity:.75; }
+  .pat-tag   { font:700 7px ui-sans-serif,system-ui,sans-serif; fill:#94a3b8; opacity:.8; }
+  .pat-grid  { stroke:#64748b; stroke-width:.5; opacity:.16; }
+  .pat-glow  { animation:pat-glow 6s ease-in-out infinite; }
+  .pat-brk-line { animation:pat-dash 9s linear infinite; }
+  @keyframes pat-glow { 0%,100% { opacity:.35; } 50% { opacity:1; } }
+  @keyframes pat-dash { to { stroke-dashoffset:-42; } }
+  .pat-bg.paused .pat, .pat-bg.paused .pat-glow, .pat-bg.paused .pat-brk-line { animation-play-state:paused; }
+  /* Tablet / phone: four charts in two bands (top and bottom) so the middle stays free for the card. */
+  @media (max-width:1023px) {
+    .pat-mid, .pat-hs { display:none; }
+    .pat-tl { left:3%;  right:auto; top:2%;    bottom:auto; width:46%; opacity:.7; }
+    .pat-tr { right:3%; left:auto;  top:3%;    bottom:auto; width:40%; opacity:.65; }
+    .pat-bl { left:3%;  right:auto; bottom:3%; top:auto;    width:46%; opacity:.7; }
+    .pat-br { right:3%; left:auto;  bottom:2%; top:auto;    width:46%; opacity:.65; }
+  }
+  @media (prefers-reduced-motion:reduce) { .pat, .pat-glow, .pat-brk-line { animation:none; will-change:auto; } }
+</style>
+<div class="pat-bg" aria-hidden="true" id="patBg">
+  <div class="pat-gridbg"></div>
+  {% for slot, svg in login_pattern_charts() %}<div class="pat pat-{{ slot }}">{{ svg }}</div>{% endfor %}
+</div>
+<script>
+  // Pause the slow animation while the tab is hidden.
+  (function () {
+    var bg = document.getElementById('patBg');
+    document.addEventListener('visibilitychange', function () { bg.classList.toggle('paused', document.hidden); });
+  })();
+</script>

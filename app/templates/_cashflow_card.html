@@ -1,0 +1,68 @@
+{# Operating cash flow vs net profit (annual). Shared by the chart pages.
+   Call cfLoad(symbol, 'IND' | 'US') after a symbol has loaded. Everything here is detached from the chart:
+   any failure only changes this card. Data: /sigma-chart/cashflow (Yahoo Finance via cashflow_service). #}
+<div id="cfCard" class="hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3 text-xs">
+  <div class="flex flex-wrap items-center gap-2 mb-2">
+    <h4 class="text-[11px] font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider">💰 Operating Cash Flow vs Net Profit</h4>
+    <span id="cfVerdict" class="inline-block text-[9px] font-extrabold px-2 py-0.5 rounded-full"></span>
+    <span class="text-[10px] text-gray-400">Annual figures from Yahoo Finance. Cash flow at or above profit suggests earnings are backed by cash.</span>
+  </div>
+  <div id="cfBody" class="text-gray-600 dark:text-gray-300"></div>
+</div>
+<script>
+(function () {
+  let lastKey = '';
+  const el = (id) => document.getElementById(id);
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const TONE = {
+    buy:  'background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.35)',
+    sell: 'background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.35)',
+    neutral: 'background:rgba(148,163,184,.15);color:#94a3b8;border:1px solid rgba(148,163,184,.3)'
+  };
+  async function load(symbol, market) {
+    const card = el('cfCard');
+    if (!card || !symbol) return;
+    market = market === 'US' ? 'US' : 'IND';
+    symbol = String(symbol).trim().toUpperCase().replace(/\.NS$/, '');
+    const key = market + ':' + symbol;
+    if (key === lastKey) return;
+    lastKey = key;
+    card.classList.remove('hidden');
+    el('cfVerdict').textContent = ''; el('cfVerdict').removeAttribute('style');
+    el('cfBody').innerHTML = '<div class="text-gray-400">Loading cash flow…</div>';
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 30000);
+    try {
+      const resp = await fetch('/sigma-chart/cashflow?market=' + market + '&symbol=' + encodeURIComponent(symbol), { signal: ac.signal });
+      if (!resp.ok) throw new Error('server returned ' + resp.status);
+      const j = await resp.json();
+      if (key !== lastKey) return;                         // another symbol was loaded meanwhile
+      if (!j.ok) { el('cfBody').innerHTML = '<div class="text-gray-400">' + esc(j.message) + '</div>'; return; }
+      const vb = el('cfVerdict');
+      vb.textContent = j.verdict.text;
+      vb.setAttribute('style', TONE[j.verdict.tone] || TONE.neutral);
+      const fmt = (v) => v.toLocaleString(market === 'IND' ? 'en-IN' : 'en-US', { maximumFractionDigits: 1 });
+      const mx = Math.max(...j.years.map(y => Math.max(Math.abs(y.ocf), Math.abs(y.ni))), 1);
+      const bar = (v, col) => '<div style="height:6px;border-radius:2px;width:' + Math.max(2, Math.abs(v) / mx * 100) + '%;background:' + col + '"></div>';
+      const rcol = (r) => r == null ? '#94a3b8' : r >= 0.9 ? '#10b981' : r < 0.7 ? '#f43f5e' : '#f59e0b';
+      el('cfBody').innerHTML = '<table class="w-full max-w-3xl text-[11px]" style="font-variant-numeric:tabular-nums"><thead><tr class="text-gray-400 text-[10px] uppercase">' +
+        '<th class="text-left font-bold">Year</th><th class="text-right font-bold">Operating cash flow (' + esc(j.unit) + ')</th>' +
+        '<th class="text-right font-bold">Net profit (' + esc(j.unit) + ')</th><th class="text-right font-bold" title="Operating cash flow divided by net profit">Cash ÷ profit</th>' +
+        '<th class="font-bold text-left" style="width:10rem;padding-left:.75rem">Cash vs profit</th></tr></thead><tbody>' +
+        j.years.slice().reverse().map(y => '<tr class="border-t border-gray-100 dark:border-gray-800"><td>' + esc(y.year) + '</td>' +
+          '<td class="text-right">' + fmt(y.ocf) + '</td><td class="text-right">' + fmt(y.ni) + '</td>' +
+          '<td class="text-right font-bold" style="color:' + rcol(y.ratio) + '">' + (y.ratio == null ? '—' : y.ratio.toFixed(2) + '×') + '</td>' +
+          '<td style="padding-left:.75rem">' + bar(y.ocf, '#38bdf8') + '<div style="height:2px"></div>' + bar(y.ni, '#a3e635') + '</td></tr>').join('') +
+        '</tbody></table><div class="text-[10px] text-gray-400 mt-1"><span style="color:#38bdf8">■</span> operating cash flow &nbsp; <span style="color:#a3e635">■</span> net profit. ' +
+        (j.financial ? 'Banks and financial companies report cash flow differently, so the ratio is not a quality signal for them.' : 'Yahoo updates a few weeks after results, so the newest year may be missing.') + '</div>';
+    } catch (e) {
+      if (key === lastKey) { lastKey = ''; el('cfBody').innerHTML = '<div class="text-gray-400">Cash flow data is not available right now (' + esc(e && e.name === 'AbortError' ? 'timed out' : e) + '). The chart is not affected.</div>'; }
+    } finally { clearTimeout(timer); }
+  }
+  // detached and exception-proof: the chart never waits for, or depends on, this card
+  let _t = null;
+  window.cfLoad = function (symbol, market) {
+    clearTimeout(_t);
+    _t = setTimeout(() => { try { Promise.resolve(load(symbol, market)).catch(() => {}); } catch (e) { /* ignore */ } }, 600);
+  };
+})();
+</script>

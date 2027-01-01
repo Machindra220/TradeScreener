@@ -4,6 +4,7 @@ import json
 import numpy as np
 import pandas as pd
 import yfinance as yf
+from app.services import price_guard
 from flask import Blueprint, render_template, jsonify, request
 
 chart_weinstein_bp = Blueprint("chart_weinstein", __name__)
@@ -375,7 +376,7 @@ def get_weinstein_telemetry_data(symbol):
         fetch_symbol = f"{symbol_clean}{suffix}"
         benchmark_symbol = MARKET_BENCHMARK[market]
 
-        data = yf.download(
+        data = price_guard.daily(
             [fetch_symbol, benchmark_symbol], period=range_cfg["download_period"], interval="1d",
             auto_adjust=True, progress=False
         )
@@ -572,7 +573,7 @@ def get_weinstein_rs_scanner():
     full_fetch_list = fetch_list + [benchmark_symbol]
 
     try:
-        raw = yf.download(
+        raw = price_guard.download(
             full_fetch_list, period="2y", interval="1d",
             auto_adjust=True, progress=False, group_by='ticker', threads=True
         )

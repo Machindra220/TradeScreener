@@ -194,7 +194,10 @@
     html.wide-mode .max-w-screen-md,
     html.wide-mode .max-w-screen-lg,
     html.wide-mode .max-w-screen-xl,
-    html.wide-mode .max-w-screen-2xl {
+    html.wide-mode .max-w-screen-2xl,
+    html.wide-mode #carousel-root-workspace,      /* chart pages with a max-w-[1900px] cap */
+    html.wide-mode #mtf-root-workspace,
+    html.wide-mode #weinstein-root-workspace {
       max-width: none !important;
     }
   </style>
@@ -291,9 +294,9 @@
       </svg>
       {% endmacro %}
 
-      {% macro navlink(endpoint, label, icon_key, icon_color='text-slate-500 dark:text-slate-400') %}
+      {% macro navlink(endpoint, label, icon_key, icon_color='text-slate-500 dark:text-slate-400', newtab=false) %}
       {% set is_active = (request.endpoint == endpoint) %}
-        <a href="{{ url_for(endpoint) }}"
+        <a href="{{ url_for(endpoint) }}"{% if newtab %} target="_blank" rel="noopener"{% endif %}
            class="side-navlink flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group
            {{ 'side-navlink-active shadow-lg shadow-blue-900/20' if is_active else '' }}">
           <span class="side-navlink-icon flex-shrink-0 {{ 'text-white' if is_active else icon_color }} transition-colors duration-200">{{ navicon(icon_key) }}</span>
@@ -311,6 +314,7 @@
         </button>
         <div x-show="openSection === 'Core' || !sidebarOpen" x-collapse class="space-y-1">
         {{ navlink('trades.dashboard',                  'Dashboard',        'home') }}
+        {{ navlink('screeners_hub.screeners_hub',       'Screeners',        'filter') }}
         {{ navlink('trades.add_trade',                  'Add Trade',        'plus-circle') }}
         {{ navlink('volar_ind.view_favorites_india',    'India Watchlist',  'heart', 'text-orange-500 dark:text-orange-400') }}
         {{ navlink('volar_us.view_favorites_us',        'US Watchlist',     'heart', 'text-blue-500 dark:text-blue-400') }}
@@ -414,7 +418,6 @@
         <div x-show="openSection === 'General' || !sidebarOpen" x-collapse class="space-y-1">
         {{ navlink('eps.eps_screener_view',                     'EPS Surge Screener',    'currency') }}
         {{ navlink('screener.sector_analysis_view',             'Sector Analysis',       'chart-pie') }}
-        {{ navlink('performers.top_performers_view',            'Top Performers',        'trophy') }}
         {{ navlink('momentum.momentum_rebalance_view',          'Momentum Strategy',     'speedometer') }}
         {{ navlink('stage2_launchpad.launchpad_scan_process',   'Stage2 Launchpad',      'paper-airplane') }}
         {{ navlink('universal_screener.universal_view',         'Universal Screener',    'swap-horizontal') }}
@@ -460,6 +463,7 @@
         {{ navlink('stats.stats_dashboard',                     'Stats',                     'chart-box') }}
         {{ navlink('calendar.calendar_view',                    'Calendar',                  'calendar') }}
         {{ navlink('period_performers.period_performers_view',  'Period Performers',         'trophy') }}
+        {{ navlink('performers.top_performers_view',            'Top Performers',        'trophy') }}
         </div>
       </div>
 
@@ -555,7 +559,7 @@
         {{ navlink('rocket_stocks.rocket_stocks_guide', 'Rocket Stocks Guide', 'carousel') }}
         {{ navlink('minervini_guide.minervini_vcp_techfund_guide', 'Minervini · VCP · TechFund Guide', 'carousel') }}
         {{ navlink('trendline_screener.trendline_guide', 'Trendline Breakouts Guide', 'carousel') }}
-        {{ navlink('sigma_line.sigma_guide', 'Sigma Line Guide', 'carousel') }}
+        {{ navlink('sigma_line.sigma_guide', 'Sigma Line Guide', 'carousel', newtab=true) }}
         {{ navlink('minervini_guide.ipo_lists_guide', 'IPO Lists Guide', 'carousel') }}
         {{ navlink('qullamaggie.q_method_view',                      'Qullamaggie Method',               'book-open') }}
         </div>
@@ -600,20 +604,15 @@
     <main class="flex-1 overflow-y-auto p-4 lg:p-8">
       
       {% if pinned_resources %}
-      <section class="mb-8">
-        <div class="flex items-center gap-3 mb-4">
-            <span class="text-xs font-bold uppercase tracking-widest text-slate-400 whitespace-nowrap">Pinned Resources</span>
-            <div class="h-px w-full bg-slate-200 dark:bg-slate-800"></div>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          {% for r in pinned_resources %}
-          <a href="{{ url_for('resources.access_resource', id=r.id) }}" target="_blank"
-             class="group flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full text-sm font-medium hover:border-blue-500 hover:ring-2 hover:ring-blue-500/10 transition-all shadow-sm">
-            <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
-            <span class="text-slate-700 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400">{{ r.title }}</span>
-          </a>
-          {% endfor %}
-        </div>
+      <section class="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span class="text-[9px] font-bold uppercase tracking-widest text-slate-400 whitespace-nowrap mr-1">Pinned</span>
+        {% for r in pinned_resources %}
+        <a href="{{ url_for('resources.access_resource', id=r.id) }}" target="_blank" title="{{ r.title }}"
+           class="group flex items-center gap-1.5 px-2.5 py-0.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full text-[11px] font-medium hover:border-blue-500 transition-all">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+          <span class="text-slate-700 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 max-w-[14rem] truncate">{{ r.title }}</span>
+        </a>
+        {% endfor %}
       </section>
       {% endif %}
 

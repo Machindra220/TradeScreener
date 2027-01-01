@@ -64,13 +64,45 @@ def fake_o(close, high, low, open_, wave, wave_state, **extra):
 
 # ───────────────────────── engine: structure ─────────────────────────
 
+def test_5d_25d_bars_are_consecutive_trading_days_from_the_anchor():
+    from app.routes import sigma_line_screener as R
+    idx = pd.bdate_range("2014-01-01", periods=62)
+    df = pd.DataFrame({"Open": np.arange(62.0), "High": np.arange(62.0) + 2, "Low": np.arange(62.0) - 1,
+                       "Close": np.arange(62.0) + 1, "Volume": np.ones(62)}, index=idx)
+    out, ends = R._agg_days(df, 5)
+    assert len(out) == 13 and ends[0] == idx[4] and out.index[1] == idx[5]
+    assert out["Open"].iloc[0] == 0 and out["Close"].iloc[0] == 5 and out["High"].iloc[0] == 6
+    assert out["Low"].iloc[0] == -1 and out["Volume"].iloc[0] == 5
+    assert out["Volume"].iloc[-1] == 2            # last bar is partial (62 = 12 * 5 + 2)
+    assert len(R._agg_days(df, 25)[0]) == 3
+    assert SL.compute(out, "5d") is None or SL.compute(out, "5d")["params"] == SL.PARAMS["5d"]
+
+
 def test_lines_are_nan_only_in_warmup_and_states_are_binary():
     o = SL.compute(frame(walk()), "1d")
     for name, n in SL.PARAMS["1d"].items():
         ln, st = o[name], o[name + "_state"]
-        assert np.isnan(ln[:2 * n]).all()
-        assert not np.isnan(ln[2 * n:]).any()
-        assert set(np.unique(st[2 * n:])) <= {-1, 1}
+        w = o["left"][name] + n                      # warm-up = bars on the left + bars on the right
+        assert np.isnan(ln[:w]).all()
+        assert not np.isnan(ln[w:]).any()
+        assert set(np.unique(st[w:])) <= {-1, 1}
+
+
+def test_daily_ripple_and_tide_use_one_bar_on_the_left():
+    o = SL.compute(frame(walk()), "1d")
+    assert o["left"] == {"ripple": 1, "wave": 3, "tide": 1}
+    assert SL.PARAMS["1d"]["tide"] == 6
+
+
+def test_nifty_calibration_levels_if_cached_data_present():
+    """The author's published Nifty values on 22/23-Nov-2022: ripple/wave/tide levels."""
+    import os, pandas as pd
+    p = os.environ.get("SIGMA_NIFTY_PKL")
+    if not p or not os.path.exists(p):
+        return
+    d = pd.read_pickle(p)
+    o = SL.compute(d, "1d")
+    assert abs(o["wave"][-1] - 17969.4) < 0.5 and abs(o["tide"][-1] - 17969.4) < 0.5
 
 
 def test_bull_line_is_mean_of_three_lines_only_when_all_agree():

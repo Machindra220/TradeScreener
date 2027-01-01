@@ -46,6 +46,7 @@
                 </div>
                 <input type="text" id="ticker-search" placeholder="Symbol..." value="{{ default_stock }}"
                        class="bg-gray-950 text-gray-200 text-[12px] font-bold uppercase px-3 py-1.5 rounded-lg border border-gray-800 focus:outline-none focus:border-indigo-500 w-36 transition-all ticker-search-input"
+                       oninput="var a=this.selectionStart,z=this.selectionEnd,u=this.value.toUpperCase();if(u!==this.value){this.value=u;try{this.setSelectionRange(a,z)}catch(e){}}" autocapitalize="characters" spellcheck="false" autocomplete="off"
                        onkeypress="if(event.key==='Enter') loadCombinedTelemetry(this.value)">
                 <button onclick="loadCombinedTelemetry(document.getElementById('ticker-search').value)" class="bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[9px] uppercase px-3 py-1.5 rounded-lg transition">
                     Analyze
@@ -201,6 +202,8 @@
         <p class="mt-3 text-[10px] text-gray-500 italic">Generated automatically from price/trend/relative-strength/accumulation data on screen. This is a mechanical read of the indicators, not investment advice — always confirm with your own research.</p>
     </div>
 
+    {% include '_cashflow_card.html' %}
+
     <!-- WHAT EACH PANE MEANS -->
     <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3">
         <h4 class="text-[11px] font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-2">📋 What Each Pane Is Showing</h4>
@@ -299,7 +302,6 @@ function hideSkeletons() {
 
 function initCharts() {
     [priceChart, rsAccChart].forEach(c => { if (c) { try { c.remove(); } catch (e) {} } });
-    candleMap = {};
 
     const pEl = document.getElementById('price-viewport');
     const rEl = document.getElementById('rs-acc-viewport');
@@ -315,29 +317,38 @@ function initCharts() {
 
     renderAllLegends();
 
+    // Crosshair: at most once per animation frame, the newest position wins.
+    let crossRaf = 0, crossTime = null;
     priceChart.subscribeCrosshairMove(p => {
-        if (p.time) {
-            // rsLineS is created in loadCombinedTelemetry(), which runs right
-            // after initCharts() — guard in case this fires in that window.
-            if (rsLineS) rsAccChart.setCrosshairPosition(NaN, p.time, rsLineS);
-            if (candleMap[p.time]) updateOHLCVTooltip(candleMap[p.time]);
-        } else {
-            rsAccChart.clearCrosshairPosition();
-        }
+        crossTime = p.time || null;
+        if (crossRaf) return;
+        crossRaf = requestAnimationFrame(() => {
+            crossRaf = 0;
+            if (crossTime) {
+                // rsLineS is created in buildCombinedSeries(), which runs right
+                // after initCharts() — guard in case this fires in that window.
+                if (rsLineS) rsAccChart.setCrosshairPosition(NaN, crossTime, rsLineS);
+                if (candleMap[crossTime]) updateOHLCVTooltip(candleMap[crossTime]);
+            } else {
+                rsAccChart.clearCrosshairPosition();
+            }
+        });
     });
 
+    // Lock: setting the other chart's range must not make it set this one back.
+    let rangeLock = false;
     function bindTimeScale(src, ...targets) {
         src.timeScale().subscribeVisibleLogicalRangeChange(r => {
-            if (r) targets.forEach(t => t.timeScale().setVisibleLogicalRange(r));
+            if (!r || rangeLock) return;
+            rangeLock = true;
+            try { targets.forEach(t => t.timeScale().setVisibleLogicalRange(r)); } finally { rangeLock = false; }
         });
     }
     bindTimeScale(priceChart, rsAccChart);
     bindTimeScale(rsAccChart, priceChart);
 
     priceChart.timeScale().subscribeVisibleLogicalRangeChange(() => paintShading('price'));
-    priceChart.timeScale().subscribeVisibleTimeRangeChange(() => paintShading('price'));
     rsAccChart.timeScale().subscribeVisibleLogicalRangeChange(() => paintShading('rsAcc'));
-    rsAccChart.timeScale().subscribeVisibleTimeRangeChange(() => paintShading('rsAcc'));
 
     if (window.__combinedResizeObserver) window.__combinedResizeObserver.disconnect();
     window.__combinedResizeObserver = new ResizeObserver(() => {
@@ -416,44 +427,57 @@ function syncToggleButtons(market, range) {
 /* Same band-collapsing technique used on both panes, since the same phase
    series applies whether you're looking at price or RS/Accumulation. */
 
-function paintShading(which) {
+const _shade = { price: { raf: 0, for: null, bands: [] }, rsAcc: { raf: 0, for: null, bands: [] } };
+function paintShading(which) {                 // coalesced: at most one repaint per pane per animation frame
+    const st = _shade[which];
+    if (st.raf) return;
+    st.raf = requestAnimationFrame(() => { st.raf = 0; _paintShadingNow(which); });
+}
+function _paintShadingNow(which) {
     const isPrice = which === 'price';
     const hostId = isPrice ? 'price-bg-shading' : 'rs-acc-bg-shading';
     const viewportId = isPrice ? 'price-viewport' : 'rs-acc-viewport';
     const chart = isPrice ? priceChart : rsAccChart;
     const host = document.getElementById(hostId);
-    if (!chart || !lastTelemetry) { host.innerHTML = ''; return; }
+    const st = _shade[which];
+    if (!chart || !lastTelemetry) { host.innerHTML = ''; st.for = null; st.bands = []; return; }
 
     const divHist = lastTelemetry.series.div_hist;
     const ts = chart.timeScale();
     const width = document.getElementById(viewportId).clientWidth;
     if (!width) return;
 
-    const bands = [];
-    let active = null;
-    for (let i = 0; i < divHist.length; i++) {
-        const v = divHist[i].value;
-        const phase = v === 2 ? 'alpha' : (v === -2 ? 'flush' : null);
-        if (phase) {
-            if (active && active.phase === phase) active.endIdx = i;
-            else { if (active) bands.push(active); active = { phase, startIdx: i, endIdx: i }; }
-        } else if (active) { bands.push(active); active = null; }
+    if (st.for !== lastTelemetry) {            // new symbol: build the band elements once
+        const bands = [];
+        let active = null;
+        for (let i = 0; i < divHist.length; i++) {
+            const v = divHist[i].value;
+            const phase = v === 2 ? 'alpha' : (v === -2 ? 'flush' : null);
+            if (phase) {
+                if (active && active.phase === phase) active.endIdx = i;
+                else { if (active) bands.push(active); active = { phase, startIdx: i, endIdx: i }; }
+            } else if (active) { bands.push(active); active = null; }
+        }
+        if (active) bands.push(active);
+        host.innerHTML = '';
+        st.bands = bands.map(b => {
+            const el = document.createElement('div');
+            el.className = 'band';
+            const color = b.phase === 'alpha' ? 'rgba(59,130,246,0.06)' : 'rgba(185,28,28,0.07)';
+            const borderColor = b.phase === 'alpha' ? 'rgba(59,130,246,0.25)' : 'rgba(185,28,28,0.25)';
+            el.style.cssText = `display:none; background:${color}; border-left:1px solid ${borderColor}; border-right:1px solid ${borderColor};`;
+            host.appendChild(el);
+            return { el, t1: divHist[b.startIdx].time, t2: divHist[b.endIdx].time };
+        });
+        st.for = lastTelemetry;
     }
-    if (active) bands.push(active);
-
-    const html = bands.map(b => {
-        const x1 = ts.timeToCoordinate(divHist[b.startIdx].time);
-        const x2 = ts.timeToCoordinate(divHist[b.endIdx].time);
-        if (x1 === null || x2 === null) return '';
-        const left = Math.min(x1, x2) - 3;
-        const right = Math.max(x1, x2) + 3;
-        if (right < 0 || left > width) return '';
-        const color = b.phase === 'alpha' ? 'rgba(59,130,246,0.06)' : 'rgba(185,28,28,0.07)';
-        const borderColor = b.phase === 'alpha' ? 'rgba(59,130,246,0.25)' : 'rgba(185,28,28,0.25)';
-        return `<div class="band" style="left:${left}px; width:${right-left}px; background:${color}; border-left:1px solid ${borderColor}; border-right:1px solid ${borderColor};"></div>`;
-    }).join('');
-
-    host.innerHTML = html;
+    st.bands.forEach(o => {
+        const x1 = ts.timeToCoordinate(o.t1), x2 = ts.timeToCoordinate(o.t2);
+        if (x1 === null || x2 === null) { o.el.style.display = 'none'; return; }
+        const left = Math.min(x1, x2) - 3, right = Math.max(x1, x2) + 3;
+        if (right < 0 || left > width) { o.el.style.display = 'none'; return; }
+        o.el.style.left = left + 'px'; o.el.style.width = (right - left) + 'px'; o.el.style.display = '';
+    });
 }
 
 /* ---------------- PNG export ---------------- */
@@ -521,20 +545,8 @@ function copyShareLink() {
 
 /* ---------------- Main load ---------------- */
 
-function loadCombinedTelemetry(symbol, range, market) {
-    if (!symbol || !symbol.trim()) return;
-    symbol = symbol.trim().toUpperCase().replace('.NS', '').replace(/\./g, '-');
-    range = range || currentRange || '1Y';
-    market = market || currentMarket || 'US';
-
-    currentSymbol = symbol;
-    currentRange = range;
-    currentMarket = market;
-    syncToggleButtons(market, range);
-    hideError();
-    showSkeletons();           // skeleton grid is already visible; this just guarantees it on re-fetch
-    initCharts();
-
+let _combinedReady = false, _combinedLoadToken = 0, _combinedLoadAbort = null;
+function buildCombinedSeries() {
     candleSeries = priceChart.addCandlestickSeries({
         upColor: '#22C55E', downColor: '#EF4444', borderUpColor: '#22C55E', borderDownColor: '#EF4444',
         wickUpColor: '#22C55E', wickDownColor: '#EF4444'
@@ -567,11 +579,34 @@ function loadCombinedTelemetry(symbol, range, market) {
     spxLineS = rsAccChart.addLineSeries({ color: 'rgba(148,163,184,0.45)', lineWidth: 1.5, priceScaleId: 'left', priceLineVisible: false, lastValueVisible: false });
     accLineS = rsAccChart.addLineSeries({ color: '#06B6D4', lineWidth: 1.5, priceScaleId: '', priceLineVisible: false, lastValueVisible: false });
     rsAccChart.priceScale('').applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
+}
 
-    fetch(`/api/v1/chart-telemetry-combined/${symbol}?market=${market}&range=${range}`)
+function loadCombinedTelemetry(symbol, range, market) {
+    if (!symbol || !symbol.trim()) return;
+    symbol = symbol.trim().toUpperCase().replace('.NS', '').replace(/\./g, '-');
+    range = range || currentRange || '1Y';
+    market = market || currentMarket || 'US';
+
+    currentSymbol = symbol;
+    currentRange = range;
+    currentMarket = market;
+    syncToggleButtons(market, range);
+    hideError();
+    showSkeletons();           // skeleton grid is already visible; this just guarantees it on re-fetch
+    // Both charts and all their series are created once and reused for every symbol.
+    if (!_combinedReady) { initCharts(); buildCombinedSeries(); _combinedReady = true; }
+    const token = ++_combinedLoadToken;              // answers for symbols the user already left are ignored
+    if (_combinedLoadAbort) _combinedLoadAbort.abort();
+    _combinedLoadAbort = new AbortController();
+
+
+    fetch(`/api/v1/chart-telemetry-combined/${symbol}?market=${market}&range=${range}`, { signal: _combinedLoadAbort.signal })
         .then(r => r.json())
         .then(data => {
+            if (token !== _combinedLoadToken) return;
             if (data.status === 'error') throw new Error(data.message);
+            candleMap = {};
+            candleSeries.setMarkers([]);                 // reused series: drop the previous symbol's markers
             lastTelemetry = data;
 
             document.getElementById('active-ticker-badge').innerText = `${market} · ${data.symbol}`;
@@ -666,9 +701,11 @@ function loadCombinedTelemetry(symbol, range, market) {
             pushSymHistory(symbol, market);
             _histIdx = -1;
             setTimeout(() => { paintShading('price'); paintShading('rsAcc'); }, 30);
+            try { cfLoad(symbol, market === 'US' ? 'US' : 'IND'); } catch (e) {}
             buildSignalPanel(data);
         })
         .catch(err => {
+            if ((err && err.name === 'AbortError') || token !== _combinedLoadToken) return;
             hideSkeletons();
             showError(`Couldn't load ${market} ${symbol}: ${err.message}`);
         });

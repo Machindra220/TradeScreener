@@ -3,6 +3,7 @@ import json
 import numpy as np
 import pandas as pd
 import yfinance as yf
+from app.services import price_guard
 from flask import Blueprint, render_template, jsonify, request
 
 chart_ind_bp = Blueprint("chart_engine_ind", __name__)
@@ -55,7 +56,7 @@ def get_chart_telemetry_ind(symbol):
             range_key = "1Y"
         range_cfg = RANGE_OPTIONS[range_key]
 
-        data = yf.download(
+        data = price_guard.daily(
             [fetch_symbol, BENCHMARK_SYMBOL],
             period=range_cfg["download_period"],
             interval="1d",
@@ -98,9 +99,10 @@ def get_chart_telemetry_ind(symbol):
         combined = combined.sort_index()
         combined = combined[~combined.index.duplicated(keep='first')]
 
-        if len(combined) < 200:
+        # Show whatever history exists (new listings too); only refuse when there is nothing to draw.
+        if len(combined) < 2:
             return jsonify({"status": "error",
-                            "message": "Insufficient history to compute indicators (need 200+ days)."}), 400
+                            "message": f"'{symbol_clean}' has too little price history to draw a chart."}), 400
 
         # ── Indicators ────────────────────────────────────────────────────────
         combined['ema10']  = calculate_ema(combined['stock'], 10)
@@ -168,7 +170,11 @@ def get_chart_telemetry_ind(symbol):
 
         # ── Trim to display range ─────────────────────────────────────────────
         range_start = combined.index[-1] - pd.DateOffset(months=range_cfg["months"])
-        display = combined[combined.index >= range_start]
+        display = combined[combined.index >= range_start].copy()
+        # short histories (new listings): an average can be empty for every bar, so fall back to the raw series
+        for _col, _base in [('ema10','stock'),('ema20','stock'),('ema50','stock'),('ema100','stock'),('ema200','stock'),
+                            ('rs_sma10','rs_ratio'),('rs_ema21','rs_ratio'),('rs_sma50','rs_ratio')]:
+            display[_col] = display[_col].bfill().ffill().fillna(display[_base])
 
         series_data = {
             "candles": [], "ema10": [], "ema20": [], "ema50": [], "ema100": [], "ema200": [],

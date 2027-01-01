@@ -18,7 +18,7 @@ def calendar_view():
     trades = Trade.query.filter_by(user_id=current_user.id).all()
 
     # Structure: { "YYYY-MM-DD": {"total_pnl": 0.0, "trades": [{"stock_name": "AAPL", "pnl": 50.0, "id": 1}, ...]} }
-    daily_data = defaultdict(lambda: {"total_pnl": 0.0, "trades": []})
+    daily_data = defaultdict(lambda: {"total_pnl": 0.0, "inr": 0.0, "usd": 0.0, "trades": []})
 
     for trade in trades:
         total_qty = sum(e.quantity for e in trade.entries)
@@ -31,10 +31,13 @@ def calendar_view():
                 per_day[x.date.strftime("%Y-%m-%d")] += (x.price - avg_entry) * x.quantity
         for date_str, pnl in per_day.items():
             pnl = round(pnl, 2)
+            is_us = (trade.market or "India") == "US"
+            daily_data[date_str]["usd" if is_us else "inr"] += pnl      # never add rupees and dollars together
             daily_data[date_str]["total_pnl"] += pnl
             daily_data[date_str]["trades"].append({
                 "stock_name": trade.stock_name,
                 "pnl": pnl,
+                "market": "US" if is_us else "India",
                 "id": trade.id
             })
 

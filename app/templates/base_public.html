@@ -64,24 +64,45 @@
   <script src="{{ url_for('static', filename='js/vendor/tailwind-cdn.js') }}"></script>
   <script src="{{ url_for('static', filename='js/vendor/alpine.min.js') }}" defer></script>
   <style>[x-cloak] { display: none !important; }</style>
+  <style>
+    .auth-label { display:block; margin-bottom:.25rem; font-size:.875rem; font-weight:500; color:#cbd5e1; }
+    .auth-input { width:100%; padding:.625rem .75rem; border-radius:.5rem; border:1px solid rgba(255,255,255,.1); background:rgba(2,6,23,.6); color:#fff; }
+    .auth-input::placeholder { color:#64748b; }
+    .auth-input:focus { outline:none; border-color:rgba(6,182,212,.5); box-shadow:0 0 0 2px #06b6d4; }
+    .auth-btn { width:100%; padding:.625rem 1rem; border-radius:.5rem; color:#fff; font-weight:600; background:linear-gradient(135deg,#0e3a8c,#0891b2); box-shadow:0 4px 20px rgba(6,182,212,.25); transition:filter .15s; }
+    .auth-btn:hover { filter:brightness(1.1); }
+    .auth-btn:focus-visible { outline:2px solid #22d3ee; outline-offset:2px; }
+    .auth-alert { margin-bottom:1rem; padding:.5rem 1rem; border-radius:.5rem; font-size:.875rem; border:1px solid rgba(6,182,212,.3); background:rgba(6,182,212,.1); color:#a5f3fc; }
+    .auth-alert.is-error { border-color:rgba(239,68,68,.3); background:rgba(239,68,68,.1); color:#fca5a5; }
+    .auth-link { font-weight:500; color:#22d3ee; } .auth-link:hover { text-decoration:underline; }
+    .auth-muted { color:#94a3b8; }
+    .auth-pw { position:relative; } .auth-pw .auth-input { padding-right:4rem; }
+    .auth-pw button { position:absolute; top:0; bottom:0; right:0; padding:0 .75rem; font-size:.75rem; font-weight:600; color:#94a3b8; }
+    .auth-pw button:hover, .auth-pw button:focus-visible { color:#67e8f9; outline:none; }
+  </style>
 </head>
 
 <body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
 
 <main class="min-h-screen flex items-center justify-center p-4" style="position:relative;">
-  <!-- Full-page trading terminal grid -->
-  <svg style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" preserveAspectRatio="none">
-    <defs>
-      <pattern id="gridPat" x="0" y="0" width="72" height="72" patternUnits="userSpaceOnUse">
-        <path d="M 72 0 L 0 0 0 72" fill="none" stroke="#06B6D4" stroke-width="0.5"/>
-      </pattern>
-    </defs>
-    <rect width="100%" height="100%" fill="url(#gridPat)" opacity="0.20"/>
-  </svg>
-  <div class="max-w-md w-full bg-white dark:bg-gray-800 shadow-md rounded p-6" style="position:relative;z-index:1;">
+  {% block page_bg %}{% include '_candle_bg.html' %}{% endblock %}
+  <div class="{% block card_classes %}max-w-md w-full rounded-2xl p-7 sm:p-8 border border-white/10 bg-slate-900/60 backdrop-blur-xl shadow-2xl shadow-black/50{% endblock %}" style="position:relative;z-index:1;">
     {% block content %}{% endblock %}
   </div>
 </main>
+<script>
+  // Show/Hide button for any password field: <button type="button" data-pw-toggle="fieldId">
+  document.querySelectorAll('[data-pw-toggle]').forEach(function (btn) {
+    var pw = document.getElementById(btn.getAttribute('data-pw-toggle'));
+    btn.addEventListener('click', function () {
+      var show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+    });
+  });
+</script>
 
 </body>
 </html>

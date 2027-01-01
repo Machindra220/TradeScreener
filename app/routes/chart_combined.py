@@ -3,6 +3,7 @@ import json
 import numpy as np
 import pandas as pd
 import yfinance as yf
+from app.services import price_guard
 from flask import Blueprint, render_template, jsonify, request
 
 from app.services.market_data_cache import ind_cache, us_cache, latest_bar_date
@@ -93,12 +94,12 @@ def get_chart_telemetry_combined(symbol):
         symbol_clean = symbol.strip().upper().replace(".NS", "").replace(".", "-")
         fetch_symbol = f"{symbol_clean}{cfg['suffix']}" if market == "NSE" else symbol_clean
 
-        # Primary: yfinance — charts always show the latest available price data.
+        # Primary: the shared price database (tops itself up from Yahoo only when a symbol is behind).
         # Fallback: SQLite cache — used only when yfinance is unavailable/rate-limited.
         stock_df = bench_df = None
 
         try:
-            tmp = yf.download(
+            tmp = price_guard.daily(
                 [fetch_symbol, benchmark_symbol],
                 period=range_cfg["download_period"],
                 interval="1d",
@@ -164,8 +165,9 @@ def get_chart_telemetry_combined(symbol):
         combined = combined.sort_index()
         combined = combined[~combined.index.duplicated(keep='first')]
 
-        if len(combined) < 200:
-            return jsonify({"status": "error", "message": "Insufficient data to compile indicators."}), 400
+        # Show whatever history exists (new listings too); only refuse when there is nothing to draw.
+        if len(combined) < 2:
+            return jsonify({"status": "error", "message": f"'{symbol_clean}' has too little price history to draw a chart."}), 400
 
         # ------------------------------------------------------------------
         # EMAs (10/20/50/100/200) — from the US chart
@@ -247,7 +249,11 @@ def get_chart_telemetry_combined(symbol):
         # Trim to requested display range
         # ------------------------------------------------------------------
         range_start = combined.index[-1] - pd.DateOffset(months=range_cfg["months"])
-        display = combined[combined.index >= range_start]
+        display = combined[combined.index >= range_start].copy()
+        # short histories (new listings): an average can be empty for every bar, so fall back to the raw series
+        for _col, _base in [('ema10','stock'),('ema20','stock'),('ema50','stock'),('ema100','stock'),('ema200','stock'),
+                            ('rs_sma10','rs_ratio'),('rs_ema21','rs_ratio'),('rs_sma50','rs_ratio')]:
+            display[_col] = display[_col].bfill().ffill().fillna(display[_base])
 
         series_data = {
             "candles": [], "ema10": [], "ema20": [], "ema50": [], "ema100": [], "ema200": [],

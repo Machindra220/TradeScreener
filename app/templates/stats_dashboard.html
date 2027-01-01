@@ -76,13 +76,13 @@
   <div class="flex items-center justify-between flex-wrap gap-4 mb-6">
     <h2 class="ts-page-title">Trading Performance — <span class="{% if market == 'US' %}text-blue-500 dark:text-blue-400{% else %}text-orange-500 dark:text-orange-400{% endif %}">{{ market }}</span></h2>
     <div class="flex items-center gap-2">
-      <a href="{{ url_for('stats.stats_dashboard', range=filter_range, market='India') }}"
+      <a href="{{ url_for('stats.stats_dashboard', range=filter_range, market='India', date_from=custom_from or None, date_to=custom_to or None) }}"
          class="px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition border
                 {% if market == 'India' %}bg-orange-500 text-white border-orange-500{% else %}bg-white dark:bg-slate-900 text-gray-500 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:border-orange-400 dark:hover:border-orange-500{% endif %}">
         IN India
       </a>
       {% if has_us_trades %}
-      <a href="{{ url_for('stats.stats_dashboard', range=filter_range, market='US') }}"
+      <a href="{{ url_for('stats.stats_dashboard', range=filter_range, market='US', date_from=custom_from or None, date_to=custom_to or None) }}"
          class="px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition border
                 {% if market == 'US' %}bg-blue-500 text-white border-blue-500{% else %}bg-white dark:bg-slate-900 text-gray-500 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500{% endif %}">
         US
@@ -107,12 +107,37 @@
       <a href="{{ url_for('stats.stats_dashboard', range=val, market=market) }}"
          class="range-chip {% if filter_range == val %}active{% else %}inactive{% endif %}">{{ lbl }}</a>
       {% endfor %}
+      <span class="range-chip {% if filter_range == 'custom' %}active{% else %}inactive{% endif %}" style="cursor:default">Custom{% if filter_range == 'custom' %}: {{ range_label }}{% endif %}</span>
     </div>
+
+    <!-- Custom date range (works alongside the presets above) -->
+    <form method="get" action="{{ url_for('stats.stats_dashboard') }}" class="flex flex-wrap items-end gap-2 mb-5" id="customRangeForm">
+      <input type="hidden" name="market" value="{{ market }}">
+      <div>
+        <label for="dateFrom" class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">From</label>
+        <input type="date" id="dateFrom" name="date_from" value="{{ custom_from }}" class="ts-input">
+      </div>
+      <div>
+        <label for="dateTo" class="block text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500 mb-1">To</label>
+        <input type="date" id="dateTo" name="date_to" value="{{ custom_to }}" class="ts-input">
+      </div>
+      <button type="submit" class="ts-btn ts-btn-primary">Apply</button>
+      {% if filter_range == 'custom' %}
+      <a href="{{ url_for('stats.stats_dashboard', range='all_time', market=market) }}" class="ts-btn ts-btn-secondary">Clear</a>
+      {% endif %}
+    </form>
+    <script>
+      (function () {
+        var f = document.getElementById('dateFrom'), t = document.getElementById('dateTo');
+        function link() { if (f.value) t.min = f.value; else t.removeAttribute('min'); if (t.value) f.max = t.value; else f.removeAttribute('max'); }
+        f.addEventListener('change', link); t.addEventListener('change', link); link();
+      })();
+    </script>
 
     <!-- #5-B Action buttons — two groups with divider -->
     <div class="flex flex-wrap gap-2 items-center">
       <!-- Group 1: data actions -->
-      <a href="{{ url_for('stats.refresh_stats', range=filter_range, market=market) }}"
+      <a href="{{ url_for('stats.refresh_stats', range=filter_range, market=market, date_from=custom_from or None, date_to=custom_to or None) }}"
          class="px-3 py-1.5 bg-amber-400 hover:bg-amber-500 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 text-slate-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700/50 rounded-lg text-[10px] font-black uppercase transition">🔄 Refresh</a>
       <button onclick="window.print()"
               class="px-3 py-1.5 bg-gray-600 dark:bg-slate-700 hover:bg-gray-700 dark:hover:bg-slate-600 text-white rounded-lg text-[10px] font-black uppercase transition">🖨️ Print</button>
@@ -124,13 +149,13 @@
 
       <!-- Group 2: exports -->
       <span class="text-[9px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-wider">Export:</span>
-      <a href="{{ url_for('export.export_history', range=filter_range, market=market, format='excel') }}"
+      <a href="{{ url_for('export.export_history', range=filter_range, market=market, format='excel', date_from=custom_from or None, date_to=custom_to or None) }}"
          class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-black uppercase transition" title="Full trade history">📤 History XLS</a>
-      <a href="{{ url_for('export.export_history', range=filter_range, market=market, format='pdf') }}"
+      <a href="{{ url_for('export.export_history', range=filter_range, market=market, format='pdf', date_from=custom_from or None, date_to=custom_to or None) }}"
          class="ts-btn ts-btn-secondary" title="Full trade history">📤 History PDF</a>
-      <a href="{{ url_for('export.export_stats_only', range=filter_range, market=market, format='excel') }}"
+      <a href="{{ url_for('export.export_stats_only', range=filter_range, market=market, format='excel', date_from=custom_from or None, date_to=custom_to or None) }}"
          class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[10px] font-black uppercase transition" title="Metrics only">📊 Metrics XLS</a>
-      <a href="{{ url_for('export.export_stats_only', range=filter_range, market=market, format='pdf') }}"
+      <a href="{{ url_for('export.export_stats_only', range=filter_range, market=market, format='pdf', date_from=custom_from or None, date_to=custom_to or None) }}"
          class="ts-btn ts-btn-secondary" title="Metrics only">📊 Metrics PDF</a>
     </div>
   </div>
@@ -141,7 +166,7 @@
   {% set loss_count = closed_trades - win_count %}
   <div class="hero-banner flex flex-wrap items-center gap-6 mb-6">
     <div style="flex:1;min-width:200px;position:relative">
-      <div class="text-[9px] font-black uppercase tracking-widest mb-1" style="color:rgba(255,255,255,.5)">Realized P&amp;L (all sales) · {{ filter_range | replace('_',' ') | title }}</div>
+      <div class="text-[9px] font-black uppercase tracking-widest mb-1" style="color:rgba(255,255,255,.5)">Realized P&amp;L (all sales) · {{ range_label }}</div>
       <div class="font-black" style="font-size:clamp(2rem,5vw,3rem);line-height:1;color:{% if realized_pnl >= 0 %}#34d399{% else %}#fb7185{% endif %}">{{ c }}{{ '%.2f'|format(realized_pnl) }}</div>
       <div class="text-[11px] mt-1.5" style="color:rgba(255,255,255,.45)">{{ market }} Market</div>
     </div>

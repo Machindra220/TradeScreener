@@ -17,6 +17,7 @@
             <input type="text" id="ticker-search" placeholder="NSE Symbol..."
                    value="{{ default_stock }}"
                    class="bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200 text-[11px] font-bold uppercase tracking-tight px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-800 focus:outline-none focus:border-indigo-500 w-48 transition-all"
+                   oninput="var a=this.selectionStart,z=this.selectionEnd,u=this.value.toUpperCase();if(u!==this.value){this.value=u;try{this.setSelectionRange(a,z)}catch(e){}}" autocapitalize="characters" spellcheck="false" autocomplete="off"
                    onkeypress="if(event.key==='Enter') loadChartTelemetry(this.value)">
             <button onclick="loadChartTelemetry(document.getElementById('ticker-search').value)"
                     class="bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase px-3 py-1.5 rounded-lg transition">
@@ -77,7 +78,12 @@
         <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-green-500 rounded inline-block"></span>RS vs Nifty500 &gt; 0</span>
         <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-red-500 rounded inline-block"></span>RS vs Nifty500 &lt; 0</span>
         <span class="flex items-center gap-1.5"><span class="w-3 h-1 bg-cyan-500 rounded inline-block"></span>Accumulation (OBV)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#38bdf8"></span>Buying surge (up day, 2x+ the 20-bar avg)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#c084fc"></span>Selling surge (down day, 2x+)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#fbbf24"></span>Dry-up (under 0.7x during a run)</span>
     </div>
+
+    {% include '_cashflow_card.html' %}
 </div>
 
 <!-- LightweightCharts v3.3.0 — stable API for multi-pane + setMarkers -->
@@ -88,7 +94,30 @@
 // Chart instances & series refs
 // ─────────────────────────────────────────────────────────────────────────────
 let priceChart = null, rsChart = null, accChart = null;
-let candleSeries, ema20S, ema50S, ema200S;
+let candleSeries, ema20S, ema50S, ema200S, volSeries;
+// Volume read (same as the Sigma chart): each bar vs the previous 20 bars' average.
+// Up day 2x+ = blue buying surge, down day 2x+ = purple selling surge (arrow + multiple),
+// amber = thin volume (under 0.7x) while price runs up more than 5% in 10 bars.
+function volumeRead(cs) {
+    const data = [], marks = [];
+    let run = 0;
+    for (let i = 0; i < cs.length; i++) {
+        const v = cs[i].volume || 0, up = cs[i].close >= cs[i].open;
+        const n = Math.min(i, 20), avg = n >= 10 ? run / n : 0;
+        const base = i >= 10 ? cs[i - 10].close : cs[i].close;
+        const inRun = base > 0 && (cs[i].close / base - 1) > 0.05;
+        let color = up ? 'rgba(34,197,94,0.45)' : 'rgba(239,68,68,0.45)';
+        if (avg && v >= avg * 2) {
+            color = up ? 'rgba(56,189,248,0.85)' : 'rgba(192,132,252,0.85)';
+            marks.push({ time: cs[i].time, position: 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown',
+                color: up ? '#38bdf8' : '#c084fc', size: 0, text: (v / avg).toFixed(1) + '\u00d7' });
+        } else if (avg && v < avg * 0.7 && inRun) color = 'rgba(251,191,36,0.6)';
+        data.push({ time: cs[i].time, value: v, color });
+        run += v; if (i >= 20) run -= cs[i - 20].volume || 0;
+    }
+    return { data, marks };
+}
+
 let rsPosSeries, rsNegSeries;   // two line series for green/red RS
 let accSeries;
 
@@ -137,23 +166,39 @@ function initCharts() {
         timeScale: { ...COMMON.timeScale, timeVisible: true } });
 
     // ── Crosshair sync: price → rs → acc ────────────────────────────────
+    // At most once per animation frame; the newest pointer position wins.
+    let crossRaf = 0, crossTime = null;
     priceChart.subscribeCrosshairMove(p => {
-        if (p.time) {
-            rsChart.setCrosshairPosition(NaN, p.time, rsPosSeries);
-            accChart.setCrosshairPosition(NaN, p.time, accSeries);
-            // OHLCV tooltip
-            const c = candleMap[p.time];
-            if (c) updateOHLCV(c);
-        } else {
-            rsChart.clearCrosshairPosition();
-            accChart.clearCrosshairPosition();
-        }
+        crossTime = p.time || null;
+        if (crossRaf) return;
+        crossRaf = requestAnimationFrame(() => {
+            crossRaf = 0;
+            // v3.3.0 has no setCrosshairPosition (added in v4): calling it threw and
+            // stopped the OHLCV readout below, so only sync the crosshair when it exists.
+            const canSync = typeof rsChart.setCrosshairPosition === 'function';
+            if (crossTime) {
+                if (canSync) {
+                    rsChart.setCrosshairPosition(NaN, crossTime, rsPosSeries);
+                    accChart.setCrosshairPosition(NaN, crossTime, accSeries);
+                }
+                // OHLCV tooltip
+                const c = candleMap[crossTime];
+                if (c) updateOHLCV(c);
+            } else if (canSync) {
+                rsChart.clearCrosshairPosition();
+                accChart.clearCrosshairPosition();
+            }
+        });
     });
 
     // ── Scroll / zoom sync ───────────────────────────────────────────────
+    // Lock: setting the other charts' range must not make them set this one back.
+    let rangeLock = false;
     function syncRange(src, ...targets) {
         src.timeScale().subscribeVisibleLogicalRangeChange(r => {
-            if (r) targets.forEach(t => t.timeScale().setVisibleLogicalRange(r));
+            if (!r || rangeLock) return;
+            rangeLock = true;
+            try { targets.forEach(t => t.timeScale().setVisibleLogicalRange(r)); } finally { rangeLock = false; }
         });
     }
     syncRange(priceChart, rsChart, accChart);
@@ -225,22 +270,18 @@ function splitRSSegments(rsData) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Main load function
 // ─────────────────────────────────────────────────────────────────────────────
-function loadChartTelemetry(symbol) {
-    if (!symbol || !symbol.trim()) return;
-    symbol = symbol.trim().toUpperCase().replace('.NS', '');
-
-    document.getElementById('chart-spinner').classList.remove('hidden');
-    document.getElementById('error-banner').classList.add('hidden');
-    document.getElementById('ohlcv-bar').classList.add('hidden');
-
-    initCharts();
-
+let _chartsReady = false, _loadToken = 0, _loadAbort = null;
+function buildSeries() {
     // ── Price chart series ───────────────────────────────────────────────
     candleSeries = priceChart.addCandlestickSeries({
         upColor: '#22C55E', downColor: '#EF4444',
         borderUpColor: '#22C55E', borderDownColor: '#EF4444',
         wickUpColor: '#22C55E', wickDownColor: '#EF4444'
     });
+    // Volume strip along the bottom of the price pane, read like the Sigma chart
+    volSeries = priceChart.addHistogramSeries({ priceScaleId: 'volumeScale', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
+    priceChart.priceScale('volumeScale').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    priceChart.priceScale('right').applyOptions({ scaleMargins: { top: 0.06, bottom: 0.22 } });
     ema20S  = priceChart.addLineSeries({ color: '#3B82F6', lineWidth: 1, title: 'EMA 20',  lastValueVisible: true,  priceLineVisible: false });
     ema50S  = priceChart.addLineSeries({ color: '#A78BFA', lineWidth: 1, title: 'EMA 50',  lastValueVisible: true,  priceLineVisible: false });
     ema200S = priceChart.addLineSeries({ color: '#F59E0B', lineWidth: 2, title: 'EMA 200', lastValueVisible: true,  priceLineVisible: false });
@@ -263,16 +304,35 @@ function loadChartTelemetry(symbol) {
         topColor: 'rgba(6,182,212,0.25)', bottomColor: 'rgba(6,182,212,0.0)',
         title: 'Accum/Dist', lastValueVisible: true, priceLineVisible: false
     });
+}
 
-    fetch(`/api/v1/chart-telemetry/${symbol}`)
+function loadChartTelemetry(symbol) {
+    if (!symbol || !symbol.trim()) return;
+    symbol = symbol.trim().toUpperCase().replace('.NS', '');
+
+    document.getElementById('chart-spinner').classList.remove('hidden');
+    document.getElementById('error-banner').classList.add('hidden');
+    document.getElementById('ohlcv-bar').classList.add('hidden');
+
+    // Charts and series are built once and reused for every symbol.
+    if (!_chartsReady) { initCharts(); buildSeries(); _chartsReady = true; }
+    const token = ++_loadToken;                    // answers for symbols the user already left are ignored
+    if (_loadAbort) _loadAbort.abort();
+    _loadAbort = new AbortController();
+
+    fetch(`/api/v1/chart-telemetry/${symbol}`, { signal: _loadAbort.signal })
         .then(r => r.json())
         .then(data => {
+            if (token !== _loadToken) return;
             if (data.status === 'error') throw new Error(data.message);
+            candleMap = {};
+            candleSeries.setMarkers([]);           // reused series: drop the previous symbol's markers
             if (!data.series?.candles)  throw new Error('Invalid payload structure.');
 
             // Badge
             document.getElementById('active-ticker-badge').innerText =
                 `${data.symbol}  ·  RS %tile: ${data.rs_percentile}`;
+            try { cfLoad(data.symbol, 'IND'); } catch (e) {}
 
             // Build candle lookup map for OHLCV tooltip
             const dates = data.series.candles.map(c => c.time);
@@ -291,6 +351,7 @@ function loadChartTelemetry(symbol) {
                 return { time: c.time, open: c.open, high: c.high, low: c.low, close: c.close };
             });
             candleSeries.setData(styled);
+            try { const vr = volumeRead(data.series.candles); volSeries.setData(vr.data); volSeries.setMarkers(vr.marks); } catch (e) { /* volume is extra: never block the chart */ }
 
             // EMA lines
             ema20S.setData(data.series.ema20   || []);
@@ -325,6 +386,7 @@ function loadChartTelemetry(symbol) {
             document.getElementById('chart-spinner').classList.add('hidden');
         })
         .catch(err => {
+            if ((err && err.name === 'AbortError') || token !== _loadToken) return;
             document.getElementById('chart-spinner').classList.add('hidden');
             const b = document.getElementById('error-banner');
             b.innerText = `TELEMETRY FAULT: ${err.message}`;

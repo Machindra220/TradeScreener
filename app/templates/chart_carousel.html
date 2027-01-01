@@ -104,41 +104,51 @@
         </div>
 
         <!-- Render Target Viewports -->
+        <div id="cwBody" class="flex flex-col xl:flex-row">
+            <div id="cwPanes" class="flex-1 min-w-0">
         <div class="pane-wrap relative bg-slate-950 overflow-hidden">
-            <div id="shadePaneA" class="absolute inset-0 pointer-events-none z-10"></div>
-            <div id="skeletonA" class="skeleton-grid"></div>
-            <div id="vPaneA" class="w-full relative" style="height:420px;"></div>
-            <div id="lPaneA" class="pane-legend"></div>
-        </div>
-        <div class="border-t border-slate-800"></div>
-        <div class="pane-wrap relative bg-slate-950 overflow-hidden">
-            <div id="shadePaneB" class="absolute inset-0 pointer-events-none z-10"></div>
-            <div id="skeletonB" class="skeleton-grid"></div>
-            <div id="vPaneB" class="w-full relative" style="height:240px;"></div>
-            <div id="lPaneB" class="pane-legend"></div>
-        </div>
+                <div id="skeletonA" class="skeleton-grid"></div>
+                <div id="vPaneA" class="w-full relative" style="height:420px;"></div>
+                <div id="lPaneA" class="pane-legend"></div>
+            </div>
+            <div class="border-t border-slate-800"></div>
+            <div class="pane-wrap relative bg-slate-950 overflow-hidden">
+                <div id="skeletonB" class="skeleton-grid"></div>
+                <div id="vPaneB" class="w-full relative" style="height:240px;"></div>
+                <div id="lPaneB" class="pane-legend"></div>
+            </div>
 
-        <div id="carouselErrorBanner" class="hidden bg-red-950/80 border-t border-red-800/60 text-red-300 text-[12px] font-semibold px-4 py-2 flex items-center justify-between gap-3">
-            <span class="flex items-center gap-2"><span class="text-red-400">⚠</span><span id="carouselErrorText">Something went wrong.</span></span>
-            <button onclick="document.getElementById('carouselErrorBanner').classList.add('hidden')" class="text-red-400 hover:text-red-200 font-black px-2">✕</button>
+            <div id="carouselErrorBanner" class="hidden bg-red-950/80 border-t border-red-800/60 text-red-300 text-[12px] font-semibold px-4 py-2 flex items-center justify-between gap-3">
+                <span class="flex items-center gap-2"><span class="text-red-400">⚠</span><span id="carouselErrorText">Something went wrong.</span></span>
+                <button onclick="document.getElementById('carouselErrorBanner').classList.add('hidden')" class="text-red-400 hover:text-red-200 font-black px-2">✕</button>
+            </div>
+            </div>
+            <aside id="cwSide" class="relative xl:w-80 shrink-0 border-t xl:border-t-0 xl:border-l border-slate-800 bg-slate-900/40">
+                <div id="cwSideInner" class="p-4 space-y-4 text-[12px] text-slate-300">
+                    <div id="snapshotBlock">
+                        <h4 class="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-2">📋 Snapshot</h4>
+                        <div id="snapshotGrid" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]"></div>
+                    </div>
+                    <div id="sigmaBlock" class="hidden border-t border-slate-800 pt-3">
+                        <h4 class="text-[11px] font-black text-sky-300 uppercase tracking-wider mb-2">🎯 Sigma Entry &amp; Risk</h4>
+                        <div id="sigmaBody" class="space-y-1 text-[11.5px]"></div>
+                    </div>
+                    <div id="signalPanel" class="hidden space-y-3">
+                        <div class="flex items-center justify-between flex-wrap gap-1">
+                            <h4 class="text-[11px] font-black text-emerald-300 uppercase tracking-wider">✅ In The Bull Case</h4>
+                            <span id="signalScore" class="text-[10px] font-bold text-slate-400 uppercase"></span>
+                        </div>
+                        <ul id="signalList" class="space-y-1.5 text-[12px] text-slate-300 list-none"></ul>
+                        <p id="signalEmpty" class="hidden text-[12px] text-slate-500 italic">No bullish conditions are currently confirmed — see the risk flags instead.</p>
+                        <div id="riskBlock" class="hidden pt-3 border-t border-slate-800">
+                            <h4 class="text-[11px] font-black text-red-300 uppercase tracking-wider mb-2">⚠️ Against / Risk Flags</h4>
+                            <ul id="riskList" class="space-y-1.5 text-[12px] text-slate-400 list-none"></ul>
+                        </div>
+                        <p class="text-[10px] text-slate-500 italic">Generated automatically from the price, trend, relative-strength and accumulation data on screen. A mechanical read of the indicators, not investment advice.</p>
+                    </div>
+                </div>
+            </aside>
         </div>
-    </div>
-
-    <!-- Bull Case / Risk Flags Panel — mirrors the combined chart's signal panel so both pages score tickers the same way -->
-    <div id="signalPanel" class="hidden bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 rounded-xl px-4 py-3">
-        <div class="flex items-center justify-between mb-2 flex-wrap gap-1">
-            <h4 class="text-[11px] font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-2">
-                ✅ Points Currently In The Bull Case
-            </h4>
-            <span id="signalScore" class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase"></span>
-        </div>
-        <ul id="signalList" class="space-y-1.5 text-[12px] text-gray-700 dark:text-gray-300 list-none"></ul>
-        <p id="signalEmpty" class="hidden text-[12px] text-gray-500 italic">No bullish conditions are currently confirmed — see the risk flags instead.</p>
-        <div id="riskBlock" class="hidden mt-3 pt-3 border-t border-gray-200 dark:border-gray-800/60">
-            <h4 class="text-[11px] font-black text-red-700 dark:text-red-300 uppercase tracking-wider mb-2">⚠️ Points Against / Risk Flags</h4>
-            <ul id="riskList" class="space-y-1.5 text-[12px] text-gray-600 dark:text-gray-400 list-none"></ul>
-        </div>
-        <p class="mt-3 text-[10px] text-gray-500 italic">Generated automatically from price/trend/relative-strength/accumulation data on screen. This is a mechanical read of the indicators, not investment advice — always confirm with your own research.</p>
     </div>
 
     <!-- Legend Footer Blocks Panel -->
@@ -148,8 +158,9 @@
         <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-[#ec4899] rounded inline-block"></span>EMA 50</span>
         <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-[#22D3EE] rounded inline-block"></span>EMA 100</span>
         <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-[#a3a3a3] rounded inline-block"></span>EMA 200</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#64748b] rounded-sm inline-block"></span>Volume (Bottom Strip)</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#FACC15] rounded-sm inline-block"></span>Volume Surge (&gt;1.5x 20D Avg)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#38bdf8"></span>Buying surge (up day, 2x+ the 20-bar avg)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#c084fc"></span>Selling surge (down day, 2x+)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#fbbf24"></span>Dry-up (under 0.7x during a run)</span>
         <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-[#39c973] rounded inline-block"></span>RS Ratio (Right Scale)</span>
         <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-[#f59e0b] rounded inline-block"></span>RS SMA 50</span>
         <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-[#c084fc] rounded inline-block"></span>RS 21 EMA</span>
@@ -169,7 +180,12 @@
         letter-spacing: 0.02em; pointer-events: none;
         text-shadow: 0 1px 2px rgba(0,0,0,0.9);
     }
-    .b-sh { position: absolute; top: 0; bottom: 0; }
+    @media (min-width: 1280px) {
+        #cwSideInner { position: absolute; inset: 0; overflow-y: auto; }
+    }
+    #cwSideInner { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+    .snap-k { color: #64748b; font-weight: 700; text-transform: uppercase; font-size: 9px; letter-spacing: .04em; }
+    .snap-v { color: #e2e8f0; font-weight: 800; }
     .m-btn.active, .r-btn.active { background: #4F46E5; color: #fff; }
 
     /* Same fix as the combined chart: autofill forces a light background +
@@ -484,9 +500,11 @@ function handleFullscreenChange() {
         const avail = window.innerHeight - toolbarH - ohlcvH;
         document.getElementById('vPaneA').style.height = Math.round(avail * 0.62) + 'px';
         document.getElementById('vPaneB').style.height = Math.round(avail * 0.38) + 'px';
+        document.getElementById('cwBody').style.height = avail + 'px';
     } else {
         document.getElementById('vPaneA').style.height = '420px';
         document.getElementById('vPaneB').style.height = '240px';
+        document.getElementById('cwBody').style.height = '';
     }
 
     // Give layout a tick to settle, then force both charts to resize to their
@@ -495,26 +513,7 @@ function handleFullscreenChange() {
         const pA = document.getElementById('vPaneA'), pB = document.getElementById('vPaneB');
         if (cA && pA.clientWidth > 0) cA.resize(pA.clientWidth, pA.clientHeight);
         if (cB && pB.clientWidth > 0) cB.resize(pB.clientWidth, pB.clientHeight);
-        drawShading('A'); drawShading('B');
     }, 60);
-}
-
-function drawShading(paneKey) {
-    const isA = paneKey === 'A';
-    const host = document.getElementById(isA ? 'shadePaneA' : 'shadePaneB');
-    const chart = isA ? cA : cB;
-    if(!chart || !activePayload) { host.innerHTML = ''; return; }
-
-    const hist = activePayload.series.div_hist;
-    const ts = chart.timeScale();
-    const w = document.getElementById(isA ? 'vPaneA' : 'vPaneB').clientWidth;
-
-    host.innerHTML = hist.map((row, i) => {
-        if(row.value === 0) return '';
-        const x = ts.timeToCoordinate(row.time);
-        if(x === null || x < 0 || x > w) return '';
-        return `<div class="b-sh" style="left:${x-2}px; width:4px; background:${row.color};"></div>`;
-    }).join('');
 }
 
 function evaluateMechanicalStrategyScoring(series, n) {
@@ -985,10 +984,77 @@ function attachResizeObserver() {
     carouselResizeObserver = new ResizeObserver(() => {
         if (cA && pA.clientWidth > 0) cA.resize(pA.clientWidth, pA.clientHeight);
         if (cB && pB.clientWidth > 0) cB.resize(pB.clientWidth, pB.clientHeight);
-        drawShading('A'); drawShading('B');
     });
     carouselResizeObserver.observe(pA);
     carouselResizeObserver.observe(pB);
+}
+
+// Charts are created ONCE and reused for every symbol (stepping through the carousel just
+// swaps the data). Creating/destroying two charts per step, per-bar DOM shading and a two-way
+// range sync that echoed back and forth were what made panning feel heavy.
+let chartsReady = false, loadToken = 0, loadAbort = null, rafCross = 0, lastCrossTime = null;
+let sShadeA, sShadeB, syncLock = false;
+
+function ensureCharts() {
+    if (chartsReady) return;
+    const pA = document.getElementById('vPaneA');
+    const pB = document.getElementById('vPaneB');
+    cA = LightweightCharts.createChart(pA, { ...BASE_CFG, height: pA.clientHeight || 420 });
+    cB = LightweightCharts.createChart(pB, { ...BASE_CFG, height: pB.clientHeight || 240, localization: { priceFormatter: v=>v.toFixed(4) } });
+    attachResizeObserver();
+
+    // Divergence shading is a histogram series on a hidden full-height scale, created first so it
+    // sits behind everything: drawn by the chart's own canvas, no DOM nodes to rebuild on pan/zoom.
+    const shadeOpts = { priceScaleId: 'shade', priceLineVisible: false, lastValueVisible: false, base: 0 };
+    sShadeA = cA.addHistogramSeries(shadeOpts);
+    sShadeB = cB.addHistogramSeries(shadeOpts);
+    cA.priceScale('shade').applyOptions({ scaleMargins: { top: 0, bottom: 0 }, visible: false });
+    cB.priceScale('shade').applyOptions({ scaleMargins: { top: 0, bottom: 0 }, visible: false });
+
+    sCandle  = cA.addCandlestickSeries({ upColor: '#22c55e', downColor: '#ef4444', borderUpColor: '#22c55e', borderDownColor: '#ef4444', wickUpColor: '#22c55e', wickDownColor: '#ef4444' });
+    sEma10   = cA.addLineSeries({ color: '#FACC15', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    sEma20   = cA.addLineSeries({ color: '#F97316', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    sEma50   = cA.addLineSeries({ color: '#ec4899', lineWidth: 1.5, priceLineVisible:false, lastValueVisible: false, crosshairMarkerVisible: false });
+    sEma100  = cA.addLineSeries({ color: '#22D3EE', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    sEma200  = cA.addLineSeries({ color: '#a3a3a3', lineWidth: 2, priceLineVisible:false, lastValueVisible: false, crosshairMarkerVisible: false });
+
+    // Volume bars — own overlay scale pinned to the bottom ~18% of pane A.
+    sVolume = cA.addHistogramSeries({ priceScaleId: 'volumeScale', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
+    cA.priceScale('volumeScale').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+
+    sRs      = cB.addLineSeries({ color: '#39c973', lineWidth: 2, priceScaleId:'right', priceLineVisible:false, lastValueVisible: false, crosshairMarkerVisible: false });
+    sRsSma   = cB.addLineSeries({ color: '#f59e0b', lineWidth: 1.5, priceScaleId:'right', priceLineVisible:false, lastValueVisible: false, crosshairMarkerVisible: false });
+    sRsEma21 = cB.addLineSeries({ color: '#c084fc', lineWidth: 1.5, priceScaleId:'right', priceLineVisible:false, lastValueVisible: false, crosshairMarkerVisible: false });
+    sBench   = cB.addLineSeries({ color: '#94a3b8', lineWidth: 1.5, priceScaleId:'left', priceLineVisible:false, lastValueVisible: false, crosshairMarkerVisible: false });
+    sAccVolumeOverlay = cB.addLineSeries({ color: '#06b6d4', lineWidth: 1.5, priceScaleId: '', priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    cB.priceScale('').applyOptions({ scaleMargins: { top: 0.80, bottom: 0 } });
+
+    const m = id => document.getElementById(id);
+    cA.subscribeCrosshairMove(p => {
+        if (p.time === lastCrossTime) return;
+        lastCrossTime = p.time || null;
+        if (p.time) cB.setCrosshairPosition(NaN, p.time, sRs); else cB.clearCrosshairPosition();
+        if (rafCross) return;
+        rafCross = requestAnimationFrame(() => {      // at most one DOM update per frame
+            rafCross = 0;
+            const c = lastCrossTime && lookupMap[lastCrossTime];
+            if (!c) return;
+            m('openMetric').innerText = c.open.toFixed(2);
+            m('highMetric').innerText = c.high.toFixed(2);
+            m('lowMetric').innerText = c.low.toFixed(2);
+            m('closeMetric').innerText = c.close.toFixed(2);
+            m('volMetric').innerText = c.volume >= 1e6 ? (c.volume/1e6).toFixed(2)+'M' : c.volume;
+            m('rsPctMetric').innerText = c.rs_pct !== undefined ? c.rs_pct : '—';
+        });
+    });
+
+    // One-way-per-event range sync with a lock, so A↔B never echo each other.
+    const link = (from, to) => from.timeScale().subscribeVisibleLogicalRangeChange(r => {
+        if (!r || syncLock) return;
+        syncLock = true; to.timeScale().setVisibleLogicalRange(r); syncLock = false;
+    });
+    link(cA, cB); link(cB, cA);
+    chartsReady = true;
 }
 
 function executeTelemetryLoad(sym, rng, mkt, syncIndex = true) {
@@ -1002,60 +1068,20 @@ function executeTelemetryLoad(sym, rng, mkt, syncIndex = true) {
         updateIndexUI();
     }
 
-    const pA = document.getElementById('vPaneA');
-    const pB = document.getElementById('vPaneB');
-    pA.innerHTML = ''; pB.innerHTML = ''; lookupMap = {};
-
-    cA = LightweightCharts.createChart(pA, { ...BASE_CFG, height: pA.clientHeight || 420 });
-    cB = LightweightCharts.createChart(pB, { ...BASE_CFG, height: pB.clientHeight || 240, localization: { priceFormatter: v=>v.toFixed(4) } });
-    attachResizeObserver();
-
+    ensureCharts();
+    lookupMap = {};
     document.getElementById('lPaneA').innerHTML = '<span style="color:#FACC15">● EMA 10</span> <span style="color:#F97316; margin-left:8px;">● EMA 20</span> <span style="color:#ec4899; margin-left:8px;">● EMA 50</span> <span style="color:#22D3EE; margin-left:8px;">● EMA 100</span> <span style="color:#a3a3a3; margin-left:8px;">● EMA 200</span> <span style="color:#64748b; margin-left:8px;">▮ Volume</span>';
     document.getElementById('lPaneB').innerHTML = `<span style="color:#39c973">● RS Ratio (R)</span> <span style="color:#f59e0b; margin-left:8px;">● RS SMA50 (R)</span> <span style="color:#c084fc; margin-left:8px;">● RS 21 EMA (R)</span> <span style="color:#94a3b8; margin-left:8px;">● ${mkt==='NSE'?'Nifty 500':'S&P 500'} (L)</span> <span style="color:#06b6d4; margin-left:8px;">● Accum/Dist</span>`;
 
-    sCandle  = cA.addCandlestickSeries({ upColor: '#22c55e', downColor: '#ef4444', borderUpColor: '#22c55e', borderDownColor: '#ef4444', wickUpColor: '#22c55e', wickDownColor: '#ef4444' });
-    sEma10   = cA.addLineSeries({ color: '#FACC15', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-    sEma20   = cA.addLineSeries({ color: '#F97316', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-    sEma50   = cA.addLineSeries({ color: '#ec4899', lineWidth: 1.5, priceLineVisible:false, lastValueVisible: false });
-    sEma100  = cA.addLineSeries({ color: '#22D3EE', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
-    sEma200  = cA.addLineSeries({ color: '#a3a3a3', lineWidth: 2, priceLineVisible:false, lastValueVisible: false });
+    // Ignore answers for symbols the user has already stepped past.
+    const token = ++loadToken;
+    if (loadAbort) loadAbort.abort();
+    loadAbort = new AbortController();
 
-    // Volume bars — own overlay scale pinned to the bottom ~18% of pane A so
-    // they sit under the candles like a standard volume strip, without
-    // disturbing the candle/EMA right price scale.
-    sVolume = cA.addHistogramSeries({ priceScaleId: 'volumeScale', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
-    cA.priceScale('volumeScale').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-
-    sRs      = cB.addLineSeries({ color: '#39c973', lineWidth: 2, priceScaleId:'right', priceLineVisible:false, lastValueVisible: false });
-    sRsSma   = cB.addLineSeries({ color: '#f59e0b', lineWidth: 1.5, priceScaleId:'right', priceLineVisible:false, lastValueVisible: false });
-    sRsEma21 = cB.addLineSeries({ color: '#c084fc', lineWidth: 1.5, priceScaleId:'right', priceLineVisible:false, lastValueVisible: false });
-    sBench   = cB.addLineSeries({ color: '#94a3b8', lineWidth: 1.5, priceScaleId:'left', priceLineVisible:false, lastValueVisible: false });
-
-    sAccVolumeOverlay = cB.addLineSeries({ color: '#06b6d4', lineWidth: 1.5, priceScaleId: '', priceLineVisible: false, lastValueVisible: false });
-    cB.priceScale('').applyOptions({ scaleMargins: { top: 0.80, bottom: 0 } });
-
-    cA.subscribeCrosshairMove(p => {
-        if(p.time) {
-            cB.setCrosshairPosition(NaN, p.time, sRs);
-            if(lookupMap[p.time]) {
-                const c = lookupMap[p.time];
-                document.getElementById('openMetric').innerText = c.open.toFixed(2);
-                document.getElementById('highMetric').innerText = c.high.toFixed(2);
-                document.getElementById('lowMetric').innerText = c.low.toFixed(2);
-                document.getElementById('closeMetric').innerText = c.close.toFixed(2);
-                document.getElementById('volMetric').innerText = c.volume >= 1e6 ? (c.volume/1e6).toFixed(2)+'M' : c.volume;
-                document.getElementById('rsPctMetric').innerText = c.rs_pct !== undefined ? c.rs_pct : '—';
-            }
-        } else { cB.clearCrosshairPosition(); }
-    });
-
-    cA.timeScale().subscribeVisibleLogicalRangeChange(r => { if(r) cB.timeScale().setVisibleLogicalRange(r); });
-    cB.timeScale().subscribeVisibleLogicalRangeChange(r => { if(r) cA.timeScale().setVisibleLogicalRange(r); });
-    cA.timeScale().subscribeVisibleLogicalRangeChange(() => { drawShading('A'); drawShading('B'); });
-
-    fetch(`/api/v1/carousel-telemetry-data/${sym}?market=${mkt}&range=${rng}&screener=${currentScreener}`)
+    fetch(`/api/v1/carousel-telemetry-data/${sym}?market=${mkt}&range=${rng}&screener=${currentScreener}`, { signal: loadAbort.signal })
         .then(r => r.json())
         .then(d => {
+            if (token !== loadToken) return;
             hideCarouselSkeletons();
             if(d.status === 'error') { showCarouselError(`Couldn't load ${mkt} ${sym}: ${d.message}`); return; }
             activePayload = d;
@@ -1063,52 +1089,130 @@ function executeTelemetryLoad(sym, rng, mkt, syncIndex = true) {
             document.getElementById('activeTickerBadgeMeta').innerText = `${mkt} · ${d.symbol} · RS %tile: ${d.rs_percentile}`;
             d.series.candles.forEach(c => lookupMap[c.time] = c);
 
+            const shade = d.series.div_hist.filter(r => r.value !== 0).map(r => ({ time: r.time, value: 1, color: r.color }));
+            sShadeA.setData(shade); sShadeB.setData(shade);
+
             sCandle.setData(d.series.candles);
             sEma10.setData(d.series.ema10); sEma20.setData(d.series.ema20);
             sEma50.setData(d.series.ema50); sEma200.setData(d.series.ema200);
             sEma100.setData(d.series.ema100);
 
-            sVolume.setData(d.series.candles.map((c, i, arr) => {
-                // 20-day trailing average volume (including the current bar,
-                // same convention used by the pros/cons panel above) — bars
-                // that run more than 1.5x that average are flagged as a
-                // volume surge and colored gold/yellow instead of green/red.
-                const windowSlice = arr.slice(Math.max(0, i - 19), i + 1);
-                const avgVol20 = windowSlice.reduce((a, k) => a + k.volume, 0) / windowSlice.length;
-                const isSurge = avgVol20 > 0 && c.volume > avgVol20 * 1.5;
-
-                let color;
-                if (isSurge) {
-                    color = 'rgba(250,204,21,0.75)';
-                } else {
-                    color = c.close >= c.open ? 'rgba(34,197,94,0.5)' : 'rgba(239,68,68,0.5)';
-                }
-
-                return { time: c.time, value: c.volume, color };
-            }));
+            // Volume read (same as the Sigma chart): each bar is compared with the previous 20 bars' average.
+            // Up day 2x+ = blue buying surge, down day 2x+ = purple selling surge (both with an arrow and the multiple),
+            // amber = thin volume (under 0.7x) while price runs up more than 5% in 10 bars.
+            const cs = d.series.candles, vol = new Array(cs.length), volMarks = [];
+            let run = 0;
+            for (let i = 0; i < cs.length; i++) {
+                const v = cs[i].volume || 0, up = cs[i].close >= cs[i].open;
+                const n = Math.min(i, 20), avg = n >= 10 ? run / n : 0;     // previous bars only
+                const base = i >= 10 ? cs[i - 10].close : cs[i].close;
+                const inRun = base > 0 && (cs[i].close / base - 1) > 0.05;
+                let color = up ? 'rgba(34,197,94,0.45)' : 'rgba(239,68,68,0.45)';
+                if (avg && v >= avg * 2) {
+                    color = up ? 'rgba(56,189,248,0.85)' : 'rgba(192,132,252,0.85)';
+                    volMarks.push({ time: cs[i].time, position: 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown',
+                        color: up ? '#38bdf8' : '#c084fc', size: 0, text: (v / avg).toFixed(1) + '\u00d7' });
+                } else if (avg && v < avg * 0.7 && inRun) color = 'rgba(251,191,36,0.6)';
+                vol[i] = { time: cs[i].time, value: v, color };
+                run += v; if (i >= 20) run -= cs[i - 20].volume || 0;
+            }
+            sVolume.setData(vol);
+            sVolume.setMarkers(volMarks);
 
             sRs.setData(d.series.rs_ratio); sRsSma.setData(d.series.rs_sma50);
             sRsEma21.setData(d.series.rs_ema21);
             sBench.setData(d.series.bench_line);
             sAccVolumeOverlay.setData(d.series.acc_line);
 
-            if (d.series.rs_up_markers && d.series.rs_up_markers.length) {
-                sCandle.setMarkers(d.series.rs_up_markers.map(pt => ({
-                    time: pt.time, position: 'belowBar', color: '#22C55E', shape: 'circle', size: 1, text: ''
-                })));
-            }
+            sCandle.setMarkers((d.series.rs_up_markers || []).map(pt => ({
+                time: pt.time, position: 'belowBar', color: '#22C55E', shape: 'circle', size: 1, text: ''
+            })));
 
             cA.timeScale().fitContent();
             const r = cA.timeScale().getVisibleLogicalRange();
-            if(r) cB.timeScale().setVisibleLogicalRange(r);
+            if(r) { syncLock = true; cB.timeScale().setVisibleLogicalRange(r); syncLock = false; }
 
             evaluateMechanicalStrategyScoring(d.series, d.series.candles.length);
             buildSignalPanel(d);
-            setTimeout(() => { drawShading('A'); drawShading('B'); }, 40);
+            buildSnapshot(d);
+            loadSigma(sym, mkt, token);
         }).catch(err => {
+            if (err && err.name === 'AbortError') return;
+            if (token !== loadToken) return;
             hideCarouselSkeletons();
             showCarouselError(`Couldn't load ${mkt} ${sym}: ${err.message}`);
         });
+}
+
+// Sigma Line read (entry status, safe stop, risk %, momentum, relative strength). Loaded after the chart so it never delays it.
+let sigmaAbort = null;
+function loadSigma(sym, mkt, token) {
+    const box = document.getElementById('sigmaBlock'), body = document.getElementById('sigmaBody');
+    if (!box) return;
+    if (sigmaAbort) sigmaAbort.abort();
+    sigmaAbort = new AbortController();
+    box.classList.remove('hidden');
+    body.innerHTML = '<span class="text-slate-500">Loading sigma read…</span>';
+    fetch(`/sigma-chart/summary?symbol=${encodeURIComponent(sym)}&market=${mkt}`, { signal: sigmaAbort.signal })
+        .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || r.status); return j; }))
+        .then(j => { if (token === loadToken) renderSigma(j, mkt); })
+        .catch(err => {
+            if (err && err.name === 'AbortError') return;
+            if (token === loadToken) body.innerHTML = `<span class="text-slate-500">Sigma read unavailable (${err.message}).</span>`;
+        });
+}
+function renderSigma(j, mkt) {
+    const body = document.getElementById('sigmaBody'), a = j.analysis, v = j.verdict, rs = j.rs, cc = mkt === 'NSE' ? '₹' : '$';
+    const g = 'text-emerald-400', r = 'text-rose-400', y = 'text-amber-400';
+    const sc = j.open_trade || a.signal === 'Fresh Buy' ? g : a.signal ? 'text-sky-400' : 'text-slate-400';
+    const vc = v.label === 'Good' ? g : v.label === 'Mixed' ? y : r;
+    const rk = a.risk_pct, rc = rk == null ? 'text-slate-400' : rk <= 5 ? g : rk <= 8 ? y : r;
+    const lines = ['tide', 'wave', 'ripple'].map(n => `<span class="${a[n + '_state'] === 'Bull' ? g : r}">${n[0].toUpperCase() + n.slice(1)} ${a[n]}</span>`).join(' · ');
+    let h = `<div>Status: <b class="${sc}">${j.status}</b></div>`;
+    if (a.trigger) h += `<div class="text-slate-400">Trigger: ${a.trigger} (${a.trigger_age === 0 ? 'today' : a.trigger_age + ' bars ago'})</div>`;
+    h += `<div>Price <b>${cc}${a.price}</b> · Safe stop <b>${cc}${a.safe_stop}</b> <b class="${rc}">${rk != null ? '(risk ' + rk + '%)' : ''}</b></div>`;
+    if (j.open_trade) h += `<div>Open trade: entry <b>${cc}${j.open_trade.entry}</b> on ${j.open_trade.entry_time} · trail <b>${cc}${j.open_trade.stop}</b> <span class="${j.open_trade.ret_pct >= 0 ? g : r}">(${j.open_trade.ret_pct >= 0 ? '+' : ''}${j.open_trade.ret_pct}%)</span></div>`;
+    else if (a.signal === 'Fresh Buy') h += `<div class="text-slate-400">Entry idea: buy near ${cc}${a.price} (the signal bar's close; a real order fills at the next open), stop ${cc}${a.safe_stop}.</div>`;
+    h += `<div class="text-slate-400">${lines}</div>`;
+    h += `<div class="pt-1">Momentum: <b class="${vc}">${v.label}</b> <span class="text-slate-500">· ${v.lines_green}/3 lines green, ${v.strong}/3 strong</span></div>`;
+    if (rs && rs.ok) {
+        const m = rs.rows[1] || rs.rows[0];
+        h += `<div>vs ${rs.bench_name}: <b class="${v.beating_index ? g : r}">${v.beating_index ? 'Beating' : 'Lagging'}</b> <span class="text-slate-500">· ${m.bars} bars ${m.diff >= 0 ? '+' : ''}${m.diff}% · ratio ${rs.ratio_above_ma ? 'above' : 'below'} avg</span></div>`;
+        if (rs.rs_pct != null) h += `<div>RS percentile: <b class="${rs.rs_pct >= 70 ? g : rs.rs_pct >= 40 ? y : r}">${rs.rs_pct}</b> <span class="text-slate-500">(last Sigma scan)</span></div>`;
+    }
+    h += `<div class="pt-1"><a class="text-sky-400 hover:text-sky-300 underline" target="_blank" href="/sigma-chart?symbol=${encodeURIComponent(j.symbol)}&market=${mkt === 'NSE' ? 'IND' : 'US'}">Open Sigma chart ↗</a> <span class="text-slate-600">· research aid, not advice</span></div>`;
+    body.innerHTML = h;
+}
+
+// Quick stats beside the chart (all derived from the data already on screen).
+function buildSnapshot(data) {
+    const s = data.series, n = s.candles.length;
+    const last = s.candles[n - 1], prev = s.candles[n - 2] || last;
+    const cc = data.market === 'NSE' ? '₹' : '$';
+    const pct = (a, b) => (b ? ((a / b - 1) * 100) : null);
+    const fmtPct = v => v === null ? '—' : `<span class="${v >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`;
+    const hi = Math.max(...s.candles.map(c => c.high)), lo = Math.min(...s.candles.map(c => c.low));
+    const at = k => (n - 1 - k) >= 0 ? s.candles[n - 1 - k].close : null;
+    const e = k => s[k][n - 1].value;
+    const last20 = s.candles.slice(Math.max(0, n - 20));
+    const avgVol = last20.reduce((a, c) => a + c.volume, 0) / last20.length;
+    const rows = [
+        ['Price', `${cc}${last.close.toFixed(2)}`],
+        ['Day', fmtPct(pct(last.close, prev.close))],
+        [`High (${data.range})`, `${cc}${hi.toFixed(2)}`],
+        ['From high', fmtPct(pct(last.close, hi))],
+        [`Low (${data.range})`, `${cc}${lo.toFixed(2)}`],
+        ['From low', fmtPct(pct(last.close, lo))],
+        ['1M', fmtPct(at(21) ? pct(last.close, at(21)) : null)],
+        ['3M', fmtPct(at(63) ? pct(last.close, at(63)) : null)],
+        ['vs EMA 20', fmtPct(pct(last.close, e('ema20')))],
+        ['vs EMA 50', fmtPct(pct(last.close, e('ema50')))],
+        ['vs EMA 200', fmtPct(pct(last.close, e('ema200')))],
+        ['Vol / 20D avg', avgVol ? (last.volume / avgVol).toFixed(2) + '×' : '—'],
+        ['RS %tile', data.rs_percentile],
+        ['Bars', n],
+    ];
+    document.getElementById('snapshotGrid').innerHTML = rows.map(([k, v]) => `<div class="snap-k">${k}</div><div class="snap-v text-right">${v}</div>`).join('');
 }
 
 function hideCarouselError() {

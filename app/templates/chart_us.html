@@ -68,6 +68,7 @@
       <div class="flex items-center gap-2 flex-wrap">
         <input type="text" id="ticker-search" placeholder="Symbol (e.g. NVDA)…" value="{{ default_stock }}"
                class="bg-gray-950 text-gray-200 text-[12px] font-bold uppercase px-3 py-1.5 rounded-lg border border-gray-700 focus:outline-none focus:border-indigo-500 w-36 transition-all"
+               oninput="var a=this.selectionStart,z=this.selectionEnd,u=this.value.toUpperCase();if(u!==this.value){this.value=u;try{this.setSelectionRange(a,z)}catch(e){}}" autocapitalize="characters" spellcheck="false" autocomplete="off"
                onkeypress="if(event.key==='Enter') loadUSChartTelemetry(this.value)">
         <button onclick="loadUSChartTelemetry(document.getElementById('ticker-search').value)"
                 class="bg-indigo-600 hover:bg-indigo-500 text-white font-black text-[11px] uppercase px-3 py-1.5 rounded-lg transition">
@@ -115,6 +116,11 @@
             Divg
           </button>
         </div>
+        <button onclick="resetChartView()" id="reset-view-btn" title="Reload view: fit the chart back into the visible area (double-click the price chart does the same)"
+                class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-black text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 border border-gray-700">
+          <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M20 20v-6h-6M20 9A8 8 0 006.3 5.7L4 10m16 4l-2.3 4.3A8 8 0 014 15"/></svg>
+          Reset
+        </button>
         <button onclick="toggleChartFullscreen()" id="fullscreen-btn" title="Fullscreen"
                 class="bg-gray-800 hover:bg-gray-700 text-gray-300 font-black text-[10px] uppercase px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 border border-gray-700">
           <svg id="fs-icon-expand" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3"/></svg>
@@ -202,6 +208,8 @@
     <p class="mt-3 text-[10px] text-gray-500 dark:text-gray-600 italic">Mechanical read of indicators — not investment advice.</p>
   </div>
 
+  {% include '_cashflow_card.html' %}
+
   <!-- Pane guide -->
   <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3">
     <h4 class="text-[11px] font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-2">📋 Pane Guide</h4>
@@ -209,7 +217,7 @@
       <li><span class="text-gray-800 dark:text-gray-200 font-bold">RS Ratio —</span> Stock ÷ S&amp;P 500. Rising = outperforming. SMA 10 / EMA 21 / SMA 50 confirm trend speed.</li>
       <li><span class="text-gray-800 dark:text-gray-200 font-bold">Benchmark —</span> S&amp;P 500 level + RS line overlaid for quick regime read.</li>
       <li><span class="text-gray-800 dark:text-gray-200 font-bold">Divergence Phase —</span> 4-state histogram: Blue = True Alpha (stock ↑ market ↓) · Lt Blue = Outperf · Lt Red = Weakness · Dark Red = Flushing.</li>
-      <li><span class="text-gray-800 dark:text-gray-200 font-bold">Price + EMAs —</span> OHLC candles with 10/20/50/100/150/200 EMA. A faint dashed grey line shows the S&amp;P 500 normalised to the stock's first close — divergence above it = leading the market. Volume bars: green = up day, red = down day, amber = dry-up (below 70% of 20-bar avg during a price run), purple = climax (above 2× avg, labelled with the multiple). EMA 150 (dashed) follows Minervini's 30-week MA reference.</li>
+      <li><span class="text-gray-800 dark:text-gray-200 font-bold">Price + EMAs —</span> OHLC candles with 10/20/50/100/150/200 EMA. A faint dashed grey line shows the S&amp;P 500 normalised to the stock's first close — divergence above it = leading the market. Volume bars (vs the previous 20 bars): blue arrow = buying surge (up day 2×+), purple arrow = selling surge (down day 2×+), both labelled with the multiple; amber = dry-up (below 70% of average during a price run); faint green/red = normal up/down day. EMA 150 (dashed) follows Minervini's 30-week MA reference.</li>
     </ul>
   </div>
 
@@ -243,7 +251,9 @@ const BASE_CFG = {
     horzLine: { color: '#374151', labelBackgroundColor: '#1F2937' }
   },
   rightPriceScale: { borderColor: '#1F2937' },
-  timeScale:       { borderColor: '#1F2937', timeVisible: false, fixLeftEdge: true, fixRightEdge: true }
+  timeScale:       { borderColor: '#1F2937', timeVisible: false, fixLeftEdge: false, fixRightEdge: false, rightOffset: 6, minBarSpacing: 0.5 },
+  handleScroll:    { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+  handleScale:     { mouseWheel: true, pinch: true, axisPressedMouseMove: true }
 };
 
 const LEGENDS = {
@@ -276,7 +286,6 @@ function hideError() { document.getElementById('error-banner').classList.add('hi
 
 function initUSCharts() {
   [chart1, chart2, chart3, chart4].forEach(c => { try { c && c.remove(); } catch(e){} });
-  candleMap = {};
   const c1 = document.getElementById('rs-ratio-viewport'),
         c2 = document.getElementById('spx-viewport'),
         c3 = document.getElementById('div-viewport'),
@@ -294,40 +303,50 @@ function initUSCharts() {
 
   renderAllLegends();
 
-  // Crosshair sync
-  let syncing = false;
+  // Crosshair sync: at most once per animation frame, newest position wins
+  let syncing = false, crossRaf = 0, crossPend = null, hoverChart = null;
   function syncCross(time, src) {
-    if (syncing) return;
-    syncing = true;
-    try {
-      const pairs = [
-        [chart1, rsLineS], [chart2, spxSeries], [chart3, divSeries], [chart4, candleSeries]
-      ];
-      pairs.forEach(([c, s]) => {
-        if (c !== src) {
-          if (time) { try { c.setCrosshairPosition(NaN, time, s); } catch(e) {} }
-          else      { try { c.clearCrosshairPosition(); } catch(e) {} }
-        }
-      });
-      if (time && candleMap[time]) updateOHLCV(candleMap[time]);
-      else if (!time) setOverlayOHLC(lastCandle);   // pointer left the chart: show the latest candle
-    } finally { syncing = false; }
+    crossPend = { time, src };
+    if (crossRaf) return;
+    crossRaf = requestAnimationFrame(() => {
+      crossRaf = 0;
+      const { time, src } = crossPend; crossPend = null;
+      if (syncing) return;
+      syncing = true;
+      try {
+        const pairs = [
+          [chart1, rsLineS], [chart2, spxSeries], [chart3, divSeries], [chart4, candleSeries]
+        ];
+        pairs.forEach(([c, s]) => {
+          if (c !== src) {
+            if (time) { try { c.setCrosshairPosition(NaN, time, s); } catch(e) {} }
+            else      { try { c.clearCrosshairPosition(); } catch(e) {} }
+          }
+        });
+        if (time && candleMap[time]) updateOHLCV(candleMap[time]);
+        else if (!time) setOverlayOHLC(lastCandle);   // pointer left the chart: show the latest candle
+      } finally { syncing = false; }
+    });
   }
-  [chart1,chart2,chart3,chart4].forEach((c,i) => {
-    const series = [rsLineS, spxSeries, divSeries, candleSeries][i];
-    c.subscribeCrosshairMove(p => syncCross(p.time||null, c));
+  [[chart1,c1],[chart2,c2],[chart3,c3],[chart4,c4]].forEach(([c,el]) => {
+    el.addEventListener('mouseenter', () => { hoverChart = c; });
+    el.addEventListener('mouseleave', () => { if (hoverChart === c) { hoverChart = null; syncCross(null, c); } });
+    // only the chart under the pointer drives the others; synced charts never echo back
+    c.subscribeCrosshairMove(p => { if (c === hoverChart) syncCross(p.time || null, c); });
   });
 
-  // Time scale sync
+  // Time scale sync, with a lock so the charts do not keep re-triggering each other
+  let rangeLock = false;
   function bindTS(src, ...targets) {
     src.timeScale().subscribeVisibleLogicalRangeChange(r => {
-      if (r) targets.forEach(t => t.timeScale().setVisibleLogicalRange(r));
+      if (!r || rangeLock) return;
+      rangeLock = true;
+      try { targets.forEach(t => t.timeScale().setVisibleLogicalRange(r)); } finally { rangeLock = false; }
     });
   }
   bindTS(chart4, chart1, chart2, chart3);
   bindTS(chart1, chart4, chart2, chart3);
   chart4.timeScale().subscribeVisibleLogicalRangeChange(() => paintShading());
-  chart4.timeScale().subscribeVisibleTimeRangeChange(()   => paintShading());
 
   if (window.__rsRO) window.__rsRO.disconnect();
   window.__rsRO = new ResizeObserver(() => {
@@ -362,6 +381,21 @@ function updateOHLCV(c) {
   document.getElementById('tip-rspct').innerText = c.rs_pct !== undefined ? c.rs_pct : '—';
   // The separate top bar stays hidden: the same values are now shown on the chart itself.
 }
+
+/* ── Reset view: put the chart back in the visible area (last ~2 years, price scales auto-fit) ── */
+let _nBars = 0;
+function resetChartView() {
+  const cs = [chart1, chart2, chart3, chart4];
+  if (!cs.every(Boolean) || !_nBars) return;
+  cs.forEach(c => {
+    ['left','right'].forEach(id => { try { c.priceScale(id).applyOptions({ autoScale: true }); } catch(e) {} });
+  });
+  const bars = 504;
+  if (_nBars > bars) chart4.timeScale().setVisibleLogicalRange({ from: _nBars - bars, to: _nBars + 6 });   // other panes follow via the range sync
+  else cs.forEach(c => c.timeScale().fitContent());
+  setTimeout(paintShading, 30);
+}
+document.getElementById('price-viewport').addEventListener('dblclick', resetChartView);
 
 /* ── Fullscreen ── */
 function toggleChartFullscreen() {
@@ -405,35 +439,50 @@ function syncRangeBtns(r) {
   document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.range===r));
 }
 
-/* ── Divergence background shading ── */
+/* ── Divergence background shading ──
+   The band elements are built once per loaded symbol and only moved (one repaint per animation frame). */
+let _shadeFor = null, _shadeBands = [], _shadeRaf = 0;
 function paintShading() {
+  if (_shadeRaf) return;
+  _shadeRaf = requestAnimationFrame(() => { _shadeRaf = 0; _paintShadingNow(); });
+}
+function _paintShadingNow() {
   const host = document.getElementById('price-bg-shading');
-  if (!chart4 || !lastTelemetry) { host.innerHTML=''; return; }
-  const dh = lastTelemetry.series.div_hist;
+  if (!chart4 || !lastTelemetry) { host.innerHTML=''; _shadeFor = null; _shadeBands = []; return; }
+  if (_shadeFor !== lastTelemetry) {                       // new symbol: rebuild the bands once
+    const dh = lastTelemetry.series.div_hist;
+    const bands = [];
+    let active = null;
+    for (let i=0;i<dh.length;i++) {
+      const phase = dh[i].value===2?'alpha':dh[i].value===-2?'flush':null;
+      if (phase) {
+        if (active && active.phase===phase) active.endIdx=i;
+        else { if (active) bands.push(active); active={phase,startIdx:i,endIdx:i}; }
+      } else if (active) { bands.push(active); active=null; }
+    }
+    if (active) bands.push(active);
+    host.innerHTML = '';
+    _shadeBands = bands.map(b => {
+      const el = document.createElement('div');
+      el.className = 'band';
+      const c = b.phase==='alpha'?'rgba(59,130,246,0.07)':'rgba(185,28,28,0.08)';
+      const bc= b.phase==='alpha'?'rgba(59,130,246,0.2)' :'rgba(185,28,28,0.2)';
+      el.style.cssText = `display:none;background:${c};border-left:1px solid ${bc};border-right:1px solid ${bc};`;
+      host.appendChild(el);
+      return { b, el, t1: dh[b.startIdx].time, t2: dh[b.endIdx].time };
+    });
+    _shadeFor = lastTelemetry;
+  }
   const ts = chart4.timeScale();
   const w  = document.getElementById('price-viewport').clientWidth;
   if (!w) return;
-
-  const bands = [];
-  let active = null;
-  for (let i=0;i<dh.length;i++) {
-    const phase = dh[i].value===2?'alpha':dh[i].value===-2?'flush':null;
-    if (phase) {
-      if (active && active.phase===phase) active.endIdx=i;
-      else { if (active) bands.push(active); active={phase,startIdx:i,endIdx:i}; }
-    } else if (active) { bands.push(active); active=null; }
-  }
-  if (active) bands.push(active);
-
-  host.innerHTML = bands.map(b => {
-    const x1=ts.timeToCoordinate(dh[b.startIdx].time), x2=ts.timeToCoordinate(dh[b.endIdx].time);
-    if (x1===null||x2===null) return '';
+  _shadeBands.forEach(o => {
+    const x1=ts.timeToCoordinate(o.t1), x2=ts.timeToCoordinate(o.t2);
+    if (x1===null||x2===null) { o.el.style.display='none'; return; }
     const l=Math.min(x1,x2)-3, r=Math.max(x1,x2)+3;
-    if (r<0||l>w) return '';
-    const c = b.phase==='alpha'?'rgba(59,130,246,0.07)':'rgba(185,28,28,0.08)';
-    const bc= b.phase==='alpha'?'rgba(59,130,246,0.2)' :'rgba(185,28,28,0.2)';
-    return `<div class="band" style="left:${l}px;width:${r-l}px;background:${c};border-left:1px solid ${bc};border-right:1px solid ${bc};"></div>`;
-  }).join('');
+    if (r<0||l>w) { o.el.style.display='none'; return; }
+    o.el.style.left = l+'px'; o.el.style.width = (r-l)+'px'; o.el.style.display = '';
+  });
 }
 
 /* ── PNG export ── */
@@ -470,17 +519,8 @@ function copyShareLink() {
 }
 
 /* ── Main load ── */
-function loadUSChartTelemetry(symbol, range) {
-  if (!symbol?.trim()) return;
-  symbol = symbol.trim().toUpperCase().replace('.NS','').replace('.','-');
-  range  = range || currentRange || '1Y';
-  currentSymbol = symbol;
-  currentRange  = range;
-  syncRangeBtns(range);
-  hideError();
-  document.getElementById('chart-spinner').classList.remove('hidden');
-  initUSCharts();
-
+let usChartsReady = false, usLoadToken = 0, usLoadAbort = null;
+function buildUSSeries() {
   // Series setup
   rsLineS  = chart1.addLineSeries({ color:'#22C55E', lineWidth:2.5, priceLineVisible:false, lastValueVisible:false });
   rsSma10S = chart1.addLineSeries({ color:'#3B82F6', lineWidth:1,   priceLineVisible:false, lastValueVisible:false });
@@ -519,11 +559,31 @@ function loadUSChartTelemetry(symbol, range) {
 
   // Register in ema map for toggle
   Object.assign(emaSeriesMap, {ema10S, ema20S, ema50S, ema100S, ema150S, ema200S});
+}
 
-  fetch(`/api/v1/chart-telemetry-us/${symbol}?range=${range}`)
+function loadUSChartTelemetry(symbol, range) {
+  if (!symbol?.trim()) return;
+  symbol = symbol.trim().toUpperCase().replace('.NS','').replace('.','-');
+  range  = range || currentRange || '1Y';
+  currentSymbol = symbol;
+  currentRange  = range;
+  syncRangeBtns(range);
+  hideError();
+  document.getElementById('chart-spinner').classList.remove('hidden');
+  // The four charts and their series are built once and reused for every symbol (no teardown, no flicker).
+  if (!usChartsReady) { initUSCharts(); buildUSSeries(); usChartsReady = true; }
+  const token = ++usLoadToken;                       // answers for symbols the user already left are ignored
+  if (usLoadAbort) usLoadAbort.abort();
+  usLoadAbort = new AbortController();
+
+
+  fetch(`/api/v1/chart-telemetry-us/${symbol}?range=${range}`, { signal: usLoadAbort.signal })
     .then(r => r.json())
     .then(data => {
+      if (token !== usLoadToken) return;
       if (data.status==='error') throw new Error(data.message);
+      candleMap = {};
+      volSeries.setMarkers([]); candleSeries.setMarkers([]); benchGhostS.setData([]);   // reused series: clear the previous symbol's extras
       lastTelemetry = data;
 
       document.getElementById('active-ticker-badge').innerText = data.symbol;
@@ -590,36 +650,30 @@ function loadUSChartTelemetry(symbol, range) {
         benchGhostS.setData(spxRaw.map(pt => ({ time: pt.time, value: (pt.value / spxBase) * priceBase })));
       }
 
-      // Vol dry-up / climax coloring + climax markers
+      // Volume read
       const candles = data.series.candles, nC = candles.length;
-      const climaxMarkersUS = [];
-      const volData = candles.map((c, i) => {
-        const isUp = c.close >= c.open;
-        // 20-bar rolling average (use vol_sma20 from API when available, else compute inline)
-        const avg20 = c.vol_sma20 || (() => {
-          const slice = candles.slice(Math.max(0, i - 19), i + 1);
-          return slice.reduce((s, x) => s + x.volume, 0) / slice.length;
-        })();
-        // Price run: close risen >5% over last 10 bars
-        const priceRunStart = i >= 10 ? candles[i - 10].close : c.close;
-        const inRun = priceRunStart > 0 && (c.close / priceRunStart - 1) > 0.05;
-        // Dry-up: volume < 70% of avg during a price run — participation waning
-        const isDryUp  = avg20 > 0 && c.volume < avg20 * 0.70 && inRun;
-        // Climax: volume > 2× avg — possible exhaustion/distribution
-        const isClimax = avg20 > 0 && c.volume > avg20 * 2.0;
-        if (isClimax && avg20 > 0)
-          climaxMarkersUS.push({ time: c.time, mult: (c.volume / avg20).toFixed(1) });
-        const color = isDryUp  ? 'rgba(251,191,36,0.55)'   // amber  — dry-up
-                    : isClimax ? 'rgba(168,85,247,0.55)'    // purple — climax
-                    : isUp     ? 'rgba(22,163,74,0.42)'     // green  — up day
-                    :            'rgba(220,38,38,0.42)';    // red    — down day
-        return { time: c.time, value: c.volume, color };
-      });
+      // Volume read (same as the Sigma chart): each bar is compared with the previous 20 bars' average.
+      // Up day 2x+ = blue buying surge, down day 2x+ = purple selling surge (arrow + multiple),
+      // amber = thin volume (under 0.7x) while price runs up more than 5% in 10 bars.
+      const volMarks = [];
+      const volData = new Array(candles.length);
+      let volRun = 0;
+      for (let i = 0; i < candles.length; i++) {
+        const cc = candles[i], v = cc.volume || 0, up = cc.close >= cc.open;
+        const nPrev = Math.min(i, 20), avg = nPrev >= 10 ? volRun / nPrev : 0;   // previous bars only
+        const base = i >= 10 ? candles[i - 10].close : cc.close;
+        const inRun = base > 0 && (cc.close / base - 1) > 0.05;
+        let color = up ? 'rgba(34,197,94,0.45)' : 'rgba(239,68,68,0.45)';
+        if (avg && v >= avg * 2) {
+          color = up ? 'rgba(56,189,248,0.85)' : 'rgba(192,132,252,0.85)';
+          volMarks.push({ time: cc.time, position: 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown',
+            color: up ? '#38bdf8' : '#c084fc', size: 0, text: (v / avg).toFixed(1) + '\u00d7' });
+        } else if (avg && v < avg * 0.7 && inRun) color = 'rgba(251,191,36,0.6)';
+        volData[i] = { time: cc.time, value: v, color };
+        volRun += v; if (i >= 20) volRun -= candles[i - 20].volume || 0;
+      }
       volSeries.setData(volData);
-      if (climaxMarkersUS.length)
-        volSeries.setMarkers(climaxMarkersUS.map(m => ({
-          time: m.time, position: 'aboveBar', color: '#A855F7', shape: 'arrowUp', size: 0, text: `${m.mult}×`
-        })));
+      volSeries.setMarkers(volMarks);
 
       ema10S.setData(data.series.ema10);
       ema20S.setData(data.series.ema20);
@@ -642,14 +696,17 @@ function loadUSChartTelemetry(symbol, range) {
         })));
       }
 
-      [chart1,chart2,chart3,chart4].forEach(c=>c.timeScale().fitContent());
+      _nBars = data.series.candles.length;
+      resetChartView();
       document.getElementById('chart-spinner').classList.add('hidden');
       pushSymHistory(symbol);
       _histIdx = -1;
       setTimeout(paintShading, 30);
+      try { cfLoad(symbol, 'US'); } catch (e) {}
       buildSignalPanel(data);
     })
     .catch(err => {
+      if ((err && err.name === 'AbortError') || token !== usLoadToken) return;
       document.getElementById('chart-spinner').classList.add('hidden');
       showError(`Couldn't load ${symbol}: ${err.message}`);
     });

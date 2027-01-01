@@ -32,6 +32,10 @@ DEFAULT_LABEL = {'IND': 'Nifty 500 (default)', 'US': 'S&P 500 (default)'}
 BENCH         = {'IND': '^CRSLDX', 'US': '^GSPC'}
 TF_LABEL      = {'1d': 'Daily', '1wk': 'Weekly'}
 LOOKBACK      = {'1d': 520, '1wk': 1820, '1mo': 3650}
+# Chart-only timeframes: consecutive 5 / 25 trading-day bars (as TradingView's 5D / 25D), built from daily data
+AGG_DAYS      = {'5d': 5, '25d': 25}
+CHART_TF      = ('1d', '1wk', '5d', '25d')
+AGG_ANCHOR    = pd.Timestamp('2014-01-01')   # bars are counted from here, so they do not shift from day to day
 MIN_PRICE     = {'IND': 50.0, 'US': 5.0}
 MIN_AVG_VOL   = 50_000
 
@@ -607,7 +611,7 @@ def sigma_chart_page():
     market = request.args.get('market', 'IND').upper()
     market = market if market in ('IND', 'US') else 'IND'
     tf = request.args.get('tf', '1d')
-    tf = tf if tf in TF_LABEL else '1d'
+    tf = tf if tf in CHART_TF else '1d'
     symbol = (request.args.get('symbol') or ('^NSEI' if market == 'IND' else '^GSPC')).strip()
     return render_template('sigma_line_chart.html', symbol=symbol, market=market, tf=tf,
                            defaults=SL.PARAMS)
@@ -626,12 +630,196 @@ def _level_json(lv, start, fmt):
     }
 
 
+RS_WIN = {'1d': (21, 63, 126), '1wk': (4, 13, 26), '1mo': (3, 6, 12), '5d': (4, 13, 26), '25d': (3, 6, 12)}
+RS_MA = {'1d': 50, '1wk': 20, '1mo': 10, '5d': 20, '25d': 10}
+
+
+def _agg_days(df, k):
+    """Sequential k-trading-day bars counted from AGG_ANCHOR (the last bar may be partial, like a live
+    TradingView bar).  Each bar is dated by its first day.  Returns (frame, array of each bar's last day)."""
+    d = df[df.index >= AGG_ANCHOR].dropna(subset=['Close'])
+    if d.empty:
+        return None, None
+    gid = np.arange(len(d)) // k
+    g = d.groupby(gid)
+    out = pd.DataFrame({'Open': g['Open'].first(), 'High': g['High'].max(),
+                        'Low': g['Low'].min(), 'Close': g['Close'].last()})
+    if 'Volume' in d.columns:
+        out['Volume'] = g['Volume'].sum()
+    ends = d.index.to_series().groupby(gid).last().to_numpy()
+    out.index = pd.DatetimeIndex(d.index.to_series().groupby(gid).first().to_numpy())
+    return out, ends
+
+
+def _daily_lookback(tf):
+    """Calendar days of daily history needed for a chart timeframe."""
+    if tf in AGG_DAYS:
+        return (pd.Timestamp.today().normalize() - AGG_ANCHOR).days + 30
+    return LOOKBACK[tf] + 1100
+BENCH_NAME = {'^CRSLDX': 'Nifty 500', '^GSPC': 'S&P 500'}
+
+
+def _rs_block(market, tf, o, sym):
+    """Relative strength of the stock against the market benchmark (Nifty 500 / S&P 500)."""
+    bench = BENCH[market]
+    out = {"bench": bench, "bench_name": BENCH_NAME.get(bench, bench), "ok": False}
+    try:
+        agg = tf in AGG_DAYS
+        bd, _ = _cache(market).get_price_history_bulk([bench], interval='1d' if agg else tf,
+                                                      lookback_days=_daily_lookback(tf))
+        bdf = _norm(bd.get(bench))
+        if bdf is None or len(bdf) < 30:
+            return out
+        s = pd.Series(o['close'], index=o['index'])
+        if agg:        # benchmark close on the last day of each bar
+            b = pd.Series(bdf['Close'].reindex(pd.DatetimeIndex(o['bar_end']), method='ffill').to_numpy(), index=s.index)
+        else:
+            b = bdf['Close'].reindex(s.index).ffill()
+        ok = b.notna()
+        s, b = s[ok], b[ok]
+        if len(s) < 30:
+            return out
+        wins = RS_WIN[tf]
+        rows = []
+        for w in wins:
+            if len(s) > w:
+                sr = float(s.iloc[-1] / s.iloc[-1 - w] - 1) * 100
+                br = float(b.iloc[-1] / b.iloc[-1 - w] - 1) * 100
+                rows.append({"bars": w, "stock": round(sr, 1), "bench": round(br, 1), "diff": round(sr - br, 1)})
+        ratio = s / b
+        ma = ratio.rolling(RS_MA[tf]).mean()
+        above = bool(ratio.iloc[-1] > ma.iloc[-1]) if not np.isnan(ma.iloc[-1]) else None
+        mid = rows[1] if len(rows) > 1 else (rows[0] if rows else None)
+        out.update({"ok": True, "rows": rows, "ratio_above_ma": above,
+                    "outperforming": bool(mid and mid["diff"] > 0 and above is not False)})
+        # percentile versus the stocks of the last screener scan, if this symbol was in it
+        try:
+            with open(_results_path(market), encoding='utf-8') as f:
+                last = json.load(f)
+            key = sym.replace('.NS', '')
+            for r in last.get('all_stocks', []):
+                if r.get('symbol') == key and r.get('rs_pct') is not None:
+                    out["rs_pct"] = r['rs_pct']
+                    out["rs_pct_scan"] = last.get('time')
+                    break
+        except Exception:
+            pass
+    except Exception as e:
+        out["error"] = str(e)
+    return out
+
+
+def _verdict(o, rs):
+    """Momentum verdict from the three lines' momentum plus the index comparison."""
+    mom = {n: SL.momentum(o, n) for n in SL.LINES}
+    bull = sum(1 for n in SL.LINES if mom[n]['state'] == 'Bull')
+    strong = sum(1 for n in SL.LINES if mom[n]['label'] == 'Strong bullish')
+    beating = bool(rs and rs.get('ok') and rs.get('outperforming'))
+    if bull == 3 and strong >= 2 and beating:
+        label = 'Good'
+    elif bull >= 2 and (strong >= 1 or beating):
+        label = 'Mixed'
+    else:
+        label = 'Weak'
+    return {"label": label, "lines_green": bull, "strong": strong, "beating_index": beating}, mom
+
+
+@sigma_bp.route("/sigma-chart/summary")
+def sigma_chart_summary():
+    """Compact read for one stock (entry status, stop, risk %, momentum, RS) used by the fast carousel."""
+    market = request.args.get('market', 'IND').upper()
+    market = {'NSE': 'IND', 'IND': 'IND', 'US': 'US'}.get(market, 'IND')
+    tf = '1d'
+    sym = _chart_symbol(request.args.get('symbol', ''), market)
+    if not sym:
+        return jsonify({"error": "symbol required"}), 400
+    try:
+        data, _ = _cache(market).get_price_history_bulk([sym], interval=tf, lookback_days=LOOKBACK[tf] + 1100)
+        df = _norm(data.get(sym))
+    except Exception as e:
+        return jsonify({"error": f"data error: {e}"}), 500
+    if df is None or len(df) < 60:
+        return jsonify({"error": f"Not enough price data for {sym}"}), 404
+    o = SL.compute(df, tf)
+    a = SL.analyse(o) if o else None
+    if not a:
+        return jsonify({"error": "Could not compute sigma lines"}), 404
+    rs = _rs_block(market, tf, o, sym)
+    verdict, mom = _verdict(o, rs)
+    tr = SL.trades(o, 'wave')
+    last = tr[-1] if tr else None
+    t = lambda ts: ts.strftime("%Y-%m-%d")
+    open_trade = None
+    if last and last['open']:
+        open_trade = {"entry_time": t(last['entry_time']), "entry": round(last['entry'], 2),
+                      "stop": round(last['stop'], 2), "ret_pct": round(last['ret_pct'], 1)}
+    red = [n for n in SL.LINES if a[n + '_state'] == 'Bear']
+    if open_trade:
+        status = "In a long trade"
+    elif a['signal'] == 'Fresh Buy':
+        status = "Fresh entry signal"
+    elif a['signal'] == 'Trending':
+        status = "Trending (no fresh trigger)"
+    elif a['signal'] == 'Pullback':
+        status = "Pullback (tide and wave green, ripple red)"
+    elif red:
+        status = "No entry: " + ", ".join(red) + " line" + ("s" if len(red) > 1 else "") + " red"
+    else:
+        status = "All lines green, waiting for a trigger"
+    return jsonify({
+        "symbol": sym.replace('.NS', ''), "asof": t(o['index'][-1]), "analysis": a, "status": status,
+        "momentum": mom, "verdict": verdict, "rs": rs, "open_trade": open_trade,
+    })
+
+
+@sigma_bp.route("/sigma-chart/cashflow")
+def sigma_chart_cashflow():
+    """Annual operating cash flow vs net profit. Extra info only: never raises, never affects the chart."""
+    market = request.args.get('market', 'IND').upper()
+    market = market if market in ('IND', 'US') else 'IND'
+    sym = _chart_symbol(request.args.get('symbol', ''), market)
+    if not sym or sym.startswith('^'):
+        return jsonify({"ok": False, "message": "Cash flow is shown for individual stocks only."})
+    try:
+        from app.services import cashflow_service as CF
+        return jsonify({"ok": True, **CF.get_cashflow(sym, market)})
+    except Exception as e:
+        return jsonify({"ok": False, "message": "Cash flow data is not available for this symbol (" + str(e)[:100] + ")."})
+
+
+@sigma_bp.route("/sigma-chart/institutions")
+def sigma_chart_institutions():
+    """FII / DII holding trend (quarterly filings) and bulk / block deals for an NSE stock."""
+    market = request.args.get('market', 'IND').upper()
+    sym = (request.args.get('symbol') or '').strip()
+    if market != 'IND':
+        return jsonify({"ok": False, "message": "FII / DII data is available for Indian (NSE) stocks only."})
+    if not sym:
+        return jsonify({"ok": False, "message": "symbol required"}), 400
+    # Extra data only: whatever goes wrong here must never affect the chart, so nothing escapes this route.
+    out = {"ok": True, "symbol": sym.upper(), "holding": None, "deals": None, "errors": []}
+    try:
+        from app.services import institutional_service as INST
+        out["symbol"] = INST._clean_symbol(sym)
+        try:
+            out["holding"] = INST.get_shareholding(sym)
+        except Exception as e:
+            out["errors"].append("Holding trend unavailable: " + str(e)[:120])
+        try:
+            out["deals"] = INST.get_deals(sym)
+        except Exception as e:
+            out["errors"].append("Deals unavailable: " + str(e)[:120])
+    except Exception as e:                       # e.g. the service itself failed to import
+        out["errors"].append("Institutional data unavailable: " + str(e)[:120])
+    return jsonify(out)
+
+
 @sigma_bp.route("/sigma-chart/data")
 def sigma_chart_data():
     market = request.args.get('market', 'IND').upper()
     market = market if market in ('IND', 'US') else 'IND'
     tf = request.args.get('tf', '1d')
-    tf = tf if tf in TF_LABEL else '1d'
+    tf = tf if tf in CHART_TF else '1d'
     sym = _chart_symbol(request.args.get('symbol', ''), market)
     if not sym:
         return jsonify({"error": "symbol required"}), 400
@@ -644,15 +832,22 @@ def sigma_chart_data():
         except ValueError:
             pass
     try:
-        data, _ = _cache(market).get_price_history_bulk([sym], interval=tf, lookback_days=LOOKBACK[tf] + 1100)
+        data, _ = _cache(market).get_price_history_bulk([sym], interval='1d' if tf in AGG_DAYS else tf,
+                                                        lookback_days=_daily_lookback(tf))
         df = _norm(data.get(sym))
     except Exception as e:
         return jsonify({"error": f"data error: {e}"}), 500
-    if df is None or len(df) < 60:
+    bar_end = None
+    if df is not None and tf in AGG_DAYS:
+        df = df[~df.index.duplicated()].sort_index()
+        df, bar_end = _agg_days(df, AGG_DAYS[tf])
+    if df is None or len(df) < (30 if tf == '25d' else 60):
         return jsonify({"error": f"Not enough price data for {sym}"}), 404
     o = SL.compute(df, tf, pr)
     if not o:
         return jsonify({"error": "Could not compute sigma lines"}), 404
+    if bar_end is not None:
+        o['bar_end'] = bar_end[:len(o['index'])]
     sel = request.args.get('line', 'wave')
     sel = sel if sel in SL.LINES else 'wave'
 
@@ -661,11 +856,13 @@ def sigma_chart_data():
 
     idx = o['index']
     N = len(idx)
-    start = max(0, N - (260 if tf == '1d' else 200 if tf == '1wk' else 120) * 2)
+    start = 0 if tf == '25d' else max(0, N - 260) if tf == '5d' else max(0, N - (260 if tf == '1d' else 200) * 2)
     out_idx = range(start, N)
     f = lambda a, i: None if np.isnan(a[i]) else round(float(a[i]), 2)
+    vol = (df['Volume'].reindex(idx).fillna(0).to_numpy(float) if 'Volume' in df.columns else np.zeros(N))
     bars = [{"time": t(idx[i]), "open": round(float(o['open'][i]), 2), "high": round(float(o['high'][i]), 2),
-             "low": round(float(o['low'][i]), 2), "close": round(float(o['close'][i]), 2)} for i in out_idx]
+             "low": round(float(o['low'][i]), 2), "close": round(float(o['close'][i]), 2),
+             "volume": int(vol[i])} for i in out_idx]
     lines, states = {}, {}
     for name in SL.LINES:
         lines[name] = [f(o[name], i) for i in out_idx]
@@ -675,9 +872,11 @@ def sigma_chart_data():
         "bars": bars, "lines": lines, "states": states,
         "bull_line": [f(o['bull_line'], i) for i in out_idx],
         "bear_line": [f(o['bear_line'], i) for i in out_idx],
+        "avg_line": [f(o['avg_line'], i) for i in out_idx],
         "blue_dots": [t(idx[i]) for i in out_idx if o['blue_dot'][i]],
         "pink_dots": [t(idx[i]) for i in out_idx if o['pink_dot'][i]],
         "analysis": SL.analyse(o),
+        "rs": _rs_block(market, tf, o, sym),
         # Phase A: markers and levels for the chart (only bars inside the visible window)
         "events": [{"time": t(e["time"]), "type": e["type"], "line": e["line"], "price": round(e["price"], 2)}
                    for e in SL.events(o) if e["i"] >= start],

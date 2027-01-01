@@ -10,7 +10,8 @@
 //      breakout) or peak (down breakout), then steps with every higher low / lower high
 //    * green bars = all three lines bullish, red = all bearish, white (or your weak colour) = mixed
 //    * blue dot = all three lines just turned green, pink dot = all three just turned red
-//    * bull line / bear line = average of the three lines while all three agree
+//    * bull line / bear line = average of the three lines, drawn over the whole chart.
+//      Bull line: green while rising, white while falling. Bear line: red while falling, white while rising.
 //    * fakeout = a bar crosses a line but closes back on the right side
 //    * entry / safe stop / trailing stop / exit and the gap-up rule from the method's rules
 //
@@ -35,8 +36,8 @@ grpLines = "Lines"
 showTide   = input.bool(true,  "Tide",        group=grpLines)
 showWave   = input.bool(true,  "Wave",        group=grpLines)
 showRipple = input.bool(true,  "Ripple",      group=grpLines)
-showBull   = input.bool(true,  "Bull line (average while all three are green)", group=grpLines)
-showBear   = input.bool(false, "Bear line (average while all three are red)",   group=grpLines)
+showBull   = input.bool(true,  "Bull line (average: green rising, white falling)", group=grpLines)
+showBear   = input.bool(false, "Bear line (average: red falling, white rising)",  group=grpLines)
 showDots   = input.bool(true,  "Blue / pink dots", group=grpLines)
 colorBars  = input.bool(true,  "Colour the price bars", group=grpLines)
 colWeak    = input.color(color.white, "Weak / conflicting colour (white or orange)", group=grpLines)
@@ -44,8 +45,10 @@ colWeak    = input.color(color.white, "Weak / conflicting colour (white or orang
 grpSwing = "Swing size (bars on each side of a peak / trough)"
 autoSwing = input.bool(true, "Automatic by timeframe (Daily 2/4/8, Weekly 2/3/5, Monthly 2/3/4)", group=grpSwing)
 manR = input.int(2, "Ripple (manual)", minval=1, maxval=60, group=grpSwing)
-manW = input.int(4, "Wave (manual)",   minval=1, maxval=60, group=grpSwing)
-manT = input.int(8, "Tide (manual)",   minval=1, maxval=60, group=grpSwing)
+manW = input.int(3, "Wave (manual)",   minval=1, maxval=60, group=grpSwing)
+manT = input.int(6, "Tide (manual)",   minval=1, maxval=60, group=grpSwing)
+manRL = input.int(1, "Ripple bars on the left (manual)", minval=1, maxval=60, group=grpSwing)
+manTL = input.int(1, "Tide bars on the left (manual)", minval=1, maxval=60, group=grpSwing)
 
 grpSig = "Signals and trades"
 selName   = input.string("Wave", "Signals / trades follow this line", options=["Ripple", "Wave", "Tide"], group=grpSig)
@@ -59,8 +62,12 @@ showTP    = input.bool(true,  "Latest trough / peak lines", group=grpSig)
 showTable = input.bool(true,  "Momentum table", group=grpSig)
 
 nR = autoSwing ? 2 : manR
-nW = autoSwing ? (timeframe.isweekly ? 3 : timeframe.ismonthly ? 3 : 4) : manW
-nT = autoSwing ? (timeframe.isweekly ? 5 : timeframe.ismonthly ? 4 : 8) : manT
+nW = autoSwing ? (timeframe.isweekly ? 3 : timeframe.ismonthly ? 3 : 3) : manW
+nT = autoSwing ? (timeframe.isweekly ? 5 : timeframe.ismonthly ? 4 : timeframe.isdaily ? 6 : 8) : manT
+// bars needed on the left of a pivot: the daily ripple and tide use 1 (fit the published Nifty line), the rest are symmetric
+lR = autoSwing ? (timeframe.isdaily ? 1 : nR) : manRL
+lW = nW
+lT = autoSwing ? (timeframe.isdaily ? 1 : nT) : manTL
 
 colGreen = color.new(#22ff22, 0)
 colRed   = color.new(#ff2222, 0)
@@ -68,12 +75,12 @@ colRed   = color.new(#ff2222, 0)
 // ── One sigma line ───────────────────────────────────────────────────────────
 // Returns [level, state (+1 bullish / -1 bearish), flip (+1 up / -1 down breakout on this bar),
 //          settle (+1 / -1 on the bar the line finished flipping), current segment length, previous one]
-f_sigma(int n) =>
-    float pl = ta.pivotlow(low, n, n)          // known n bars after the pivot
-    float ph = ta.pivothigh(high, n, n)
-    float smaC  = ta.sma(close, 2 * n + 1)
-    float lowN  = ta.lowest(low, 2 * n + 1)
-    float highN = ta.highest(high, 2 * n + 1)
+f_sigma(int n, int lf) =>
+    float pl = ta.pivotlow(low, lf, n)         // known n bars after the pivot
+    float ph = ta.pivothigh(high, lf, n)
+    float smaC  = ta.sma(close, lf + n + 1)
+    float lowN  = ta.lowest(low, lf + n + 1)
+    float highN = ta.highest(high, lf + n + 1)
     var float lv = na
     var int st = 0
     var bool pend = false
@@ -94,7 +101,7 @@ f_sigma(int n) =>
         if array.size(phs) > 120
             array.shift(phs)
 
-    if bar_index == 2 * n
+    if bar_index == lf + n
         if close >= smaC
             st := 1
             lv := lowN
@@ -102,7 +109,7 @@ f_sigma(int n) =>
             st := -1
             lv := highN
         pend := false
-    else if bar_index > 2 * n and st != 0
+    else if bar_index > lf + n and st != 0
         if st == 1
             if close < lv                            // down breakout
                 st := -1
@@ -146,9 +153,9 @@ f_sigma(int n) =>
             segNow += 1
     [st == 0 ? na : lv, st, flip, settle, segNow, segPrev]
 
-[rLn, rSt, rFl, rSe, rSn, rSp] = f_sigma(nR)
-[wLn, wSt, wFl, wSe, wSn, wSp] = f_sigma(nW)
-[tLn, tSt, tFl, tSe, tSn, tSp] = f_sigma(nT)
+[rLn, rSt, rFl, rSe, rSn, rSp] = f_sigma(nR, lR)
+[wLn, wSt, wFl, wSe, wSn, wSp] = f_sigma(nW, lW)
+[tLn, tSt, tFl, tSe, tSn, tSp] = f_sigma(nT, lT)
 
 // ── Composite state ──────────────────────────────────────────────────────────
 allBull = rSt == 1 and wSt == 1 and tSt == 1
@@ -173,12 +180,18 @@ plot(showTide   ? tLn : na, "Tide",   color=tideCol,   linewidth=3, style=plot.s
 plot(showWave   ? wLn : na, "Wave",   color=waveCol,   linewidth=2, style=plot.style_stepline)
 plot(showRipple ? rLn : na, "Ripple", color=rippleCol, linewidth=1, style=plot.style_stepline)
 
-plot(showBull and allBull ? avgLn : na, "Bull line", color=colGreen, linewidth=2, style=plot.style_linebr)
-plot(showBear and allBear ? avgLn : na, "Bear line", color=colRed,   linewidth=2, style=plot.style_linebr)
+// direction of the average line: the last change wins, so flat steps keep the previous colour
+var int avgDir = 0
+avgDir := avgLn > nz(avgLn[1], avgLn) ? 1 : avgLn < nz(avgLn[1], avgLn) ? -1 : avgDir
+bullCol = showBear ? (avgDir == 1 ? colGreen : colRed) : (avgDir == 1 ? colGreen : colWeak)   // both on: green up / red down
+bearCol = avgDir == -1 ? colRed : colWeak
+plot(showBull ? avgLn : na, "Bull line", color=bullCol, linewidth=2, style=plot.style_linebr)
+plot(showBear and not showBull ? avgLn : na, "Bear line", color=bearCol, linewidth=2, style=plot.style_linebr)
 
 // ── The line signals and trades follow ───────────────────────────────────────
 selIdx = selName == "Ripple" ? 0 : selName == "Wave" ? 1 : 2
 nSel   = selIdx == 0 ? nR : selIdx == 1 ? nW : nT
+lSel   = selIdx == 0 ? lR : selIdx == 1 ? lW : lT
 selLn  = selIdx == 0 ? rLn : selIdx == 1 ? wLn : tLn
 selSt  = selIdx == 0 ? rSt : selIdx == 1 ? wSt : tSt
 selFl  = selIdx == 0 ? rFl : selIdx == 1 ? wFl : tFl
@@ -271,8 +284,8 @@ if showTrade and conf and exitNow
               color=color.new(#e879f9, 0), textcolor=color.black, size=size.small)
 
 // ── Support / resistance, latest trough / peak ───────────────────────────────
-float pSelL = ta.pivotlow(low, nSel, nSel)
-float pSelH = ta.pivothigh(high, nSel, nSel)
+float pSelL = ta.pivotlow(low, lSel, nSel)
+float pSelH = ta.pivothigh(high, lSel, nSel)
 var float lastPL = na
 var float lastPH = na
 if not na(pSelL)

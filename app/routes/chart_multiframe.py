@@ -4,6 +4,7 @@ import json
 import numpy as np
 import pandas as pd
 import yfinance as yf
+from app.services import price_guard
 from flask import Blueprint, render_template, jsonify, request
 
 chart_multiframe_bp = Blueprint("chart_multiframe", __name__)
@@ -42,7 +43,7 @@ MARKET_BENCHMARK = {"US": "^GSPC", "NSE": "^CRSLDX"}
 #
 # IMPORTANT DATA-SOURCING NOTE: hourly bars are NOT derived from daily data —
 # that's not how resampling works (you can't create finer granularity from
-# coarser data). Daily and Weekly both come from ONE daily yf.download() call
+# coarser data). Daily and Weekly both come from ONE daily price_guard.download() call
 # (weekly via resampling that daily data). Hourly requires its OWN separate
 # intraday download (interval='60m'), which Yahoo/yfinance caps at roughly
 # the last 730 days regardless of how much daily history exists — so the
@@ -357,12 +358,12 @@ def fetch_bars(fetch_symbol, benchmark_symbol, timeframe):
     cfg = TIMEFRAME_CONFIG[timeframe]
 
     if cfg["source"] == "intraday":
-        raw = yf.download(
+        raw = price_guard.download(
             [fetch_symbol, benchmark_symbol], period=cfg["download_period"], interval="60m",
             auto_adjust=True, progress=False
         )
     else:
-        raw = yf.download(
+        raw = price_guard.daily(
             [fetch_symbol, benchmark_symbol], period=cfg["download_period"], interval="1d",
             auto_adjust=True, progress=False
         )

@@ -124,8 +124,8 @@
     <table id="candTable{{ mkt_id }}" class="min-w-full text-left text-xs">
       <thead class="bg-slate-200 dark:bg-slate-800/60 border-b-2 border-slate-300 dark:border-slate-800 sticky top-0 z-10">
         <tr>
-          {% for h, t, al in [('#','',''),('Symbol','Click to open chart',''),('Score','0-100 from strength, volume, volatility and nearness to the 52-week high','right'),('Price','','right'),('1Y Ret','12-month return','right'),('6M Ret','6-month return','right'),('RS %ile','12-month strength percentile within the scanned list','right'),('Vol 50/200','50-day average volume / 200-day average volume','right'),('ATR %','14-day average daily range as % of price','right'),('From 52W High','','right'),('EPS Gr','Latest quarterly earnings growth (information only)','right'),('Rev Gr','Revenue growth (information only)','right'),('ROE','Return on equity','right'),('D/E','Debt to equity','right'),('Growth','Growth label from the fundamentals; a tripler-growth label needs EPS &ge; 40% and revenue &ge; 20%','center')] %}
-          <th class="px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 {{ 'text-right' if al == 'right' else ('text-center' if al == 'center' else '') }}" title="{{ t }}">{{ h }}</th>
+          {% for h, t, al in [('#','Click to restore the original ranking',''),('Symbol','Click to open chart',''),('Score','0-100 from strength, volume, volatility and nearness to the 52-week high','right'),('Price','','right'),('1Y Ret','12-month return','right'),('6M Ret','6-month return','right'),('RS %ile','12-month strength percentile within the scanned list','right'),('Vol 50/200','50-day average volume / 200-day average volume','right'),('ATR %','14-day average daily range as % of price','right'),('From 52W High','','right'),('EPS Gr','Latest quarterly earnings growth (information only)','right'),('Rev Gr','Revenue growth (information only)','right'),('ROE','Return on equity','right'),('D/E','Debt to equity','right'),('Growth','Growth label from the fundamentals; a tripler-growth label needs EPS &ge; 40% and revenue &ge; 20%','center')] %}
+          <th class="sortable-th px-3 py-3 font-bold uppercase text-gray-400 dark:text-slate-400 {{ 'text-right' if al == 'right' else ('text-center' if al == 'center' else '') }}" data-col="{{ loop.index0 }}" data-type="{{ 'text' if h == 'Symbol' else 'num' }}" onclick="sortCand(this)" title="{{ t }}">{{ h }} <span class="sort-arrow">&#8597;</span></th>
           {% endfor %}
         </tr>
       </thead>
@@ -133,8 +133,8 @@
         {% for c in cands %}
         {% set sym_display = c.symbol | replace('.NS','') | replace('.BO','') if mkt_id == 'IND' else c.symbol %}
         <tr class="hover:bg-violet-50/50 dark:hover:bg-violet-500/10 transition-colors even:bg-gray-50/40 dark:even:bg-slate-800/20">
-          <td class="px-3 py-3 text-gray-400 dark:text-slate-500 tabular-nums font-bold">{{ loop.index }}</td>
-          <td class="px-3 py-3">
+          <td class="px-3 py-3 text-gray-400 dark:text-slate-500 tabular-nums font-bold" data-sort="{{ loop.index }}">{{ loop.index }}</td>
+          <td class="px-3 py-3" data-sort="{{ sym_display }}">
             <div class="flex items-center gap-1.5">
               <a target="_blank" href="/analytics-chart-{{ 'ind' if mkt_id == 'IND' else 'us' }}?symbol={{ sym_display }}" class="ts-sym">{{ sym_display }}</a>
               <button type="button" onclick="copyTicker(this, '{{ sym_display }}')"
@@ -143,19 +143,19 @@
               </button>
             </div>
           </td>
-          <td class="px-3 py-3 text-right tabular-nums font-black text-violet-600 dark:text-violet-400">{{ '%.0f' | format(c.score) }}</td>
-          <td class="px-3 py-3 text-right tabular-nums">{{ cur }}{{ '{:,.2f}'.format(c.price) }}</td>
-          <td class="px-3 py-3 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if c.ret_12m > 0 else 'text-rose-600 dark:text-rose-400' }}">{{ '%+.0f' | format(c.ret_12m) }}%</td>
-          <td class="px-3 py-3 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if c.ret_6m > 0 else 'text-rose-600 dark:text-rose-400' }}">{{ '%+.0f' | format(c.ret_6m) }}%</td>
-          <td class="px-3 py-3 text-right tabular-nums">{{ c.rs_pct }}</td>
-          <td class="px-3 py-3 text-right tabular-nums">{{ '%.2f' | format(c.vol_ratio) }}&times;</td>
-          <td class="px-3 py-3 text-right tabular-nums">{{ '%.1f' | format(c.atr_pct) }}</td>
-          <td class="px-3 py-3 text-right tabular-nums">{{ '%.1f' | format(c.pct_from_high) }}%</td>
-          <td class="px-3 py-3 text-right tabular-nums">{% if c.eps_growth_pct is not none %}{{ '%+.0f' | format(c.eps_growth_pct) }}%{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
-          <td class="px-3 py-3 text-right tabular-nums">{% if c.rev_growth_pct is not none %}{{ '%+.0f' | format(c.rev_growth_pct) }}%{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
-          <td class="px-3 py-3 text-right tabular-nums">{% if c.roe_pct is not none %}{{ '%.0f' | format(c.roe_pct) }}%{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
-          <td class="px-3 py-3 text-right tabular-nums">{% if c.debt_equity is not none %}{{ '%.0f' | format(c.debt_equity) }}{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
-          <td class="px-3 py-3 text-center">
+          <td class="px-3 py-3 text-right tabular-nums font-black text-violet-600 dark:text-violet-400" data-sort="{{ c.score }}">{{ '%.0f' | format(c.score) }}</td>
+          <td class="px-3 py-3 text-right tabular-nums" data-sort="{{ c.price }}">{{ cur }}{{ '{:,.2f}'.format(c.price) }}</td>
+          <td class="px-3 py-3 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if c.ret_12m > 0 else 'text-rose-600 dark:text-rose-400' }}" data-sort="{{ c.ret_12m }}">{{ '%+.0f' | format(c.ret_12m) }}%</td>
+          <td class="px-3 py-3 text-right tabular-nums {{ 'text-emerald-600 dark:text-emerald-400' if c.ret_6m > 0 else 'text-rose-600 dark:text-rose-400' }}" data-sort="{{ c.ret_6m }}">{{ '%+.0f' | format(c.ret_6m) }}%</td>
+          <td class="px-3 py-3 text-right tabular-nums" data-sort="{{ c.rs_pct }}">{{ c.rs_pct }}</td>
+          <td class="px-3 py-3 text-right tabular-nums" data-sort="{{ c.vol_ratio }}">{{ '%.2f' | format(c.vol_ratio) }}&times;</td>
+          <td class="px-3 py-3 text-right tabular-nums" data-sort="{{ c.atr_pct }}">{{ '%.1f' | format(c.atr_pct) }}</td>
+          <td class="px-3 py-3 text-right tabular-nums" data-sort="{{ c.pct_from_high }}">{{ '%.1f' | format(c.pct_from_high) }}%</td>
+          <td class="px-3 py-3 text-right tabular-nums" data-sort="{{ c.eps_growth_pct if c.eps_growth_pct is not none else '' }}">{% if c.eps_growth_pct is not none %}{{ '%+.0f' | format(c.eps_growth_pct) }}%{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
+          <td class="px-3 py-3 text-right tabular-nums" data-sort="{{ c.rev_growth_pct if c.rev_growth_pct is not none else '' }}">{% if c.rev_growth_pct is not none %}{{ '%+.0f' | format(c.rev_growth_pct) }}%{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
+          <td class="px-3 py-3 text-right tabular-nums" data-sort="{{ c.roe_pct if c.roe_pct is not none else '' }}">{% if c.roe_pct is not none %}{{ '%.0f' | format(c.roe_pct) }}%{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
+          <td class="px-3 py-3 text-right tabular-nums" data-sort="{{ c.debt_equity if c.debt_equity is not none else '' }}">{% if c.debt_equity is not none %}{{ '%.0f' | format(c.debt_equity) }}{% else %}<span class="text-gray-300 dark:text-slate-600">&mdash;</span>{% endif %}</td>
+          <td class="px-3 py-3 text-center" data-sort="{{ {'tripler-growth': 4, 'strong': 3, 'weak': 2, 'no-data': 1}.get(c.growth_badge, '') }}">
             {% if c.growth_badge == 'tripler-growth' %}<span class="badge bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">Tripler growth</span>
             {% elif c.growth_badge == 'strong' %}<span class="badge bg-sky-100 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30">Strong</span>
             {% elif c.growth_badge == 'weak' %}<span class="badge bg-amber-100 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">Weak</span>
@@ -527,6 +527,36 @@ function sortTable(th) {
     return asc ? av - bv : bv - av;
   });
   rows.forEach(r => tbody.appendChild(r));
+}
+
+// ── Next Doubler Candidates sorting (blank values always last) ───────────────
+function sortCand(th) {
+  const col  = parseInt(th.dataset.col);
+  const text = th.dataset.type === 'text';
+  // first click: numbers high->low, text A->Z; '#' starts ascending
+  const first = (text || col === 0) ? 'asc' : 'desc';
+  const dir = th.dataset.sortDir ? (th.dataset.sortDir === 'asc' ? 'desc' : 'asc') : first;
+  th.closest('thead').querySelectorAll('.sortable-th').forEach(h => {
+    h.dataset.sortDir = '';
+    h.querySelector('.sort-arrow').innerHTML = '&#8597;';
+  });
+  th.dataset.sortDir = dir;
+  th.querySelector('.sort-arrow').innerHTML = dir === 'asc' ? '&#9650;' : '&#9660;';
+  const tbody = th.closest('table').querySelector('tbody');
+  const rows = Array.from(tbody.querySelectorAll('tr'));
+  const mul = dir === 'asc' ? 1 : -1;
+  const val = r => r.cells[col] ? (r.cells[col].dataset.sort ?? '') : '';
+  rows.sort((a, b) => {
+    const av = val(a), bv = val(b);
+    if (av === '' && bv === '') return 0;
+    if (av === '') return 1;
+    if (bv === '') return -1;
+    if (text) return mul * av.localeCompare(bv);
+    return mul * (parseFloat(av) - parseFloat(bv));
+  });
+  rows.forEach(r => tbody.appendChild(r));
+  if (col !== 0) rows.forEach((r, i) => { r.cells[0].textContent = i + 1; });
+  else rows.forEach(r => { r.cells[0].textContent = r.cells[0].dataset.sort; });
 }
 </script>
 

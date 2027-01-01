@@ -9,7 +9,7 @@ import sqlite3
 import pandas as pd
 from io import BytesIO
 from flask_wtf.csrf import validate_csrf, CSRFError
-from app.routes.stats_helpers import calculate_realized_pnl, is_win
+from app.routes.stats_helpers import calculate_realized_pnl, is_win, custom_range_from_args
 from app.services.market_data_cache import get_latest_prices as _get_latest_prices
 from app.services.market_data_cache import get_live_prices_fallback as _get_live_prices
 
@@ -604,8 +604,16 @@ def trade_history():
     elif date_range == 'last_year':
         start_date = today - timedelta(days=365)
 
+    # Custom From/To dates (either may be blank) override the preset above
+    end_date = None
+    custom = custom_range_from_args(request.args)
+    if custom:
+        start_date, end_date = custom
+
     if start_date:
         query = query.filter(Trade.exit_date >= start_date)
+    if end_date:
+        query = query.filter(Trade.exit_date <= end_date)
     if stock_filter:
         query = query.filter(Trade.stock_name == stock_filter)
     if strategy_filter:
@@ -692,6 +700,8 @@ def trade_history():
                                'avg_duration': avg_duration
                            },
                            selected_range=date_range,
+                           custom_from=custom[0].isoformat() if custom and custom[0] else '',
+                           custom_to=custom[1].isoformat() if custom and custom[1] else '',
                            selected_stock=stock_filter,
                            selected_strategy=strategy_filter,
                            selected_market=market_filter,
@@ -721,6 +731,16 @@ def export_history():
     elif date_range == 'last_year':
         start_date = today - timedelta(days=365)
         query = query.filter(Trade.exit_date >= start_date)
+
+    custom = custom_range_from_args(request.args)      # From/To dates add to (and override) the preset
+    if custom:
+        query = Trade.query.filter_by(user_id=current_user.id, status='Closed')
+        if stock_filter:
+            query = query.filter(Trade.stock_name == stock_filter)
+        if custom[0]:
+            query = query.filter(Trade.exit_date >= custom[0])
+        if custom[1]:
+            query = query.filter(Trade.exit_date <= custom[1])
 
     trades = query.order_by(Trade.exit_date.desc()).all()
 

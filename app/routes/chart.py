@@ -2,6 +2,7 @@ import os
 import json
 import pandas as pd
 import yfinance as yf
+from app.services import price_guard
 from datetime import datetime, timezone
 from flask import Blueprint, render_template, jsonify, request
 
@@ -30,7 +31,7 @@ def get_chart_telemetry(symbol):
         # ------------------------------------------------------------------
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         start = (datetime.now(timezone.utc) - pd.DateOffset(years=2)).strftime("%Y-%m-%d")
-        data = yf.download(
+        data = price_guard.daily(
             [formatted_stock, BENCHMARK_SYMBOL],
             start=start,
             end=today,

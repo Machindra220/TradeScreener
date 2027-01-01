@@ -3,6 +3,7 @@ import json
 import numpy as np
 import pandas as pd
 import yfinance as yf
+from app.services import price_guard
 from datetime import datetime, timedelta
 from flask import Blueprint, render_template, jsonify, request
 
@@ -53,7 +54,7 @@ def get_chart_telemetry_us(symbol):
 
         # Use precise start date so we only download what we need for this range.
         start_date = (datetime.today() - timedelta(days=range_cfg["download_days"])).strftime("%Y-%m-%d")
-        data = yf.download(
+        data = price_guard.daily(
             [symbol_clean, BENCHMARK_SYMBOL],
             start=start_date,
             interval="1d",
@@ -91,8 +92,9 @@ def get_chart_telemetry_us(symbol):
         combined = combined.sort_index()
         combined = combined[~combined.index.duplicated(keep='first')]
 
-        if len(combined) < 200:
-            return jsonify({"status": "error", "message": "Insufficient data to compile indicators."}), 400
+        # Show whatever history exists (new listings too); only refuse when there is nothing to draw.
+        if len(combined) < 2:
+            return jsonify({"status": "error", "message": f"'{symbol_clean}' has too little price history to draw a chart."}), 400
 
         # --- Indicator Calculations ---
         combined['ema10']  = calculate_ema(combined['stock'], 10)
@@ -170,6 +172,10 @@ def get_chart_telemetry_us(symbol):
         for _col in ['ema10','ema20','ema50','ema100','ema150','ema200',
                      'rs_sma10','rs_ema21','rs_sma50']:
             display[_col] = display[_col].bfill().ffill()
+        # very short histories: an average can be empty for every bar; fall back to the raw series
+        for _col, _base in [('ema10','stock'),('ema20','stock'),('ema50','stock'),('ema100','stock'),('ema150','stock'),
+                            ('ema200','stock'),('rs_sma10','rs_ratio'),('rs_ema21','rs_ratio'),('rs_sma50','rs_ratio')]:
+            display[_col] = display[_col].fillna(display[_base])
 
         series_data = {
             "candles": [], "ema10": [], "ema20": [], "ema50": [], "ema100": [], "ema150": [], "ema200": [],

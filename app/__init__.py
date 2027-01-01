@@ -35,6 +35,7 @@ def create_app():
     from app.routes.account import account_bp
     from app.routes.export import export_bp
     from app.routes.resources import resources_bp
+    from app.routes.screeners_hub import screeners_hub_bp
     from app.routes.notes import notes_bp
     from app.routes.calendar import calendar_bp
     from app.routes.watchlist import watchlist_bp
@@ -164,6 +165,7 @@ def create_app():
     flask_app.register_blueprint(screener_bp, url_prefix="/screener")
     flask_app.register_blueprint(risk_bp, url_prefix='/tools')
     flask_app.register_blueprint(calendar_bp)
+    flask_app.register_blueprint(screeners_hub_bp)
     flask_app.register_blueprint(auth_bp)
     flask_app.register_blueprint(trades_bp)
     flask_app.register_blueprint(stats_bp, url_prefix='/stats')
@@ -219,6 +221,10 @@ def create_app():
         return dict(csrf_token=generate_csrf())
 
     import os as _os
+    from app.services.login_patterns import login_charts as _login_charts
+    flask_app.jinja_env.globals['login_pattern_charts'] = _login_charts
+    from app.error_handlers import register_error_handlers
+    register_error_handlers(flask_app)
     flask_app.jinja_env.filters['basename'] = lambda p: _os.path.basename(p) if p else ''
     from app import sector_style as _sec
     flask_app.jinja_env.globals.update(sector_badge=_sec.sector_badge, sector_theme=_sec.sector_theme, sector_css=_sec.sector_css, sector_map_json=_sec.sector_map_json)

@@ -18,6 +18,14 @@ Known calibration gap (Nifty daily, Sep 2020 - Feb 2021, vs the author's publish
 breakouts and most steps agree (e.g. the 10,790 post-breakout level and the 11,535 / 13,131 / 14,223
 steps), but the author's line also steps up to a base low such as the 1-Oct-2020 low (11,347) that no
 swing-pivot rule can see, so it moves up earlier in some rallies.  Swing sizes are tunable per line.
+
+Calibration check (Nifty daily, author's published values on 23-Nov-2022; plot order in the legend is
+bull, bear, ripple, wave, tide): ripple 18,209.80, wave 17,969.40, tide 17,969.40 (the 10-Nov-2022 low).
+A daily wave size of 4 cannot give 17,969.40 (the 3-Nov low sits inside its window); 3 can, so the
+daily wave default is 3.  The tide matches the author's published tide line best with an asymmetric
+swing (1 bar on the left, 6 on the right, see LEFT).  Scoring the daily ripple against the author's
+2022 chart, 1 bar on the left / 2 on the right fits about twice as well as 2 / 2, so it uses LEFT too.
+The ripple value 18,209.80 itself (the 18-Nov-2022 low) is not reproduced yet.
 """
 from __future__ import annotations
 
@@ -28,29 +36,40 @@ import pandas as pd
 
 # pivot half-window (bars on each side) per line, per timeframe
 PARAMS = {
-    "1d":  {"ripple": 2, "wave": 4, "tide": 8},
+    "1d":  {"ripple": 2, "wave": 3, "tide": 6},
     "1wk": {"ripple": 2, "wave": 3, "tide": 5},
     "1mo": {"ripple": 2, "wave": 3, "tide": 4},
+    # 5-day and 25-day bars (consecutive trading days, like TradingView's 5D / 25D) use the daily settings
+    "5d":  {"ripple": 2, "wave": 3, "tide": 6},
+    "25d": {"ripple": 2, "wave": 3, "tide": 6},
 }
+# bars needed before a frame is accepted (25-day charts have few bars even over ten years)
+MIN_BARS = {"25d": 30}
 LINES = ("ripple", "wave", "tide")
+# bars needed on the LEFT of a pivot where it differs from the right-hand (confirmation) window.
+# The daily tide fits the author's published Nifty line best with 1 bar on the left and 6 on the right;
+# the daily ripple fits best with 1 on the left and 2 on the right.
+LEFT = {"1d": {"ripple": 1, "tide": 1}, "5d": {"ripple": 1, "tide": 1}, "25d": {"ripple": 1, "tide": 1}}
 
 
-def _pivots(h: np.ndarray, l: np.ndarray, n: int):
-    """Boolean arrays marking confirmed-later pivot highs/lows (pivot at index p, known at p+n)."""
+def _pivots(h: np.ndarray, l: np.ndarray, n: int, left: int | None = None):
+    """Boolean arrays marking confirmed-later pivot highs/lows (pivot at index p, known at p+n).
+    `left` is the number of bars needed on the left (default n)."""
+    L = n if left is None else left
     N = len(h)
     ph = np.zeros(N, bool)
     pl = np.zeros(N, bool)
-    for p in range(n, N - n):
-        wl = l[p - n:p + n + 1]
-        wh = h[p - n:p + n + 1]
-        if l[p] <= wl.min() and l[p] < l[p - n:p].min():
+    for p in range(L, N - n):
+        wl = l[p - L:p + n + 1]
+        wh = h[p - L:p + n + 1]
+        if l[p] <= wl.min() and l[p] < l[p - L:p].min():
             pl[p] = True
-        if h[p] >= wh.max() and h[p] > h[p - n:p].max():
+        if h[p] >= wh.max() and h[p] > h[p - L:p].max():
             ph[p] = True
     return ph, pl
 
 
-def sigma_line(h: np.ndarray, l: np.ndarray, c: np.ndarray, n: int):
+def sigma_line(h: np.ndarray, l: np.ndarray, c: np.ndarray, n: int, left: int | None = None):
     """
     One sigma line.  Returns (line, state, flip, settle) arrays:
       line   step level per bar (nan during warm-up)
@@ -65,11 +84,12 @@ def sigma_line(h: np.ndarray, l: np.ndarray, c: np.ndarray, n: int):
     state = np.zeros(N, int)
     flip = np.zeros(N, int)
     settle = np.zeros(N, int)
-    t0 = 2 * n
+    L = n if left is None else left
+    t0 = L + n
     if N <= t0 + 2:
         return line, state, flip, settle
 
-    ph, pl = _pivots(h, l, n)
+    ph, pl = _pivots(h, l, n, L)
     pls: list[tuple[int, float]] = []
     phs: list[tuple[int, float]] = []
     for p in range(0, t0 - n + 1):            # pivots already confirmed at the start bar
@@ -87,13 +107,13 @@ def sigma_line(h: np.ndarray, l: np.ndarray, c: np.ndarray, n: int):
 
     for t in range(t0 + 1, N):
         p = t - n
-        if p >= n:
+        if p >= L:
             if pl[p]:
                 pls.append((p, l[p]))
             if ph[p]:
                 phs.append((p, h[p]))
-        new_pl = p >= n and pl[p]
-        new_ph = p >= n and ph[p]
+        new_pl = p >= L and pl[p]
+        new_ph = p >= L and ph[p]
 
         if st == 1:
             if c[t] < lv:                                  # down breakout
@@ -129,14 +149,16 @@ def compute(df: pd.DataFrame, tf: str = "1d", params: dict | None = None) -> dic
         return None
     d = df[["Open", "High", "Low", "Close"]].dropna() if "Open" in df.columns else df[["High", "Low", "Close"]].dropna()
     d = d[~d.index.duplicated()].sort_index()
-    if len(d) < 60:
+    if len(d) < MIN_BARS.get(tf, 60):
         return None
     pr = params or PARAMS.get(tf, PARAMS["1d"])
     h, l, c = d["High"].to_numpy(float), d["Low"].to_numpy(float), d["Close"].to_numpy(float)
     out = {"index": d.index, "open": d["Open"].to_numpy(float) if "Open" in d.columns else c,
            "high": h, "low": l, "close": c, "params": pr}
+    lf = LEFT.get(tf, {})
+    out["left"] = {name: lf.get(name, pr[name]) for name in LINES}
     for name in LINES:
-        ln, st, fl, se = sigma_line(h, l, c, pr[name])
+        ln, st, fl, se = sigma_line(h, l, c, pr[name], out["left"][name])
         out[name], out[name + "_state"], out[name + "_flip"], out[name + "_settle"] = ln, st, fl, se
 
     s = np.vstack([out[n + "_state"] for n in LINES])
@@ -148,6 +170,7 @@ def compute(df: pd.DataFrame, tf: str = "1d", params: dict | None = None) -> dic
     with warnings.catch_warnings(), np.errstate(invalid="ignore"):
         warnings.simplefilter("ignore", RuntimeWarning)
         avg = np.nanmean(lines, axis=0)
+    out["avg_line"] = avg                                # continuous average, used by the chart
     out["bull_line"] = np.where(out["all_bull"], avg, np.nan)
     out["bear_line"] = np.where(out["all_bear"], avg, np.nan)
     prev = np.concatenate([[False], out["all_bull"][:-1]])
@@ -348,7 +371,7 @@ def levels(o: dict, name: str = "wave") -> dict:
     n = o["params"][name]
     h, l, c = o["high"], o["low"], o["close"]
     N = len(c)
-    ph, pl = _pivots(h, l, n)
+    ph, pl = _pivots(h, l, n, o.get("left", {}).get(name))
     last = N - 1 - n                                      # newest pivot already confirmed
     lows = [(int(p), float(l[p])) for p in np.flatnonzero(pl) if p <= last]
     highs = [(int(p), float(h[p])) for p in np.flatnonzero(ph) if p <= last]

@@ -1,0 +1,33 @@
+{# One screener card. Expects `s` (an item from screener_registry.get_hub_items()). #}
+<article class="screener-card flex flex-col rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm p-4"
+         data-name="{{ s.name|lower }}"
+         data-cats="{{ s.categories|join('|') }}"
+         data-order="{{ s.order }}"
+         data-cat="{{ s.primary_category }}"
+         data-text="{{ (s.name ~ ' ' ~ s.summary ~ ' ' ~ s.categories|join(' ') ~ ' ' ~ s.tags|join(' ') ~ ' ' ~ s.finds|join(' '))|lower }}">
+  <div class="flex items-start justify-between gap-2">
+    <h3 class="text-sm font-black text-gray-900 dark:text-slate-100 leading-snug">{{ s.name }}</h3>
+    <span class="shrink-0 text-[9px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Available</span>
+  </div>
+  <p class="mt-2 text-xs text-gray-600 dark:text-slate-400 leading-relaxed">{{ s.summary }}</p>
+
+  <div class="mt-3">
+    <div class="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500">Stocks you can find</div>
+    <ul class="mt-1 space-y-0.5 text-xs text-gray-700 dark:text-slate-300 list-disc pl-4">
+      {% for f in s.finds %}<li>{{ f }}</li>{% endfor %}
+    </ul>
+  </div>
+
+  <div class="mt-3 flex flex-wrap gap-1">
+    {% for c in s.categories %}<span class="ts-chip !h-5 !text-[10px] cursor-default">{{ c }}</span>{% endfor %}
+    {% for t in s.tags %}<span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400">{{ t }}</span>{% endfor %}
+  </div>
+
+  <div class="mt-auto pt-4 flex flex-wrap gap-2">
+    {% for l in s.links %}
+      <a href="{{ l.url }}" target="_blank" rel="noopener noreferrer" class="ts-btn ts-btn-primary !h-8">
+        {% if l.market == 'ALL' %}Open Screener{% else %}{{ l.label }}{% endif %} ↗
+      </a>
+    {% endfor %}
+  </div>
+</article>

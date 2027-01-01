@@ -21,6 +21,13 @@ FEE_PRESETS = {
         # buy: STT 0.1 + exch 0.00297 + SEBI 0.0001 + stamp 0.015 + GST on exch/SEBI
         'buy_fee_pct': 0.1181, 'sell_fee_pct': 0.1036,
         'buy_flat_fee': 0.0, 'sell_flat_fee': 15.34},   # DP charge (incl. GST) per sell
+    # Dhan equity delivery (dhan.co/pricing, checked 26-Dec-2026), NSE rates, retail account.
+    'in_dhan_delivery': {
+        'label': 'India delivery - Dhan (zero brokerage)',
+        # buy: STT 0.1 + NSE 0.0030699 + SEBI 0.0001 + 18% GST on those two + stamp 0.015
+        # sell: same without stamp duty; DP Rs 12.50 + 18% GST = 14.75 per sell (one ISIN)
+        'buy_fee_pct': 0.1187, 'sell_fee_pct': 0.1037,
+        'buy_flat_fee': 0.0, 'sell_flat_fee': 14.75},
     'in_delivery_flat20': {
         'label': 'India delivery - Rs 20 per order broker',
         'buy_fee_pct': 0.1181, 'sell_fee_pct': 0.1036,
@@ -28,6 +35,19 @@ FEE_PRESETS = {
     'us_commission_free': {
         'label': 'US - commission-free broker',
         'buy_fee_pct': 0.0, 'sell_fee_pct': 0.003,       # SEC + FINRA TAF approx
+        'buy_flat_fee': 0.0, 'sell_flat_fee': 0.0},
+    # INDmoney US stocks (indmoney.com/pricing, checked 26-Dec-2026). Percent only: the
+    # per-order cap (Plan A $25, Plan B $10) and Plan B's $0.60 minimum are not modelled.
+    # Forex markup / bank remittance charges are not trade fees and are not included.
+    'us_indmoney_plan_a': {
+        'label': 'US - INDmoney Plan A (0.25%, max $25)',
+        # brokerage 0.25 + 18% GST = 0.295, + IFSCA turnover 0.005 (incl. GST); sell adds SEC 0.00206
+        'buy_fee_pct': 0.3, 'sell_fee_pct': 0.30206,
+        'buy_flat_fee': 0.0, 'sell_flat_fee': 0.0},
+    'us_indmoney_plan_b': {
+        'label': 'US - INDmoney Plan B (0.10%, $0.60-$10)',
+        # brokerage 0.10 + 18% GST = 0.118, + IFSCA 0.005 = 0.123; sell adds SEC 0.00206
+        'buy_fee_pct': 0.123, 'sell_fee_pct': 0.12506,
         'buy_flat_fee': 0.0, 'sell_flat_fee': 0.0},
 }
 

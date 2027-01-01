@@ -9,7 +9,7 @@ from app import cache
 from app.routes.stats_helpers import (
     calculate_realized_pnl, is_win, holding_days,
     get_equity_curve, realized_exit_events, get_stock_stats,
-    max_drawdown_trade, r_multiple
+    max_drawdown_trade, r_multiple, custom_range_from_args, custom_range_label
 )
 
 
@@ -18,9 +18,10 @@ def _stats_version():
     return cache.get('stats_ver') or 0
 
 
-def _cache_key(user_id, filter_range, market):
+def _cache_key(user_id, filter_range, market, custom=None):
     # Version is bumped whenever any trade/entry/exit changes (see models.py)
-    return f"stats:{_stats_version()}:{user_id}:{filter_range}:{market}"
+    extra = f":{custom[0]}:{custom[1]}" if custom else ""
+    return f"stats:{_stats_version()}:{user_id}:{filter_range}:{market}{extra}"
 
 
 stats_bp = Blueprint('stats', __name__, template_folder='../templates')
@@ -30,6 +31,11 @@ stats_bp = Blueprint('stats', __name__, template_folder='../templates')
 def stats_dashboard():
     filter_range = request.args.get('range', 'all_time')
     market = request.args.get('market', 'India')
+    custom = custom_range_from_args(request.args)      # (start, end) when a from/to date is given
+    if custom:
+        filter_range = 'custom'
+    elif filter_range == 'custom':
+        filter_range = 'all_time'                       # ?range=custom with no valid dates
     if market not in ('India', 'US'):
         market = 'India'
     currency = '$' if market == 'US' else '₹'
@@ -39,13 +45,16 @@ def stats_dashboard():
         user_id=current_user.id, status='Closed'
     ).filter(Trade.market == 'US').first() is not None
 
-    cache_key = _cache_key(current_user.id, filter_range, market)
+    cache_key = _cache_key(current_user.id, filter_range, market, custom)
     cached_data = cache.get(cache_key)
     if cached_data:
         return render_template('stats_dashboard.html', **cached_data)
 
     today = date.today()
-    if filter_range == 'last_7_days':
+    end_date = None
+    if filter_range == 'custom':
+        start_date, end_date = custom
+    elif filter_range == 'last_7_days':
         start_date = today - timedelta(days=6)   # today + previous 6 = 7 days
     elif filter_range == 'last_30_days':
         start_date = today - timedelta(days=29)
@@ -58,29 +67,18 @@ def stats_dashboard():
         end_date = date(today.year - 1, 12, 31)
     else:
         start_date = None
-    end_date = end_date if filter_range == 'last_year' else None
 
     all_trades = Trade.query.filter_by(user_id=current_user.id).all()
 
     # Filter by market first
     trades = [t for t in all_trades if (t.market or 'India') == market]
 
-    if start_date:
+    if start_date or end_date:
+        def _in_range(d):
+            return d is not None and (start_date is None or d >= start_date) and (end_date is None or d <= end_date)
         trades = [
             t for t in trades
-            if (
-                (t.status == "Closed" and t.exit_date and t.exit_date >= start_date) or
-                (t.status == "Open" and t.entry_date and t.entry_date >= start_date)
-            )
-        ]
-
-    if filter_range == 'last_year':
-        trades = [
-            t for t in trades
-            if (
-                (t.status == "Closed" and t.exit_date and start_date <= t.exit_date <= end_date) or
-                (t.status == "Open" and t.entry_date and start_date <= t.entry_date <= end_date)
-            )
+            if (t.status == "Closed" and _in_range(t.exit_date)) or (t.status == "Open" and _in_range(t.entry_date))
         ]
 
     closed_trades = [t for t in trades if t.status == "Closed"]
@@ -157,7 +155,8 @@ def stats_dashboard():
     weekly_pnl = defaultdict(float)
     for d, p in events:
         weekly_pnl[d - timedelta(days=d.weekday())] += p
-    this_monday = today - timedelta(days=today.weekday())
+    anchor = min(end_date, today) if (filter_range == 'custom' and end_date) else today   # custom range: bars end at its last day
+    this_monday = anchor - timedelta(days=anchor.weekday())
     weekly_bars = []
     for i in range(11, -1, -1):
         w = this_monday - timedelta(weeks=i)
@@ -168,7 +167,7 @@ def stats_dashboard():
     for d, p in events:
         monthly_pnl[(d.year, d.month)] += p
     monthly_bars = []
-    y, m = today.year, today.month
+    y, m = anchor.year, anchor.month
     months = []
     for _ in range(12):
         months.append((y, m))
@@ -216,6 +215,9 @@ def stats_dashboard():
         'currency': currency,
         'has_us_trades': has_us_trades,
         'filter_range': filter_range,
+        'custom_from': custom[0].isoformat() if custom and custom[0] else '',
+        'custom_to': custom[1].isoformat() if custom and custom[1] else '',
+        'range_label': custom_range_label(*custom) if custom else filter_range.replace('_', ' ').title(),
     }
 
     cache.set(cache_key, context, timeout=300)  # Cache for 5 minutes
@@ -227,6 +229,11 @@ def stats_dashboard():
 def refresh_stats():
     filter_range = request.args.get('range', 'all_time')
     market = request.args.get('market', 'India')
-    cache_key = _cache_key(current_user.id, filter_range, market)
+    custom = custom_range_from_args(request.args)
+    if custom:
+        filter_range = 'custom'
+    cache_key = _cache_key(current_user.id, filter_range, market, custom)
     cache.delete(cache_key)
-    return redirect(url_for('stats.stats_dashboard', range=filter_range, market=market))
+    return redirect(url_for('stats.stats_dashboard', range=filter_range, market=market,
+                            date_from=request.args.get('date_from') if custom else None,
+                            date_to=request.args.get('date_to') if custom else None))

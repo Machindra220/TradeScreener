@@ -722,6 +722,25 @@ def _append_log(entry: dict):
 _suite_lock = threading.Lock()
 _suite_running = False
 
+# Live state of a server-side (scheduled) run, read by the Scan Suite page via /scan-suite/server-run-status
+_run_state = {"running": False, "triggered_by": "", "started_at": "", "started_ts": 0.0, "phase": "idle",
+              "total": 0, "done": 0, "jobs": {}, "last_activity": 0.0, "finished_at": ""}
+_run_state_lock = threading.Lock()
+
+
+def _rs_update(**kw):
+    with _run_state_lock:
+        _run_state.update(kw)
+        _run_state["last_activity"] = time.time()
+
+
+def _rs_job(jid, status, finished=False):
+    with _run_state_lock:
+        _run_state["jobs"][jid] = status
+        if finished:
+            _run_state["done"] = sum(1 for v in _run_state["jobs"].values() if v in ("done", "error"))
+        _run_state["last_activity"] = time.time()
+
 
 # ── Parallel US / India lanes: which jobs must NOT overlap ────────────────────
 # Both lanes run side by side, but a job takes one lock (if it has one) so that:
@@ -976,6 +995,9 @@ def _direct_run_all():
 
     results      = []
     started_at   = datetime.now().strftime("%d-%b-%Y %H:%M:%S")
+    _rs_update(running=True, triggered_by="scheduler", started_at=started_at, started_ts=time.time(),
+               phase="prices", total=len(jobs), done=0, finished_at="",
+               jobs={j["id"]: "queued" for j in jobs})
 
     # Import run_scan functions lazily (avoids circular import at module load)
     from app.routes.stage2_screener_us    import run_scan as rs2_us, _get_active_source as _s2us_src
@@ -1195,6 +1217,7 @@ def _direct_run_all():
         _prefetch_prices()
     except Exception as e:
         log.warning(f"[Suite] Price warm-up skipped: {e}")
+    _rs_update(phase="jobs")
 
     results_lock = threading.Lock()
     run_locks    = {}
@@ -1217,18 +1240,22 @@ def _direct_run_all():
         fn    = _DIRECT.get(jid)
         if fn is None:
             _add({"job": jid, "label": label, "status": "no_handler"})
+            _rs_job(jid, "error", True)
             return
 
         lk = _lock_for(jid)
         if lk is not None:
+            _rs_job(jid, "waiting")
             lk.acquire()
         try:
             log.info(f"[Suite] Starting {label} ({i+1}/{len(jobs)})")
+            _rs_job(jid, "running")
             try:
                 fn()  # starts background thread
             except Exception as e:
                 log.warning(f"[Suite] {label} start failed: {e}")
                 _add({"job": jid, "label": label, "status": "error", "error": str(e)})
+                _rs_job(jid, "error", True)
                 return
 
             # Poll the screener's own progress dict
@@ -1240,8 +1267,10 @@ def _direct_run_all():
                     entry["error"] = str(prog["error"])
                     log.warning(f"[Suite] {label} error: {prog['error']}")
                 _add(entry)
+                _rs_job(jid, "error" if entry.get("error") or entry["status"] == "error" else "done", True)
             else:
                 _add({"job": jid, "label": label, "status": "timeout"})
+                _rs_job(jid, "error", True)
         finally:
             if lk is not None:
                 lk.release()
@@ -1282,6 +1311,7 @@ def _direct_run_all():
     with _suite_lock:
         global _suite_running
         _suite_running = False
+    _rs_update(running=False, phase="finished", finished_at=datetime.now().strftime("%d-%b-%Y %H:%M:%S"))
     log.info("[Suite] Scheduled run complete.")
 
 
@@ -1441,6 +1471,19 @@ def suite_prefetch_prices():
         return jsonify({"status": "already_running"})
     threading.Thread(target=_prefetch_prices, daemon=True).start()
     return jsonify({"status": "started"})
+
+
+@scan_suite_bp.route("/scan-suite/server-run-status")
+def suite_server_run_status():
+    """Live state of a server-side (scheduled) run, so the page can show it without a browser-started run."""
+    with _run_state_lock:
+        st = dict(_run_state)
+        st["jobs"] = dict(_run_state["jobs"])
+    now = time.time()
+    st["elapsed_s"]  = int(now - st["started_ts"]) if st["running"] and st["started_ts"] else 0
+    st["idle_s"]     = int(now - st["last_activity"]) if st["running"] and st["last_activity"] else 0
+    st["prefetch"]   = dict(_prefetch_state) if st["phase"] == "prices" else None
+    return jsonify(st)
 
 
 @scan_suite_bp.route("/scan-suite/prefetch-status")

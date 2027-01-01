@@ -8,7 +8,7 @@
   <div class="flex flex-wrap items-center gap-3">
     <h1 class="ts-page-title">📊 Sigma Line Chart</h1>
     <form id="symForm" class="flex flex-wrap items-center gap-2" onsubmit="return false;">
-      <input id="symInput" class="ts-input w-36" value="{{ symbol }}" placeholder="Symbol e.g. TCS">
+      <input id="symInput" class="ts-input w-36 uppercase" value="{{ symbol }}" placeholder="Symbol e.g. TCS" autocapitalize="characters" spellcheck="false" autocomplete="off">
       <select id="mktSel" class="ts-input">
         <option value="IND" {% if market == 'IND' %}selected{% endif %}>India</option>
         <option value="US" {% if market == 'US' %}selected{% endif %}>US</option>
@@ -16,11 +16,13 @@
       <div class="flex gap-1" id="tfBtns">
         <button type="button" class="ts-chip" data-tf="1d">Daily</button>
         <button type="button" class="ts-chip" data-tf="1wk">Weekly</button>
+        <button type="button" class="ts-chip" data-tf="5d" title="Bars of 5 consecutive trading days (TradingView 5D)">5D</button>
+        <button type="button" class="ts-chip" data-tf="25d" title="Bars of 25 consecutive trading days (TradingView 25D)">25D</button>
       </div>
       <button id="goBtn" class="ts-btn ts-btn-primary" type="button">Load</button>
       <button id="copyBtn" class="ts-btn ts-btn-secondary" type="button" title="Copy ticker">📋 Copy</button>
       <button id="favBtn" class="ts-btn ts-btn-secondary" type="button" title="Add to watchlist">⭐ Watchlist</button>
-      <a href="{{ url_for('sigma_line.sigma_guide') }}" class="ts-btn ts-btn-ghost" target="_blank">📘 Guide</a>
+      <a href="{{ url_for('sigma_line.sigma_guide') }}" class="ts-btn ts-btn-ghost" target="_blank" rel="noopener">📘 Guide</a>
       <div class="relative" id="optWrap">
         <button id="optBtn" class="ts-btn ts-btn-secondary" type="button" title="Lines, signals, swing size">⚙ Chart options ▾</button>
         <div id="optPanel" class="hidden absolute left-0 top-full mt-1 z-30 w-[22rem] max-w-[92vw] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-4 text-xs text-slate-600 dark:text-slate-300 space-y-3">
@@ -30,8 +32,8 @@
               <label class="flex items-center gap-1.5"><input type="checkbox" id="chkTide" checked> Tide</label>
               <label class="flex items-center gap-1.5"><input type="checkbox" id="chkWave" checked> Wave</label>
               <label class="flex items-center gap-1.5"><input type="checkbox" id="chkRipple" checked> Ripple</label>
-              <label class="flex items-center gap-1.5"><input type="checkbox" id="chkBull" checked> Bull line</label>
-              <label class="flex items-center gap-1.5"><input type="checkbox" id="chkBear"> Bear line</label>
+              <label class="flex items-center gap-1.5" title="Average of the three lines: green while rising, white while falling"><input type="checkbox" id="chkBull" checked> Bull line</label>
+              <label class="flex items-center gap-1.5" title="Average of the three lines: red while falling, white while rising"><input type="checkbox" id="chkBear"> Bear line</label>
               <label class="flex items-center gap-1.5"><input type="checkbox" id="chkDots" checked> Blue / pink dots</label>
             </div>
           </div>
@@ -45,7 +47,9 @@
               <label class="flex items-center gap-1.5" title="Long entry (Buy) and exit markers"><input type="checkbox" id="chkTrades" checked> Entry / exit</label>
               <label class="flex items-center gap-1.5" title="Nearest support and resistance"><input type="checkbox" id="chkSR"> Support / resistance</label>
               <label class="flex items-center gap-1.5" title="Latest confirmed trough and peak"><input type="checkbox" id="chkTP"> Trough / peak</label>
-              <label class="flex items-center gap-1.5" title="Entry, safe stop and trailing stop of the open trade"><input type="checkbox" id="chkStops" checked> Entry &amp; stops</label>
+              <label class="flex items-center gap-1.5" title="Entry and trailing stop of the open trade"><input type="checkbox" id="chkStops" checked> Entry &amp; trail stop</label>
+              <label class="flex items-center gap-1.5" title="Volume bars under the price"><input type="checkbox" id="chkVol" checked> Volume bars</label>
+              <label class="flex items-center gap-1.5" title="Safe stop line, labelled with the risk % from the last close"><input type="checkbox" id="chkRisk" checked> Safe stop &amp; risk %</label>
             </div>
           </div>
           <div>
@@ -76,13 +80,41 @@
 
   <div class="flex flex-col lg:flex-row gap-3">
     <div id="chartWrap" class="relative flex-1 min-w-0 rounded-xl border border-slate-800 overflow-hidden" style="background:#0b1220">
-      <button id="fsExit" type="button" class="hidden absolute top-2 left-2 z-10 px-2 py-1 rounded-md text-[11px] font-bold bg-slate-800/80 text-slate-200 border border-slate-600 hover:bg-slate-700">✕ Exit fullscreen (Esc)</button>
+      <div id="ohlcBar" class="absolute top-1.5 left-2 z-10 pointer-events-none text-[11px] leading-tight font-mono select-none rounded-md px-2 py-1 max-w-[calc(100%-4.5rem)]" style="background:rgba(11,18,32,.78)"></div>
+      <button id="fsExit" type="button" class="hidden absolute top-8 right-2 z-20 px-2 py-1 rounded-md text-[11px] font-bold bg-slate-800/80 text-slate-200 border border-slate-600 hover:bg-slate-700">✕ Exit fullscreen (Esc)</button>
       <div id="chart" style="width:100%; height:calc(100vh - 330px); min-height:420px;"></div>
+      <div id="volLegend" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 text-[10px] font-bold text-slate-400 border-t border-slate-800">
+        <span class="uppercase tracking-wider text-slate-500">Volume</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:rgba(56,189,248,.9)"></span>Buying surge (up day, 2&times;+ the 20-bar average)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:rgba(192,132,252,.9)"></span>Selling surge (down day, 2&times;+)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:rgba(251,191,36,.8)"></span>Dry-up (under 0.7&times; during a run)</span>
+        <span class="text-slate-500 font-medium">Large volume is where big money trades. It does not show who is buying.</span>
+      </div>
     </div>
     <div class="lg:w-72 shrink-0 bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 p-4 text-xs space-y-2" id="panel">
       <div class="font-black uppercase tracking-wider text-[10px] text-slate-400">Sigma read</div>
       <div id="panelBody" class="space-y-1.5 text-slate-600 dark:text-slate-300">Loading…</div>
     </div>
+  </div>
+
+  <!-- Operating cash flow vs net profit (annual) -->
+  <div id="cfCard" class="hidden mt-3 bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 p-4 text-xs">
+    <div class="flex flex-wrap items-center gap-2 mb-2">
+      <div class="font-black uppercase tracking-wider text-[10px] text-slate-400">Operating cash flow vs net profit</div>
+      <span id="cfVerdict" class="badge"></span>
+      <span class="text-[10px] text-slate-400">Annual figures from Yahoo Finance. Cash flow at or above profit suggests earnings are backed by cash.</span>
+    </div>
+    <div id="cfBody" class="text-slate-600 dark:text-slate-300"></div>
+  </div>
+
+  <!-- Institutional footprint (India): FII / DII holding trend + bulk / block deals -->
+  <div id="instCard" class="hidden mt-3 bg-white dark:bg-slate-900 rounded-xl border border-gray-100 dark:border-slate-800 p-4 text-xs">
+    <div class="flex flex-wrap items-center gap-2 mb-2">
+      <div class="font-black uppercase tracking-wider text-[10px] text-slate-400">Institutional footprint (FII / DII)</div>
+      <span id="instVerdict" class="badge"></span>
+      <span class="text-[10px] text-slate-400">Quarterly shareholding filings and bulk / block deals from NSE. Not real-time: holdings arrive 3&ndash;4 weeks after each quarter end.</span>
+    </div>
+    <div id="instBody" class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-slate-600 dark:text-slate-300"></div>
   </div>
   </div>
 
@@ -120,30 +152,68 @@ const chart = LightweightCharts.createChart(el, {
 const bars = chart.addBarSeries({ upColor: GREEN, downColor: RED, thinBars: false, priceLineVisible: false });
 const candles = chart.addCandlestickSeries({ upColor: GREEN, downColor: RED, borderVisible: true, wickUpColor: GREEN,
   wickDownColor: RED, priceLineVisible: false, visible: false });
+const volSer = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
+chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
 const mk = (w) => chart.addLineSeries({ lineWidth: w, lineType: LightweightCharts.LineType.WithSteps,
   priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
 const sTide = mk(PAL.soft.w[0]), sWave = mk(PAL.soft.w[1]), sRipple = mk(PAL.soft.w[2]);
-// bull / bear average lines exist only where all three lines agree: one series per run so gaps stay gaps
-const avgSeries = { bull: [], bear: [] };
-function drawAvg(kind, values, color, show) {
-  avgSeries[kind].forEach(s => chart.removeSeries(s));
-  avgSeries[kind] = [];
-  if (!show) return;
-  let run = [];
-  const flush = () => {
-    if (run.length) {
-      const s = chart.addLineSeries({ color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-      s.setData(run); avgSeries[kind].push(s);
-    }
-    run = [];
-  };
-  data.bars.forEach((b, i) => { if (values[i] == null) flush(); else run.push({ time: b.time, value: values[i] }); });
-  flush();
+// bull / bear line: the average of the three lines over the whole chart, coloured by direction
+//   bull line  green while rising, white while falling
+//   bear line  red while falling, white while rising  (both ticked: green up / red down)
+let avgSer = null;
+function drawAvg(values, showBull, showBear) {
+  if (avgSer) { chart.removeSeries(avgSer); avgSer = null; }
+  if (!showBull && !showBear) return;
+  avgSer = chart.addLineSeries({ lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+  let dir = 0, prev = null;
+  const pts = [];
+  data.bars.forEach((b, i) => {
+    const v = values[i];
+    if (v == null) { prev = null; return; }
+    if (prev !== null) dir = v > prev ? 1 : v < prev ? -1 : dir;
+    prev = v;
+    const up = showBull && showBear ? GREEN : showBull ? GREEN : WHITE;
+    const down = showBull && showBear ? RED : showBull ? WHITE : RED;
+    pts.push({ time: b.time, value: v, color: dir === 1 ? up : dir === -1 ? down : WHITE });
+  });
+  avgSer.setData(pts);
 }
 new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth, height: el.clientHeight })).observe(el);
 
 const $ = (id) => document.getElementById(id);
 const CHART_H0 = document.getElementById('chart').style.height;
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const fmtVol = (v) => {
+  if (v == null) return '—';
+  if ($('mktSel').value === 'IND') return v >= 1e7 ? (v / 1e7).toFixed(2) + ' Cr' : v >= 1e5 ? (v / 1e5).toFixed(2) + ' L' : v >= 1e3 ? (v / 1e3).toFixed(1) + ' K' : String(v);
+  return v >= 1e9 ? (v / 1e9).toFixed(2) + ' B' : v >= 1e6 ? (v / 1e6).toFixed(2) + ' M' : v >= 1e3 ? (v / 1e3).toFixed(1) + ' K' : String(v);
+};
+// OHLC + volume + line values for the bar under the crosshair (or the last bar)
+let legendRaf = 0, legendTime = null;
+function legendUpdate(time) {
+  legendTime = time;
+  if (legendRaf) return;
+  legendRaf = requestAnimationFrame(() => {
+    legendRaf = 0;
+    const L = $('ohlcBar');
+    if (!data || !data.bars.length) { L.innerHTML = ''; return; }
+    let i = data.bars.length - 1;
+    if (legendTime) { const k = data.bars.findIndex(b => b.time === legendTime); if (k >= 0) i = k; }
+    const b = data.bars[i], pv = data.bars[i - 1] || b, up = b.close >= b.open;
+    const col = up ? GREEN : RED, chg = (b.close / pv.close - 1) * 100;
+    const n20 = data.bars.slice(Math.max(0, i - 20), i).filter(x => x.volume > 0);
+    const avg = n20.length ? n20.reduce((s, x) => s + x.volume, 0) / n20.length : 0;
+    const vr = avg ? b.volume / avg : null;
+    const g = (t, v) => `<span style="color:#94a3b8">${t}</span> <span style="color:${col}">${v}</span>`;
+    const lv = ['tide', 'wave', 'ripple'].map(n => data.lines[n][i] == null ? '' :
+      `<span style="color:${data.states[n][i] === 1 ? GREEN : RED}">${n[0].toUpperCase() + n.slice(1)} ${data.lines[n][i]}</span>`).filter(Boolean).join('  ');
+    L.innerHTML = `<div><span style="color:#e2e8f0;font-weight:700">${data.symbol.replace('.NS', '')}</span> <span style="color:#94a3b8">${b.time}</span>  ${g('O', b.open)}  ${g('H', b.high)}  ${g('L', b.low)}  ${g('C', b.close)}  <span style="color:${col};font-weight:700">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</span></div>
+      <div>${b.volume ? `<span style="color:#94a3b8">Vol</span> <span style="color:#e2e8f0">${fmtVol(b.volume)}</span>${vr != null ? ` <span style="color:${vr >= 1.5 ? '#fbbf24' : '#94a3b8'}">(${vr.toFixed(1)}× 20-bar avg)</span>` : ''}` : '<span style="color:#64748b">No volume data</span>'}</div>
+      <div>${lv}</div>`;
+  });
+}
+chart.subscribeCrosshairMove((p) => legendUpdate(p && p.time ? p.time : null));
+
 function applyPal() {
   const p = PAL[$('palSel').value] || PAL.soft;
   GREEN = p.green; RED = p.red; WHITE = p.weak; MC = p.m;
@@ -186,12 +256,34 @@ function render() {
   bars.applyOptions({ visible: !isC }); candles.applyOptions({ visible: isC });
   bars.setData(isC ? [] : colored);
   candles.setData(isC ? colored : []);
+  const showVol = $('chkVol').checked;
+  volSer.applyOptions({ visible: showVol });
+  chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.17, bottom: showVol ? 0.18 : 0.08 } });
+  $('volLegend').style.display = showVol ? '' : 'none';
+  // Volume read: surges vs the previous 20 bars' average (up day = buying surge, down day = selling surge),
+  // and a dry-up (thin volume while price runs up). Same idea as the RS chart pages.
+  const volMarks = [];
+  const volColors = data.bars.map((b, i) => {
+    const prev = data.bars.slice(Math.max(0, i - 20), i).filter(x => x.volume > 0);
+    const avg = prev.length >= 10 ? prev.reduce((t, x) => t + x.volume, 0) / prev.length : 0;
+    const up = b.close >= b.open, v = b.volume || 0;
+    const base = i >= 10 ? data.bars[i - 10].close : b.close;
+    const inRun = base > 0 && (b.close / base - 1) > 0.05;
+    if (avg && v >= avg * 2) {
+      volMarks.push({ time: b.time, position: 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown', color: up ? '#38bdf8' : '#c084fc', size: 0, text: (v / avg).toFixed(1) + '\u00d7' });
+      return up ? 'rgba(56,189,248,.85)' : 'rgba(192,132,252,.85)';
+    }
+    if (avg && v < avg * 0.7 && inRun) return 'rgba(251,191,36,.6)';
+    return rgba(up ? GREEN : RED, 0.38);
+  });
+  volSer.setData(showVol ? data.bars.map((b, i) => ({ time: b.time, value: b.volume || 0, color: volColors[i] })) : []);
+  volSer.setMarkers(showVol ? volMarks : []);
+  legendUpdate(null);
   [['tide', sTide], ['wave', sWave], ['ripple', sRipple]].forEach(([n, ser]) => {
     ser.applyOptions({ visible: s[n] });
     ser.setData(lineData(n));
   });
-  drawAvg('bull', data.bull_line, GREEN, $('chkBull').checked);
-  drawAvg('bear', data.bear_line, RED, $('chkBear').checked);
+  drawAvg(data.avg_line, $('chkBull').checked, $('chkBear').checked);
 
   // markers (only for the selected line) ─────────────────────────────
   const L = data.selected_line, marks = [];
@@ -226,9 +318,35 @@ function render() {
   const open = data.trades.length && data.trades[data.trades.length - 1].open ? data.trades[data.trades.length - 1] : null;
   if (open && $('chkStops').checked) {
     addLine(act, open.entry, MC.entry, 'Entry', LightweightCharts.LineStyle.Solid);
-    addLine(act, open.safe_stop, MC.stop, 'Safe stop', D);
     addLine(act, open.stop, MC.trail, 'Trail stop', D);
   }
+  if ($('chkRisk').checked && data.analysis) {
+    const a = data.analysis, px = a.price;
+    const ss = a.safe_stop;                       // current safe stop (same number as the screener and carousel)
+    const rk = ss != null && ss < px ? ((px - ss) / px * 100).toFixed(1) : null;
+    addLine(act, ss, MC.stop, rk != null ? `Safe stop · risk ${rk}%` : 'Safe stop', D);
+  }
+}
+
+function rsBlock(a) {
+  const rs = data.rs, M = data.momentum;
+  const strong = ['tide', 'wave', 'ripple'].filter(n => M[n].label === 'Strong bullish').length;
+  const bull = ['tide', 'wave', 'ripple'].filter(n => M[n].state === 'Bull').length;
+  const out = rs && rs.ok && rs.outperforming;
+  let verdict, vc;
+  if (bull === 3 && strong >= 2 && out) { verdict = 'Good momentum'; vc = 'text-emerald-500'; }
+  else if (bull >= 2 && (strong >= 1 || out)) { verdict = 'Mixed momentum'; vc = 'text-amber-500'; }
+  else { verdict = 'Weak momentum'; vc = 'text-red-500'; }
+  let h = `<hr class="border-slate-200 dark:border-slate-800">
+    <div class="font-black uppercase tracking-wider text-[10px] text-slate-400">Momentum verdict</div>
+    <div><b class="${vc}">${verdict}</b> <span class="text-slate-400">· ${bull}/3 lines green, ${strong}/3 strong${rs && rs.ok ? ', ' + (out ? 'beating' : 'lagging') + ' ' + rs.bench_name : ''}</span></div>`;
+  if (rs && rs.ok) {
+    h += `<div class="font-black uppercase tracking-wider text-[10px] text-slate-400 mt-1">Relative strength vs ${rs.bench_name}</div>`;
+    rs.rows.forEach(r => { h += `<div>${r.bars} bars: stock <b>${r.stock >= 0 ? '+' : ''}${r.stock}%</b> · index ${r.bench >= 0 ? '+' : ''}${r.bench}% · <b class="${r.diff >= 0 ? 'text-emerald-500' : 'text-red-500'}">${r.diff >= 0 ? '+' : ''}${r.diff}%</b></div>`; });
+    h += `<div>Stock ÷ index ratio: <b class="${rs.ratio_above_ma ? 'text-emerald-500' : 'text-red-500'}">${rs.ratio_above_ma ? 'above' : 'below'}</b> its average <span class="text-slate-400">(${rs.ratio_above_ma ? 'rising vs index' : 'falling vs index'})</span></div>`;
+    if (rs.rs_pct != null) h += `<div>RS percentile: <b class="${rs.rs_pct >= 70 ? 'text-emerald-500' : rs.rs_pct >= 40 ? 'text-amber-500' : 'text-red-500'}">${rs.rs_pct}</b> <span class="text-slate-400">among the last scan's stocks (${rs.rs_pct_scan || ''})</span></div>`;
+  } else h += `<div class="text-slate-400">Index comparison unavailable.</div>`;
+  return h;
 }
 
 function extra(a) {
@@ -264,13 +382,116 @@ function panel(a, sym) {
     <div>Wave <b class="${col(a.wave_state)}">${a.wave}</b> <span class="text-slate-400">(${a.dist_wave >= 0 ? '+' : ''}${a.dist_wave}% ${a.wave_state})</span></div>
     <div>Ripple <b class="${col(a.ripple_state)}">${a.ripple}</b> <span class="text-slate-400">(${a.dist_ripple >= 0 ? '+' : ''}${a.dist_ripple}% ${a.ripple_state})</span></div>
     <hr class="border-slate-200 dark:border-slate-800">
-    <div>Safe stop <b>${a.safe_stop}</b> ${a.risk_pct != null ? `<span class="text-slate-400">(risk ${a.risk_pct}%)</span>` : ''}</div>
+    <div>Safe stop <b>${a.safe_stop}</b> ${a.risk_pct != null ? `<span class="${a.risk_pct <= 5 ? 'text-emerald-500' : a.risk_pct <= 8 ? 'text-amber-500' : 'text-red-500'} font-bold">(risk ${a.risk_pct}%)</span>` : ''}</div>
     <div>Trail below <b>${a.trail_stop}</b></div>
     <div>Higher highs &amp; lows: <b>${a.hh_hl ? 'Yes' : 'No'}</b></div>
     <div>Segments: <b>${a.seg_strong ? 'Short (strong)' : 'Longer (weaker)'}</b></div>
     ${extra(a)}
+    ${rsBlock(a)}
     <div>${a.flags.length ? a.flags.map(f => `<span class="badge bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 mr-1">${f}</span>`).join('') : '<span class="text-slate-400">No warning flags</span>'}</div>`;
 }
+
+// ── Institutional footprint (India) ───────────────────────────────────────────
+let _instKey = '';
+const _instEsc = (t) => String(t == null ? '' : t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const _pts = (d) => d == null ? '<span class="text-slate-500">&mdash;</span>'
+  : `<span class="${d > 0.1 ? 'text-emerald-500' : d < -0.1 ? 'text-rose-500' : 'text-slate-400'} font-bold">${d > 0 ? '+' : ''}${d.toFixed(2)}</span>`;
+async function loadInst(sym) {
+  const card = $('instCard');
+  if ($('mktSel').value !== 'IND') { card.classList.add('hidden'); _instKey = ''; return; }
+  const key = sym;
+  if (key === _instKey) return;                          // same stock (e.g. only the timeframe changed)
+  _instKey = key;
+  card.classList.remove('hidden');
+  $('instVerdict').textContent = ''; $('instVerdict').className = 'badge';
+  $('instBody').innerHTML = '<div class="text-slate-400">Loading institutional data…</div>';
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 30000);
+  try {
+    const resp = await fetch('/sigma-chart/institutions?market=IND&symbol=' + encodeURIComponent(sym), { signal: ac.signal });
+    if (!resp.ok) throw new Error('server returned ' + resp.status);
+    const j = await resp.json();
+    if (key !== _instKey) return;                        // another stock was loaded meanwhile
+    if (!j.ok) { $('instBody').innerHTML = `<div class="text-slate-400">${_instEsc(j.message)}</div>`; return; }
+    let h = '';
+    const H = j.holding;
+    if (H && H.quarters.length) {
+      const tone = H.verdict.tone, vb = $('instVerdict');
+      vb.textContent = H.verdict.text;
+      vb.className = 'badge border ' + (tone === 'buy' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+        : tone === 'sell' ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30'
+        : 'bg-slate-100 dark:bg-slate-700/40 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-600');
+      h += `<div><div class="font-bold text-[10px] uppercase tracking-wider text-slate-400 mb-1">Holding by quarter (% of shares)</div>
+        <table class="w-full text-[11px] tabular-nums"><thead><tr class="text-slate-400 text-[10px] uppercase"><th class="text-left font-bold">Quarter</th>
+        <th class="text-right font-bold">FII</th><th class="text-right font-bold">&Delta;</th><th class="text-right font-bold">DII</th><th class="text-right font-bold">&Delta;</th>
+        <th class="text-right font-bold" title="Mutual funds (part of DII)">MF</th><th class="text-right font-bold">Promoter</th></tr></thead><tbody>` +
+        H.quarters.slice().reverse().map(q => `<tr class="border-t border-slate-100 dark:border-slate-800"><td>${_instEsc(q.quarter)}</td>
+        <td class="text-right">${q.fii != null ? q.fii.toFixed(2) : '&mdash;'}</td><td class="text-right">${_pts(q.d_fii)}</td>
+        <td class="text-right">${q.dii != null ? q.dii.toFixed(2) : '&mdash;'}</td><td class="text-right">${_pts(q.d_dii)}</td>
+        <td class="text-right">${q.mf != null ? q.mf.toFixed(2) : '&mdash;'}</td><td class="text-right">${q.promoter != null ? q.promoter.toFixed(2) : '&mdash;'}</td></tr>`).join('') +
+        '</tbody></table><div class="text-[10px] text-slate-400 mt-1">&Delta; = change in percentage points from the previous quarter. FII = foreign portfolio investors; DII = mutual funds, insurers, pension funds and other domestic institutions.</div></div>';
+    } else {
+      h += '<div class="text-slate-400">No shareholding filings found for this symbol (a renamed or recently listed company can be missing).</div>';
+    }
+    const D = j.deals;
+    if (D) {
+      h += `<div><div class="font-bold text-[10px] uppercase tracking-wider text-slate-400 mb-1">Recent bulk / block deals</div>` +
+        (D.deals.length ? `<table class="w-full text-[11px] tabular-nums"><tbody>` + D.deals.map(d => `<tr class="border-t border-slate-100 dark:border-slate-800">
+          <td class="whitespace-nowrap pr-2">${_instEsc(d.date)}</td>
+          <td class="pr-2"><span class="font-black ${d.side === 'BUY' ? 'text-emerald-500' : 'text-rose-500'}">${_instEsc(d.side)}</span> <span class="text-[9px] text-slate-400">${_instEsc(d.kind)}</span></td>
+          <td class="pr-2 max-w-[14rem] truncate" title="${_instEsc(d.client)}">${_instEsc(d.client)}</td>
+          <td class="text-right whitespace-nowrap">${d.qty != null ? Math.round(d.qty).toLocaleString('en-IN') : '&mdash;'} @ ${d.price != null ? d.price.toFixed(2) : '&mdash;'}</td>
+          <td class="text-right whitespace-nowrap">${d.value_cr != null ? '&#8377;' + d.value_cr + ' Cr' : ''}</td></tr>`).join('') + '</tbody></table>'
+        : '<div class="text-slate-400">No bulk or block deals recorded for this stock.</div>') +
+        `<div class="text-[10px] text-slate-400 mt-1">${D.archive_since ? 'Daily NSE deal files saved here since ' + _instEsc(D.archive_since) + ' (' + D.archive_days + ' day' + (D.archive_days === 1 ? '' : 's') + '), plus the NSE history when it responds. Older deals may be missing.' : ''}</div></div>`;
+    }
+    if (j.errors && j.errors.length) h += `<div class="lg:col-span-2 text-amber-600 dark:text-amber-400">${j.errors.map(_instEsc).join(' · ')}</div>`;
+    $('instBody').innerHTML = h;
+  } catch (e) {
+    if (key === _instKey) { _instKey = ''; $('instBody').innerHTML = '<div class="text-slate-400">Institutional data is not available right now (' + _instEsc(e && e.name === 'AbortError' ? 'timed out' : e) + '). The chart is not affected.</div>'; }
+  } finally { clearTimeout(timer); }
+}
+// the chart must never depend on this card: run it detached and swallow anything it throws
+function loadInstSafe(sym) { try { Promise.resolve(loadInst(sym)).catch(() => {}); } catch (e) { /* ignore */ } }
+
+// ── Operating cash flow vs net profit (annual) ────────────────────────────────
+let _cfKey = '';
+async function loadCf(sym) {
+  const card = $('cfCard'), key = $('mktSel').value + ':' + sym;
+  if (key === _cfKey) return;
+  _cfKey = key;
+  card.classList.remove('hidden');
+  $('cfVerdict').textContent = ''; $('cfVerdict').className = 'badge';
+  $('cfBody').innerHTML = '<div class="text-slate-400">Loading cash flow…</div>';
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 30000);
+  try {
+    const resp = await fetch('/sigma-chart/cashflow?market=' + $('mktSel').value + '&symbol=' + encodeURIComponent(sym), { signal: ac.signal });
+    if (!resp.ok) throw new Error('server returned ' + resp.status);
+    const j = await resp.json();
+    if (key !== _cfKey) return;
+    if (!j.ok) { $('cfBody').innerHTML = `<div class="text-slate-400">${_instEsc(j.message)}</div>`; return; }
+    const tone = j.verdict.tone, vb = $('cfVerdict');
+    vb.textContent = j.verdict.text;
+    vb.className = 'badge border ' + (tone === 'buy' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+      : tone === 'sell' ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30'
+      : 'bg-slate-100 dark:bg-slate-700/40 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-600');
+    const fmt = (v) => v.toLocaleString('en-IN', { maximumFractionDigits: 1 });
+    const mx = Math.max(...j.years.map(y => Math.max(Math.abs(y.ocf), Math.abs(y.ni))), 1);
+    const bar = (v, col) => `<div class="h-1.5 rounded-sm" style="width:${Math.max(2, Math.abs(v) / mx * 100)}%;background:${col}"></div>`;
+    $('cfBody').innerHTML = `<table class="w-full max-w-3xl text-[11px] tabular-nums"><thead><tr class="text-slate-400 text-[10px] uppercase">
+      <th class="text-left font-bold">Year</th><th class="text-right font-bold">Operating cash flow (${_instEsc(j.unit)})</th>
+      <th class="text-right font-bold">Net profit (${_instEsc(j.unit)})</th><th class="text-right font-bold" title="Operating cash flow divided by net profit">Cash &divide; profit</th>
+      <th class="w-40 font-bold text-left pl-3">Cash vs profit</th></tr></thead><tbody>` +
+      j.years.slice().reverse().map(y => `<tr class="border-t border-slate-100 dark:border-slate-800"><td>${_instEsc(y.year)}</td>
+        <td class="text-right">${fmt(y.ocf)}</td><td class="text-right">${fmt(y.ni)}</td>
+        <td class="text-right font-bold ${y.ratio == null ? 'text-slate-400' : y.ratio >= 0.9 ? 'text-emerald-500' : y.ratio < 0.7 ? 'text-rose-500' : 'text-amber-500'}">${y.ratio == null ? '&mdash;' : y.ratio.toFixed(2) + '&times;'}</td>
+        <td class="pl-3">${bar(y.ocf, '#38bdf8')}<div class="h-0.5"></div>${bar(y.ni, '#a3e635')}</td></tr>`).join('') +
+      `</tbody></table><div class="text-[10px] text-slate-400 mt-1"><span style="color:#38bdf8">&#9632;</span> operating cash flow &nbsp; <span style="color:#a3e635">&#9632;</span> net profit. ${j.financial ? 'Banks and financial companies report cash flow differently, so the ratio is not a quality signal for them.' : 'Yahoo updates a few weeks after results, so the newest year may be missing.'}</div>`;
+  } catch (e) {
+    if (key === _cfKey) { _cfKey = ''; $('cfBody').innerHTML = '<div class="text-slate-400">Cash flow data is not available right now (' + _instEsc(e && e.name === 'AbortError' ? 'timed out' : e) + '). The chart is not affected.</div>'; }
+  } finally { clearTimeout(timer); }
+}
+let _cfT = null;
+function loadCfSafe(sym) { clearTimeout(_cfT); _cfT = setTimeout(() => { try { Promise.resolve(loadCf(sym)).catch(() => {}); } catch (e) { /* ignore */ } }, 600); }
 
 async function load(useParams) {
   const sym = $('symInput').value.trim();
@@ -286,6 +507,8 @@ async function load(useParams) {
     $('pR').value = j.params.ripple; $('pW').value = j.params.wave; $('pT').value = j.params.tide;
     $('status').textContent = j.symbol + ' · ' + j.bars.length + ' bars';
     render(); panel(j.analysis, j.symbol);
+    loadInstSafe(j.symbol);
+    loadCfSafe(j.symbol);
     chart.timeScale().fitContent();
     const url = new URL(location); url.searchParams.set('symbol', sym); url.searchParams.set('market', $('mktSel').value); url.searchParams.set('tf', tf);
     history.replaceState(null, '', url);
@@ -314,6 +537,11 @@ $('favBtn').addEventListener('click', async () => {
     .then(d => { $('favBtn').textContent = d.status === 'success' ? '⭐ Added' : '⭐ ' + (d.message || 'Not added'); setTimeout(() => $('favBtn').textContent = '⭐ Watchlist', 1500); })
     .catch(() => {});
 });
+// capitals while typing (keeps the caret where it is)
+$('symInput').addEventListener('input', e => {
+  const el = e.target, a = el.selectionStart, z = el.selectionEnd, u = el.value.toUpperCase();
+  if (u !== el.value) { el.value = u; try { el.setSelectionRange(a, z); } catch (_) {} }
+});
 $('symInput').addEventListener('keydown', e => { if (e.key === 'Enter') load(false); });
 $('mktSel').addEventListener('change', () => load(false));
 $('applyP').addEventListener('click', () => load(true));
@@ -322,7 +550,7 @@ $('resetP').addEventListener('click', () => load(false));
   .forEach(id => $(id).addEventListener('change', render));
 $('lineSel').addEventListener('change', () => load(false));
 // ── remember the chart options for every symbol ──────────────────────────────
-const OPT_IDS = ['chkTide', 'chkWave', 'chkRipple', 'chkBull', 'chkBear', 'chkDots', 'chkBreak', 'chkFake', 'chkFlip', 'chkTrades', 'chkSR', 'chkTP', 'chkStops'];
+const OPT_IDS = ['chkTide', 'chkWave', 'chkRipple', 'chkBull', 'chkBear', 'chkDots', 'chkBreak', 'chkFake', 'chkFlip', 'chkTrades', 'chkSR', 'chkTP', 'chkStops', 'chkRisk', 'chkVol'];
 const OPT_KEY = 'sigmaChartOpts.v1';
 const OPT_DEFAULT = {};
 OPT_IDS.forEach(id => OPT_DEFAULT[id] = $(id).checked);

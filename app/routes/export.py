@@ -6,7 +6,7 @@ from datetime import date, timedelta, datetime
 from app.models import Trade
 from app.routes.stats_helpers import (
     calculate_realized_pnl, is_win, holding_days,
-    get_equity_curve, realized_exit_events, get_stock_stats
+    get_equity_curve, realized_exit_events, get_stock_stats, custom_range_from_args
 )
 
 
@@ -31,6 +31,9 @@ def _range_bounds(filter_range):
     elif filter_range == 'last_year':
         start_date = date(today.year - 1, 1, 1)
         end_date = date(today.year - 1, 12, 31)
+    custom = custom_range_from_args(request.args)
+    if custom:                                   # ?date_from / ?date_to override the preset
+        start_date, end_date = custom
     return start_date, end_date
 
 
@@ -49,8 +52,8 @@ def get_filtered_trades(user_id, filter_range):
     trades = Trade.query.filter_by(user_id=user_id).all()
     if start_date:
         trades = [t for t in trades if t.exit_date and t.exit_date >= start_date]
-    if filter_range == 'last_year':
-        trades = [t for t in trades if t.exit_date and start_date <= t.exit_date <= end_date]
+    if end_date:
+        trades = [t for t in trades if t.exit_date and t.exit_date <= end_date]
     return trades
 
 # 📤 Export trades + metrics

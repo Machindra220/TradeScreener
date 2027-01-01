@@ -11,7 +11,7 @@
     <div>
       <div class="flex items-center gap-3 flex-wrap">
         <h1 class="ts-page-title">{{ '🇮🇳' if is_ind else '🇺🇸' }} Sigma Line Swing Screener — {{ 'India' if is_ind else 'US' }}</h1>
-        <a href="{{ url_for('sigma_line.sigma_guide') }}" class="ts-btn ts-btn-ghost">📘 Sigma Line Guide</a>
+        <a href="{{ url_for('sigma_line.sigma_guide') }}" class="ts-btn ts-btn-ghost" target="_blank" rel="noopener">📘 Sigma Line Guide</a>
       </div>
       <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
         Long-side swing setups from Dr. Pravin Mokashi's sigma line rules: green price bars above green tide, wave &amp; ripple lines, entries close to the line, safe stop below the previous minor low.
@@ -212,6 +212,9 @@
       </div>
       <button type="button" id="clearFilters" class="ts-btn ts-btn-ghost">Show all analysed</button>
       <button type="button" id="setupOnly" class="ts-btn ts-btn-ghost">Reset: setups only</button>
+      <button type="button" id="momentumPreset" class="ts-btn ts-btn-secondary" title="Strong bullish trend + price above the bull line, all conditions required, RS percentile at least the value on the right, best RS first">⚡ Momentum</button>
+      <label class="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400" title="Keep only stocks whose trigger (blue dot, breakout or fakeout) or up breakout is on the latest bar. Combine with the conditions on the left."><input type="checkbox" id="sgToday"> Today only</label>
+      <label class="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400" title="Hide stocks whose RS percentile is below this number (blank = no limit)">RS ≥ <input type="number" id="sgMinRs" min="0" max="100" placeholder="—" class="ts-input w-14"></label>
       <span class="text-[11px] text-slate-400">Tick one or more conditions. None ticked = every analysed stock (bullish, bearish and mixed).</span>
     </div>
     <div class="px-5 py-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300" id="condBox">
@@ -306,12 +309,12 @@
         <tbody class="divide-y divide-gray-200 dark:divide-slate-800 text-gray-800 dark:text-slate-200">
           {% for s in rows %}
           {% set tcol = 'text-emerald-600 dark:text-emerald-400' if s.trend == 'Bullish' else ('text-red-500' if s.trend == 'Bearish' else 'text-slate-400') %}
-          <tr data-sym="{{ s.symbol }}" data-cats="{{ (s.cats or [])|join(' ') }}" data-txt="{{ (s.symbol ~ ' ' ~ s.sector ~ ' ' ~ (s.name or ''))|lower }}" class="hover:bg-emerald-50/50 dark:hover:bg-emerald-500/10 transition-colors even:bg-slate-50/60 dark:even:bg-slate-800/20">
+          <tr data-sym="{{ s.symbol }}" data-rs="{{ s.rs_pct if s.rs_pct is not none else '' }}" data-cats="{{ (s.cats or [])|join(' ') }}" data-today="{{ 1 if ((s.trigger and s.trigger_age == 0) or (s.breakout and '(today)' in s.breakout)) else 0 }}" data-txt="{{ (s.symbol ~ ' ' ~ s.sector ~ ' ' ~ (s.name or ''))|lower }}" class="hover:bg-emerald-50/50 dark:hover:bg-emerald-500/10 transition-colors even:bg-slate-50/60 dark:even:bg-slate-800/20">
             <td class="px-2 py-2.5"><input type="checkbox" class="rowSel"></td>
             <td class="px-3 py-2.5 font-bold text-gray-400 tabular-nums row-n"></td>
             <td class="px-3 py-2.5" data-val="{{ s.symbol }}"><span class="font-black text-indigo-700 dark:text-indigo-300 text-sm whitespace-nowrap">
               <a target="_blank" href="{{ url_for('sigma_line.sigma_chart_page', symbol=s.symbol, market=market, tf=cached.tf or '1d') }}" class="ts-sym" title="Open the sigma line chart">{{ s.symbol }}</a>
-              <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" class="ts-copy" title="Copy Ticker"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg></button>
+              <button type="button" onclick="copyTicker(this,'{{ s.symbol }}')" class="ts-copy" title="Copy Ticker"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg></button>
               <button type="button" onclick="toggleFav(this, '{{ s.symbol }}', {{ s.price }})" data-fav="{{ 1 if s.symbol in favorites else 0 }}" class="favBtn p-1 text-slate-400 hover:text-amber-500 rounded transition-colors {{ 'text-amber-500' if s.symbol in favorites else '' }}" title="{{ 'Remove from' if s.symbol in favorites else 'Add to' }} {{ 'India' if is_ind else 'US' }} Watchlist"><svg class="w-3.5 h-3.5" fill="{{ 'currentColor' if s.symbol in favorites else 'none' }}" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.1.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"></path></svg></button>
             </span></td>
             <td class="px-3 py-2.5 text-gray-500 dark:text-slate-400 whitespace-nowrap max-w-[14rem] truncate" data-val="{{ s.sector }}">{% if s.name %}<span class="text-gray-700 dark:text-slate-300">{{ s.name }}</span> · {% endif %}{{ s.sector }}</td>
@@ -462,11 +465,15 @@ function sgVisible() { return sgRows.filter(r => r.style.display !== 'none'); }
 
 function sgApply() {
   const conds = sgChecked(), txt = document.getElementById('sgSearch').value.trim().toLowerCase();
+  const mv = document.getElementById('sgMinRs').value, minRs = mv === '' ? null : parseFloat(mv);
+  const todayOnly = document.getElementById('sgToday').checked;
   let n = 0;
   sgRows.forEach(r => {
     const cats = r.dataset.cats.split(' ');
     let ok = !conds.length || (sgMode === 'and' ? conds.every(c => cats.includes(c)) : conds.some(c => cats.includes(c)));
     if (ok && txt && !r.dataset.txt.includes(txt)) ok = false;
+    if (ok && todayOnly && r.dataset.today !== '1') ok = false;
+    if (ok && minRs !== null && !(parseFloat(r.dataset.rs) >= minRs)) ok = false;
     r.style.display = ok ? '' : 'none';
     if (ok) { n++; r.querySelector('.row-n').textContent = n; }
   });
@@ -487,8 +494,24 @@ document.querySelectorAll('#modeBtns button').forEach(b => b.addEventListener('c
   document.querySelectorAll('#modeBtns button').forEach(x => { x.classList.toggle('bg-indigo-600', x === b); x.classList.toggle('text-white', x === b); });
   sgApply();
 }));
-document.getElementById('clearFilters').addEventListener('click', () => { document.querySelectorAll('#condBox input').forEach(i => i.checked = false); sgApply(); });
-document.getElementById('setupOnly').addEventListener('click', () => { document.querySelectorAll('#condBox input').forEach(i => i.checked = i.dataset.cond === 'setup'); sgApply(); });
+function sgSetMode(m) {
+  sgMode = m;
+  document.querySelectorAll('#modeBtns button').forEach(x => { const on = x.dataset.mode === m; x.classList.toggle('bg-indigo-600', on); x.classList.toggle('text-white', on); });
+}
+document.getElementById('clearFilters').addEventListener('click', () => { document.querySelectorAll('#condBox input').forEach(i => i.checked = false); document.getElementById('sgMinRs').value = ''; document.getElementById('sgToday').checked = false; sgApply(); });
+document.getElementById('setupOnly').addEventListener('click', () => { sgSetMode('and'); document.querySelectorAll('#condBox input').forEach(i => i.checked = i.dataset.cond === 'setup'); document.getElementById('sgMinRs').value = ''; document.getElementById('sgToday').checked = false; sgApply(); });
+// Momentum preset: strong bullish trend AND price above the bull line, RS percentile >= 70, best RS first
+document.getElementById('momentumPreset').addEventListener('click', () => {
+  sgSetMode('and');
+  const want = ['strong_trend', 'above_bull'];
+  document.querySelectorAll('#condBox input').forEach(i => i.checked = want.includes(i.dataset.cond));
+  document.getElementById('sgMinRs').value = 70;
+  const th = document.querySelector('#sigTable th[data-col="rs"]');
+  if (th) { th.dataset.dir = 'asc'; th.click(); }          // a click on an 'asc' header sorts descending
+  sgApply();
+});
+document.getElementById('sgMinRs').addEventListener('input', sgApply);
+document.getElementById('sgToday').addEventListener('change', sgApply);
 document.getElementById('sgSearch').addEventListener('input', sgApply);
 document.getElementById('selAll').addEventListener('change', e => { sgVisible().forEach(r => r.querySelector('.rowSel').checked = e.target.checked); sgSelInfo(); });
 sgRows.forEach(r => r.querySelector('.rowSel').addEventListener('change', sgSelInfo));

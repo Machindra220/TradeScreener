@@ -191,6 +191,18 @@
       </div>
     </div>
 
+    <!-- Scheduled (server-side) run banner -->
+    <div id="srvBanner" class="hidden mb-4 border border-purple-200 dark:border-purple-500/30 bg-purple-50 dark:bg-purple-500/10 rounded-xl px-3 py-2.5">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="text-base">🕒</span>
+        <span class="text-xs font-black text-purple-800 dark:text-purple-200 uppercase">Scheduled run in progress</span>
+        <span id="srvJobs" class="text-xs font-black tabular-nums text-purple-700 dark:text-purple-300"></span>
+        <span id="srvPhase" class="text-[10px] font-bold text-purple-600 dark:text-purple-300"></span>
+        <span id="srvElapsed" class="text-[10px] font-bold tabular-nums text-purple-500 dark:text-purple-400 ml-auto"></span>
+      </div>
+      <div id="srvWarn" class="hidden mt-1 text-[10px] font-black text-amber-600 dark:text-amber-400"></div>
+    </div>
+
     <!-- Price warm-up (runs once before the first job) -->
     <div id="warmupRow" class="hidden mb-4 border border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/40 rounded-xl overflow-hidden">
       <div class="flex items-center gap-3 px-3 py-2.5">
@@ -752,7 +764,79 @@ async function resumeOnLoad() {
   if (!_stop) setMasterStatus('Done ✅ · ' + new Date().toLocaleTimeString());
 }
 
-document.addEventListener('DOMContentLoaded', resumeOnLoad);
+// ── Scheduled (server-side) run: show it live, even though this page did not start it ──
+let _srvTimer = null, _srvActive = false;
+const _fmtDur = s => `${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`;
+
+function applyServerState(st) {
+  const banner = document.getElementById('srvBanner');
+  if (!st.running) {
+    if (_srvActive) {                       // it just finished
+      _srvActive = false;
+      banner.classList.add('hidden');
+      document.getElementById('warmupRow').classList.add('hidden');
+      document.getElementById('runAllBtn').disabled = false;
+      setMasterStatus('Scheduled run finished ✅ · ' + (st.finished_at || ''));
+      _refreshRunLog();
+    }
+    return;
+  }
+  if (!_srvActive) {                        // first time we see it: lock the page controls
+    _srvActive = true;
+    document.getElementById('runAllBtn').disabled = true;
+    // a scheduled run is already in progress: show every enabled job as queued until the server says otherwise
+    enabledJobs.forEach(j => setJobState(j.id, '', 'Queued', 0, ''));
+  }
+  banner.classList.remove('hidden');
+  const total = st.total || totalJobs, running = Object.values(st.jobs).filter(v => v === 'running').length;
+  const current = Math.min(st.done + running, total);
+  document.getElementById('srvJobs').textContent = `job ${current} of ${total} · ${st.done} done`;
+  document.getElementById('srvElapsed').textContent = 'Elapsed ' + _fmtDur(st.elapsed_s || 0);
+  const phase = document.getElementById('srvPhase');
+  if (st.phase === 'prices') {
+    const pf = st.prefetch || {};
+    phase.textContent = 'Refreshing prices… ' + (pf.msg ? '(' + pf.msg + ')' : '');
+    document.getElementById('warmupRow').classList.remove('hidden');
+    document.getElementById('warmupStatus').textContent = pf.msg || 'Refreshing…';
+    document.getElementById('warmupBar').style.width = (pf.pct || 0) + '%';
+    document.getElementById('warmupPct').textContent = (pf.pct || 0) + '%';
+    setMasterStatus('Scheduled run: refreshing prices…');
+  } else {
+    phase.textContent = running ? `${running} running now` : '';
+    setMasterStatus(`Scheduled run: job ${current} of ${total}`);
+  }
+  // per-job cards
+  for (const [id, v] of Object.entries(st.jobs)) {
+    if (!document.getElementById('jobrow_' + id)) continue;
+    if (v === 'running')      setJobState(id, 'running', 'Running (scheduled)…', 50, '');
+    else if (v === 'waiting') setJobState(id, 'waiting', '⏸ Waiting for its turn…', 0, '');
+    else if (v === 'done')    setJobState(id, 'done', '✅ Complete', 100, '✅');
+    else if (v === 'error')   setJobState(id, 'error', '❌ Failed / timed out', 100, '❌');
+    else                      setJobState(id, '', 'Queued', 0, '');
+  }
+  updateOverall(st.done);
+  // no activity for a long time = probably stuck (this is what a hung run looks like)
+  const warn = document.getElementById('srvWarn');
+  if ((st.idle_s || 0) > 600) {
+    warn.textContent = `⚠ No progress reported for ${Math.round(st.idle_s/60)} min: the run may be stuck. Check the log, or restart the app.`;
+    warn.classList.remove('hidden');
+  } else warn.classList.add('hidden');
+}
+
+async function pollServerRun() {
+  if (_running) return;                     // a run started from this page owns the UI
+  try {
+    const st = await (await fetch('/scan-suite/server-run-status')).json();
+    applyServerState(st);
+  } catch (e) { /* ignore: try again next tick */ }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  let st = null;
+  try { st = await (await fetch('/scan-suite/server-run-status')).json(); } catch (e) {}
+  if (st && st.running) applyServerState(st); else await resumeOnLoad();
+  _srvTimer = setInterval(pollServerRun, 3000);
+});
 
 // ── Config save ───────────────────────────────────────────────────────────────
 function setGap(val) {

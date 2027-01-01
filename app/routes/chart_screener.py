@@ -1,6 +1,7 @@
 import os, json
 import pandas as pd
 import yfinance as yf
+from app.services import price_guard
 from flask import Blueprint, render_template, request, jsonify
 
 chart2_bp = Blueprint("chart", __name__)
@@ -79,7 +80,7 @@ def _fetch_ohlcv(symbol, period, yf_interval):
                 return df
         except Exception as e:
             print(f"[Chart] cache error: {e}")
-    return yf.Ticker(symbol).history(period=period, interval=yf_interval)
+    return price_guard.history(symbol, period=period, interval=yf_interval)
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 
@@ -134,7 +135,7 @@ def chart_ohlcv():
         rs_data = []
         if not intraday:
             try:
-                bdf = yf.Ticker(bench).history(period=period, interval=yf_iv)
+                bdf = price_guard.history(bench, period=period, interval=yf_iv)
                 if not bdf.empty:
                     bdf.index = pd.to_datetime(bdf.index)
                     if getattr(bdf.index, 'tz', None):
@@ -177,7 +178,7 @@ def chart_prices():
         return jsonify([])
     result = []
     try:
-        raw = yf.download(" ".join(wl), period="2d", interval="1d",
+        raw = price_guard.download(" ".join(wl), period="2d", interval="1d",
                           group_by="ticker", progress=False, auto_adjust=True)
         single = len(wl) == 1
         for sym in wl:

@@ -1,0 +1,93 @@
+{% extends 'base_authenticated.html' %}
+{% block title %}Trading Screeners{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-6">
+
+  <div class="mb-5">
+    <h2 class="ts-page-title">🔎 Trading Screeners</h2>
+    <p class="mt-1 text-xs text-gray-500 dark:text-slate-400 max-w-3xl">
+      Discover stocks using specialised screening strategies. Choose a screener based on your trading style, market conditions and stock selection requirements.
+    </p>
+    <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-slate-500">
+      <span><span id="shownCount" class="text-gray-800 dark:text-slate-100 tabular-nums">{{ items|length }}</span> of {{ items|length }} screeners</span>
+      <span><span class="text-gray-800 dark:text-slate-100 tabular-nums">{{ categories|length }}</span> categories</span>
+    </div>
+  </div>
+
+  <div class="mb-4 flex flex-wrap items-center gap-2">
+    <input id="hubSearch" type="search" class="ts-input w-full sm:w-72" placeholder="Search name, strategy, category or keyword" autocomplete="off">
+    <select id="hubSort" class="ts-input" aria-label="Sort screeners">
+      <option value="order">Default order</option>
+      <option value="name">A to Z</option>
+      <option value="cat">By category</option>
+    </select>
+  </div>
+
+  <div id="hubChips" class="mb-5 flex flex-wrap gap-1.5">
+    <button type="button" class="ts-chip ts-chip-active" data-cat="">All Screeners</button>
+    {% for c in categories %}<button type="button" class="ts-chip" data-cat="{{ c }}">{{ c }}</button>{% endfor %}
+  </div>
+
+  <div id="hubGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+    {% for s in items %}{% include '_screener_card.html' %}{% endfor %}
+  </div>
+
+  <div id="hubEmpty" class="hidden text-center py-12">
+    <p class="text-sm font-bold text-gray-500 dark:text-slate-400">No screeners found matching your search.</p>
+    <button type="button" id="hubClear" class="ts-btn ts-btn-secondary mt-3">Clear search</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const grid = document.getElementById('hubGrid');
+  const cards = Array.from(grid.querySelectorAll('.screener-card'));
+  const search = document.getElementById('hubSearch');
+  const sortSel = document.getElementById('hubSort');
+  const chips = Array.from(document.querySelectorAll('#hubChips .ts-chip'));
+  const empty = document.getElementById('hubEmpty');
+  const count = document.getElementById('shownCount');
+  let cat = '';
+
+  function apply() {
+    const q = search.value.trim().toLowerCase();
+    const words = q ? q.split(/\s+/) : [];
+    let shown = 0;
+    cards.forEach(c => {
+      const okCat = !cat || c.dataset.cats.split('|').includes(cat);
+      const okQ = words.every(w => c.dataset.text.includes(w));
+      const show = okCat && okQ;
+      c.style.display = show ? '' : 'none';
+      if (show) shown++;
+    });
+    count.textContent = shown;
+    empty.classList.toggle('hidden', shown > 0);
+    grid.classList.toggle('hidden', shown === 0);
+  }
+
+  function sortCards() {
+    const by = sortSel.value;
+    const key = c => by === 'name' ? c.dataset.name : by === 'cat' ? c.dataset.cat.toLowerCase() : 0;
+    const sorted = cards.slice().sort((a, b) => {
+      if (by === 'order') return (+a.dataset.order) - (+b.dataset.order);
+      const ka = key(a), kb = key(b);
+      return ka < kb ? -1 : ka > kb ? 1 : (+a.dataset.order) - (+b.dataset.order);
+    });
+    sorted.forEach(c => grid.appendChild(c));
+  }
+
+  chips.forEach(b => b.addEventListener('click', () => {
+    cat = b.dataset.cat;
+    chips.forEach(x => x.classList.toggle('ts-chip-active', x === b));
+    apply();
+  }));
+  search.addEventListener('input', apply);
+  sortSel.addEventListener('change', sortCards);
+  document.getElementById('hubClear').addEventListener('click', () => {
+    search.value = ''; cat = '';
+    chips.forEach((x, i) => x.classList.toggle('ts-chip-active', i === 0));
+    apply(); search.focus();
+  });
+})();
+</script>
+{% endblock %}

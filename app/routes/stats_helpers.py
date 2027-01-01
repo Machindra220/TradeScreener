@@ -100,3 +100,30 @@ def r_multiple(trade, risk_per_share=None):
     return round(reward / risk, 2) if risk else 0
 
 
+def custom_range_from_args(args):
+    """Custom date range from ?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD.
+
+    Returns (start, end) as dates (either may be None), or None when neither is a valid date.
+    Bad dates are ignored; if the two are reversed they are swapped.
+    """
+    from datetime import datetime as _dt
+
+    def _parse(v):
+        try:
+            return _dt.strptime((v or '').strip(), '%Y-%m-%d').date()
+        except ValueError:
+            return None
+
+    start, end = _parse(args.get('date_from')), _parse(args.get('date_to'))
+    if start is None and end is None:
+        return None
+    if start and end and start > end:
+        start, end = end, start
+    return start, end
+
+
+def custom_range_label(start, end):
+    fmt = lambda d: d.strftime('%d %b %Y')
+    if start and end:
+        return f"{fmt(start)} – {fmt(end)}"
+    return f"From {fmt(start)}" if start else f"Up to {fmt(end)}"

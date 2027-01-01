@@ -37,6 +37,7 @@
                 <span id="sector-badge" class="hidden text-[9px] text-gray-400 font-bold px-2 py-1 rounded border border-gray-800 uppercase whitespace-nowrap max-w-[140px] truncate"></span>
                 <input type="text" id="ticker-search" placeholder="NSE Symbol (e.g. RELIANCE)..." value="{{ default_stock }}"
                        class="bg-gray-950 text-gray-200 text-[12px] font-bold uppercase px-3 py-1.5 rounded-lg border border-gray-800 focus:outline-none focus:border-indigo-500 w-40 transition-all"
+                       oninput="var a=this.selectionStart,z=this.selectionEnd,u=this.value.toUpperCase();if(u!==this.value){this.value=u;try{this.setSelectionRange(a,z)}catch(e){}}" autocapitalize="characters" spellcheck="false" autocomplete="off"
                        onkeypress="if(event.key==='Enter') loadINDChartTelemetry(this.value)">
                 <button onclick="loadINDChartTelemetry(document.getElementById('ticker-search').value)" class="bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[11px] uppercase px-3 py-1.5 rounded-lg transition">
                     Analyze
@@ -178,6 +179,8 @@
         <p class="mt-3 text-[10px] text-gray-500 italic">Generated automatically from price/trend/relative-strength data on screen. This is a mechanical read of the indicators, not investment advice — always confirm with your own research.</p>
     </div>
 
+    {% include '_cashflow_card.html' %}
+
     <!-- WHAT EACH PANE MEANS -->
     <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3">
         <h4 class="text-[11px] font-black text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-2">📋 What Each Pane Is Showing</h4>
@@ -185,7 +188,7 @@
             <li><span class="text-gray-800 dark:text-gray-200 font-bold">Pane 1 — RS Ratio Matrix (top) —</span> Stock price ÷ Nifty 500. A rising line means the stock is outperforming the index. Three smoothing lines — SMA10 (blue), EMA21 (purple), SMA50 (amber) — show short, medium, and long-term RS trend direction. The line colour shifts green when RS is rising, red when falling, amber when neutral.</li>
             <li><span class="text-gray-800 dark:text-gray-200 font-bold">Pane 2 — Nifty 500 Benchmark + RS Overlay —</span>The raw Nifty 500 index level (slate line, right axis) plotted alongside the RS Ratio overlaid in green (left axis). When the green RS line rises while the index is flat or falling, the stock is showing true alpha divergence.</li>
             <li><span class="text-gray-800 dark:text-gray-200 font-bold">Pane 3 — RS Divergence Phase Histogram —</span> A four-state histogram comparing the 5-day slope of the RS ratio against the 5-day slope of the Nifty 500. Blue bars = stock rising while the index falls (strongest signal — true alpha); light blue = both rising but the stock faster (outperformance); light red = stock lagging a rising index (relative weakness); dark red = both falling together (flushing phase).</li>
-            <li><span class="text-gray-800 dark:text-gray-200 font-bold">Pane 4 — Price + EMAs + Volume —</span> Daily OHLC candles (teal = up day, red = down day) with five EMAs (10/20/50/100/200). A faint dashed grey line shows the Nifty 500 normalised to the stock's first close — when price pulls away above it the stock is leading; when it lags below, the index is outrunning it. Volume histogram at the bottom uses four colour states: teal = up day normal volume, red = down day, amber = volume dry-up (below 70% of 20-bar average during a price run — participation waning after a move), purple = volume climax (above 2× average — possible exhaustion bar, labelled with the multiple). Green dot markers indicate RS has risen three consecutive sessions.</li>
+            <li><span class="text-gray-800 dark:text-gray-200 font-bold">Pane 4 — Price + EMAs + Volume —</span> Daily OHLC candles (teal = up day, red = down day) with five EMAs (10/20/50/100/200). A faint dashed grey line shows the Nifty 500 normalised to the stock's first close — when price pulls away above it the stock is leading; when it lags below, the index is outrunning it. Volume histogram at the bottom is read against the previous 20 bars: blue arrow = buying surge (up day 2×+), purple arrow = selling surge (down day 2×+), both labelled with the multiple; amber = dry-up (below 70% of average during a price run); faint teal/red = normal up/down day. Green dot markers indicate RS has risen three consecutive sessions.</li>
         </ul>
     </div>
 
@@ -301,35 +304,42 @@ function initINDCharts() {
     // Any pane the user hovers drives the crosshair on all others simultaneously.
     // isSyncing flag prevents the cascade from triggering infinite re-entrancy
     // (chart1 sets chart2 → chart2's handler fires → tries to set chart1 again).
-    let isSyncing = false;
+    let isSyncing = false, crossRaf = 0, crossPend = null;
 
+    // Runs at most once per animation frame; the newest pointer position wins.
     function syncAllCrosshairs(time, sourceChart) {
-        if (isSyncing) return;
-        isSyncing = true;
-        try {
-            const all = [
-                { chart: chart1, series: rsLineS },
-                { chart: chart2, series: spxSeries },
-                { chart: chart3, series: divSeries },
-                { chart: chart4, series: candleSeries },
-            ];
-            if (time) {
-                all.forEach(({ chart, series }) => {
-                    if (chart !== sourceChart) {
-                        try { chart.setCrosshairPosition(NaN, time, series); } catch(e) {}
-                    }
-                });
-                // OHLCV bar always shows the hovered candle regardless of which pane
-                if (candleMap[time]) updateOHLCVTooltip(candleMap[time]);
-            } else {
-                all.forEach(({ chart }) => {
-                    if (chart !== sourceChart) { try { chart.clearCrosshairPosition(); } catch(e) {} }
-                });
-                setOverlayOHLC(lastCandle);   // pointer left the chart: show the latest candle again
+        crossPend = { time, sourceChart };
+        if (crossRaf) return;
+        crossRaf = requestAnimationFrame(() => {
+            crossRaf = 0;
+            const { time, sourceChart } = crossPend; crossPend = null;
+            if (isSyncing) return;
+            isSyncing = true;
+            try {
+                const all = [
+                    { chart: chart1, series: rsLineS },
+                    { chart: chart2, series: spxSeries },
+                    { chart: chart3, series: divSeries },
+                    { chart: chart4, series: candleSeries },
+                ];
+                if (time) {
+                    all.forEach(({ chart, series }) => {
+                        if (chart !== sourceChart) {
+                            try { chart.setCrosshairPosition(NaN, time, series); } catch(e) {}
+                        }
+                    });
+                    // OHLCV bar always shows the hovered candle regardless of which pane
+                    if (candleMap[time]) updateOHLCVTooltip(candleMap[time]);
+                } else {
+                    all.forEach(({ chart }) => {
+                        if (chart !== sourceChart) { try { chart.clearCrosshairPosition(); } catch(e) {} }
+                    });
+                    setOverlayOHLC(lastCandle);   // pointer left the chart: show the latest candle again
+                }
+            } finally {
+                isSyncing = false;
             }
-        } finally {
-            isSyncing = false;
-        }
+        });
     }
 
     chart1.subscribeCrosshairMove(p => syncAllCrosshairs(p.time || null, chart1));
@@ -337,9 +347,13 @@ function initINDCharts() {
     chart3.subscribeCrosshairMove(p => syncAllCrosshairs(p.time || null, chart3));
     chart4.subscribeCrosshairMove(p => syncAllCrosshairs(p.time || null, chart4));
 
+    // Lock: setting the other panes' range must not make them set this one back.
+    let rangeLock = false;
     function bindTimeScale(src, ...targets) {
         src.timeScale().subscribeVisibleLogicalRangeChange(r => {
-            if (r) targets.forEach(t => t.timeScale().setVisibleLogicalRange(r));
+            if (!r || rangeLock) return;
+            rangeLock = true;
+            try { targets.forEach(t => t.timeScale().setVisibleLogicalRange(r)); } finally { rangeLock = false; }
         });
     }
     bindTimeScale(chart4, chart1, chart2, chart3);
@@ -348,7 +362,6 @@ function initINDCharts() {
     // Redraw the price-pane background shading whenever the visible range changes,
     // since the shading is positioned in pixel coordinates, not chart coordinates.
     chart4.timeScale().subscribeVisibleLogicalRangeChange(() => paintDivergenceShading());
-    chart4.timeScale().subscribeVisibleTimeRangeChange(() => paintDivergenceShading());
 
     // Keep charts crisp on container resize (window resize + fullscreen toggle)
     if (window.__rsResizeObserver) window.__rsResizeObserver.disconnect();
@@ -517,48 +530,58 @@ function syncRangeButtons(range) {
    pane above) is "True Alpha" (+2) or "Flushing" (-2), so the eye doesn't
    have to scan down to correlate price action with the phase reading. */
 
-function paintDivergenceShading() {
+let _shadeFor = null, _shadeBands = [], _shadeRaf = 0;
+function paintDivergenceShading() {            // coalesced: at most one repaint per animation frame
+    if (_shadeRaf) return;
+    _shadeRaf = requestAnimationFrame(() => { _shadeRaf = 0; _paintDivergenceShadingNow(); });
+}
+function _paintDivergenceShadingNow() {
     const host = document.getElementById('price-bg-shading');
-    if (!chart4 || !lastTelemetry) { host.innerHTML = ''; return; }
+    if (!chart4 || !lastTelemetry) { host.innerHTML = ''; _shadeFor = null; _shadeBands = []; return; }
 
     const divHist = lastTelemetry.series.div_hist;
     const ts = chart4.timeScale();
     const width = document.getElementById('price-viewport').clientWidth;
     if (!width) return;
 
-    // Collapse consecutive bars sharing the same "extreme" phase into single bands.
-    const bands = [];
-    let active = null;
-    for (let i = 0; i < divHist.length; i++) {
-        const v = divHist[i].value;
-        const phase = v === 2 ? 'alpha' : (v === -2 ? 'flush' : null);
-        if (phase) {
-            if (active && active.phase === phase) {
-                active.endIdx = i;
-            } else {
-                if (active) bands.push(active);
-                active = { phase, startIdx: i, endIdx: i };
+    if (_shadeFor !== lastTelemetry) {         // new symbol: build the band elements once
+        const bands = [];
+        let active = null;
+        for (let i = 0; i < divHist.length; i++) {
+            const v = divHist[i].value;
+            const phase = v === 2 ? 'alpha' : (v === -2 ? 'flush' : null);
+            if (phase) {
+                if (active && active.phase === phase) {
+                    active.endIdx = i;
+                } else {
+                    if (active) bands.push(active);
+                    active = { phase, startIdx: i, endIdx: i };
+                }
+            } else if (active) {
+                bands.push(active);
+                active = null;
             }
-        } else if (active) {
-            bands.push(active);
-            active = null;
         }
+        if (active) bands.push(active);
+        host.innerHTML = '';
+        _shadeBands = bands.map(b => {
+            const el = document.createElement('div');
+            el.className = 'band';
+            const color = b.phase === 'alpha' ? 'rgba(59,130,246,0.06)' : 'rgba(185,28,28,0.07)';
+            const borderColor = b.phase === 'alpha' ? 'rgba(59,130,246,0.25)' : 'rgba(185,28,28,0.25)';
+            el.style.cssText = `display:none; background:${color}; border-left:1px solid ${borderColor}; border-right:1px solid ${borderColor};`;
+            host.appendChild(el);
+            return { el, t1: divHist[b.startIdx].time, t2: divHist[b.endIdx].time };
+        });
+        _shadeFor = lastTelemetry;
     }
-    if (active) bands.push(active);
-
-    const html = bands.map(b => {
-        const x1 = ts.timeToCoordinate(divHist[b.startIdx].time);
-        const x2 = ts.timeToCoordinate(divHist[b.endIdx].time);
-        if (x1 === null || x2 === null) return '';
-        const left = Math.min(x1, x2) - 3;
-        const right = Math.max(x1, x2) + 3;
-        if (right < 0 || left > width) return ''; // off-screen, skip
-        const color = b.phase === 'alpha' ? 'rgba(59,130,246,0.06)' : 'rgba(185,28,28,0.07)';
-        const borderColor = b.phase === 'alpha' ? 'rgba(59,130,246,0.25)' : 'rgba(185,28,28,0.25)';
-        return `<div class="band" style="left:${left}px; width:${right-left}px; background:${color}; border-left:1px solid ${borderColor}; border-right:1px solid ${borderColor};"></div>`;
-    }).join('');
-
-    host.innerHTML = html;
+    _shadeBands.forEach(o => {
+        const x1 = ts.timeToCoordinate(o.t1), x2 = ts.timeToCoordinate(o.t2);
+        if (x1 === null || x2 === null) { o.el.style.display = 'none'; return; }
+        const left = Math.min(x1, x2) - 3, right = Math.max(x1, x2) + 3;
+        if (right < 0 || left > width) { o.el.style.display = 'none'; return; }   // off-screen
+        o.el.style.left = left + 'px'; o.el.style.width = (right - left) + 'px'; o.el.style.display = '';
+    });
 }
 
 /* ---------------- PNG export ---------------- */
@@ -628,6 +651,7 @@ function copyShareLink() {
 
 /* ---------------- Main load ---------------- */
 
+let _indLoadToken = 0, _indLoadAbort = null;
 function loadINDChartTelemetry(symbol, range) {
     if (!symbol || !symbol.trim()) return;
     symbol = symbol.trim().toUpperCase().replace('.NS', '').replace('.', '-');
@@ -693,10 +717,17 @@ function loadINDChartTelemetry(symbol, range) {
         });
     }
 
-    fetch(`/api/v1/chart-telemetry-ind/${symbol}?range=${range}`)
+    const token = ++_indLoadToken;               // answers for symbols the user already left are ignored
+    if (_indLoadAbort) _indLoadAbort.abort();
+    _indLoadAbort = new AbortController();
+
+    fetch(`/api/v1/chart-telemetry-ind/${symbol}?range=${range}`, { signal: _indLoadAbort.signal })
         .then(r => r.json())
         .then(data => {
+            if (token !== _indLoadToken) return;
             if (data.status === 'error') throw new Error(data.message);
+            candleMap = {};
+            candleSeries.setMarkers([]); volSeries.setMarkers([]);   // reused series: drop the previous symbol's markers
             lastTelemetry = data;
 
             document.getElementById('active-ticker-badge').innerText = data.symbol;
@@ -752,34 +783,30 @@ function loadINDChartTelemetry(symbol, range) {
 
             // Populate data streams across tracking panels
             candleSeries.setData(data.series.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
-            // ── Volume with dry-up detection ─────────────────────────────
-            // Dry-up = volume contracting (below 20-bar avg) after a price run-up.
-            // Amber bars signal participation is waning — not necessarily bearish,
-            // but worth watching. All values come from the API response.
             const candles = data.series.candles;
             const n = candles.length;
-            // Find recent price run: close has risen >5% from 10 bars ago
-            const climaxMarkers = [];
-            const volData = candles.map((c, i) => {
-                const isUp    = c.close >= c.open;
-                const avg20   = c.vol_sma20 || 0;
-                // Price run: stock has risen meaningfully over the last 10 bars
-                const priceRunStart = i >= 10 ? candles[i - 10].close : c.close;
-                const inRun   = priceRunStart > 0 && (c.close / priceRunStart - 1) > 0.05;
-                // Dry-up: volume is below 70% of its 20-bar average during a price run
-                const isDryUp = avg20 > 0 && c.volume < avg20 * 0.70 && inRun;
-                // Climax: volume is > 2× average — possible exhaustion bar
-                const isClimax = avg20 > 0 && c.volume > avg20 * 2.0;
-                if (isClimax && avg20 > 0) {
-                    climaxMarkers.push({ time: c.time, mult: (c.volume / avg20).toFixed(1) });
-                }
-                const color = isDryUp   ? 'rgba(251,191,36,0.55)'   // amber  — dry-up
-                            : isClimax  ? 'rgba(168,85,247,0.55)'    // purple — climax/exhaustion
-                            : isUp      ? 'rgba(38,166,154,0.45)'    // teal   — up day
-                            :             'rgba(239,83,80,0.45)';    // red    — down day
-                return { time: c.time, value: c.volume, color };
-            });
+            // Volume read (same as the Sigma chart): each bar is compared with the previous 20 bars' average.
+            // Up day 2x+ = blue buying surge, down day 2x+ = purple selling surge (arrow + multiple),
+            // amber = thin volume (under 0.7x) while price runs up more than 5% in 10 bars.
+            const volMarks = [];
+            const volData = new Array(candles.length);
+            let volRun = 0;
+            for (let i = 0; i < candles.length; i++) {
+              const cc = candles[i], v = cc.volume || 0, up = cc.close >= cc.open;
+              const nPrev = Math.min(i, 20), avg = nPrev >= 10 ? volRun / nPrev : 0;   // previous bars only
+              const base = i >= 10 ? candles[i - 10].close : cc.close;
+              const inRun = base > 0 && (cc.close / base - 1) > 0.05;
+              let color = up ? 'rgba(34,197,94,0.45)' : 'rgba(239,68,68,0.45)';
+              if (avg && v >= avg * 2) {
+                color = up ? 'rgba(56,189,248,0.85)' : 'rgba(192,132,252,0.85)';
+                volMarks.push({ time: cc.time, position: 'aboveBar', shape: up ? 'arrowUp' : 'arrowDown',
+                  color: up ? '#38bdf8' : '#c084fc', size: 0, text: (v / avg).toFixed(1) + '\u00d7' });
+              } else if (avg && v < avg * 0.7 && inRun) color = 'rgba(251,191,36,0.6)';
+              volData[i] = { time: cc.time, value: v, color };
+              volRun += v; if (i >= 20) volRun -= candles[i - 20].volume || 0;
+            }
             volSeries.setData(volData);
+            volSeries.setMarkers(volMarks);
 
             ema10S.setData(data.series.ema10);
             ema20S.setData(data.series.ema20);
@@ -818,26 +845,17 @@ function loadINDChartTelemetry(symbol, range) {
             }));
             if (rsMarkers.length) candleSeries.setMarkers(rsMarkers);
 
-            // ── Volume-climax labels on volSeries (appear near top of bar) ──
-            const climaxMarkerObjs = climaxMarkers.map(m => ({
-                time:     m.time,
-                position: 'aboveBar',
-                color:    '#A855F7',
-                shape:    'arrowUp',
-                size:     0,
-                text:     `${m.mult}×`
-            }));
-            if (climaxMarkerObjs.length) volSeries.setMarkers(climaxMarkerObjs);
-
             [chart1, chart2, chart3, chart4].forEach(c => c.timeScale().fitContent());
             document.getElementById('chart-spinner').classList.add('hidden');
             pushSymHistory(symbol);
             _histIdx = -1;
 
             setTimeout(paintDivergenceShading, 30);
+            try { cfLoad(symbol, 'IND'); } catch (e) {}
             buildSignalPanel(data);
         })
         .catch(err => {
+            if ((err && err.name === 'AbortError') || token !== _indLoadToken) return;
             document.getElementById('chart-spinner').classList.add('hidden');
             showError(`Couldn't load ${symbol}: ${err.message}`);
         });

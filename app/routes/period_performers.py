@@ -4,7 +4,8 @@ import io
 import pandas as pd
 import yfinance as yf
 from datetime import datetime, date, timedelta
-from flask import request, redirect, url_for, Blueprint, render_template, flash, send_file
+from flask import request, redirect, url_for, Blueprint, render_template, flash, send_file, jsonify
+import threading
 
 period_performers_bp = Blueprint("period_performers", __name__)
 delivery_bp = Blueprint("delivery", __name__)
@@ -29,8 +30,11 @@ def load_index_symbols(csv_path):
         print(f"⚠️ Reference file missing at: {csv_path}")
         return []
     try:
-        df = pd.read_csv(csv_path, encoding='latin-1')
-        df.columns = df.columns.str.strip().str.lower()
+        try:
+            df = pd.read_csv(csv_path, encoding='utf-8-sig')   # handles the BOM in nifty_200 / bse_200 / BSE_500
+        except UnicodeDecodeError:
+            df = pd.read_csv(csv_path, encoding='latin-1')
+        df.columns = df.columns.str.replace('\ufeff', '', regex=False).str.replace('ï»¿', '', regex=False).str.strip().str.lower()
         if 'symbol' in df.columns:
             return [str(s).strip().upper().replace('$', '') for s in df['symbol'].dropna().unique()]
     except Exception as e:
@@ -52,7 +56,7 @@ def calculate_multi_period_performance(symbols, suffix=".NS", top_n=35, category
     # Single batch download captures all data at once
     # Shared price cache first; yfinance only if the cache cannot supply anything
     from app.services.market_data_cache import cached_history
-    cached = cached_history(formatted_symbols, "IND" if suffix == ".NS" else "US", lookback_days=260)
+    cached = cached_history(formatted_symbols, "IND", lookback_days=260)   # .NS and .BO are both in the India cache
     close_data = pd.DataFrame({s: d["Close"] for s, d in cached.items() if "Close" in d.columns})
     missing = [s for s in formatted_symbols if s not in close_data.columns]
     if close_data.empty or len(missing) > len(formatted_symbols) * 0.5:
@@ -157,54 +161,90 @@ def period_performers_view():
                            bse_500_1m=[], bse_500_3m=[], bse_500_6m=[],
                            last_processed_time=None, summary_message=None)
 
+_INDEXES = [  # (key, csv file, suffix, label)
+    ("nifty_200", "data/nifty_200.csv", ".NS", "Nifty 200"),
+    ("nifty_500", "data/nifty_500.csv", ".NS", "Nifty 500"),
+    ("bse_200", "data/bse_200.csv", ".BO", "BSE 200"),
+    ("bse_500", "data/BSE_500.csv", ".BO", "BSE 500"),
+]
+_lock = threading.Lock()
+_PROG = {"active": False, "stage": "idle", "step": 0, "steps": len(_INDEXES), "label": "", "error": None, "finished_at": None}
+
+
+def _set_progress(**kw):
+    with _lock:
+        _PROG.update(kw)
+
+
+def _get_progress():
+    with _lock:
+        return dict(_PROG)
+
+
+def _run_period_scan():
+    """Background job: single-pass 1M/3M/6M scans for the 4 reference indexes, saved to disk at the end."""
+    try:
+        old_cache, previous_ranks = {}, {}
+        if os.path.exists(RESULTS_JSON):
+            try:
+                with open(RESULTS_JSON, 'r') as f:
+                    old_cache = json.load(f)
+                for key, *_ in _INDEXES:
+                    for tf in ("1m", "3m", "6m"):
+                        full_key = f"{key}_{tf}"
+                        previous_ranks[full_key] = {s["symbol"]: s["rank"] for s in old_cache.get(full_key, [])}
+            except Exception:
+                old_cache = {}
+
+        fresh = {}
+        for step, (key, csv_path, suffix, label) in enumerate(_INDEXES, 1):
+            _set_progress(stage="scanning", step=step, label=label)
+            syms = load_index_symbols(csv_path)
+            r1, r3, r6 = calculate_multi_period_performance(syms, suffix=suffix, top_n=35, category_prefix=key, previous_ranks=previous_ranks)
+            fresh[f"{key}_1m"], fresh[f"{key}_3m"], fresh[f"{key}_6m"] = r1, r3, r6
+
+        # If a list came back empty (e.g. Yahoo was busy), keep the previously saved list instead of wiping it
+        for k in fresh:
+            if not fresh[k] and old_cache.get(k):
+                fresh[k] = old_cache[k]
+
+        last_time = datetime.now().strftime("%d-%b-%Y %H:%M:%S")
+        payload = dict(fresh, last_processed_time=last_time,
+                       summary_message="✅ Analysis Complete. Multi-Period metrics compiled successfully.")
+        tmp = RESULTS_JSON + ".tmp"
+        with open(tmp, 'w') as f:
+            json.dump(payload, f)
+        os.replace(tmp, RESULTS_JSON)          # old results stay until the new run is fully saved
+        _set_progress(active=False, stage="done", finished_at=last_time)
+    except Exception as e:
+        _set_progress(active=False, stage="error", error=str(e))
+
+
 @period_performers_bp.route("/period-performers/run", methods=["POST"])
 def period_performers_run():
-    """Runs single-pass multi-timeframe scans across all 4 reference indexes simultaneously."""
-    previous_ranks = {}
-    if os.path.exists(RESULTS_JSON):
-        with open(RESULTS_JSON, 'r') as f:
-            try:
-                old_cache = json.load(f)
-                for cat in ["nifty_200", "nifty_500", "bse_200", "bse_500"]:
-                    for tf in ["1m", "3m", "6m"]:
-                        full_key = f"{cat}_{tf}"
-                        previous_ranks[full_key] = {s["symbol"]: s["rank"] for s in old_cache.get(full_key, [])}
-            except Exception: pass
+    """Start the scan in the background and return at once; the page polls /period-performers/progress."""
+    wants_json = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json"
+    with _lock:
+        already = _PROG["active"]
+        if not already:
+            _PROG.update(active=True, stage="starting", step=0, label="", error=None)
+    if not already:
+        threading.Thread(target=_run_period_scan, daemon=True, name="period-performers-scan").start()
+    if wants_json:
+        return jsonify({"status": "running" if already else "started"})
+    return redirect(url_for("period_performers.period_performers_view"))
 
-    # Load raw tickers from storage files
-    n200_syms = load_index_symbols("data/nifty_200.csv")
-    n500_syms = load_index_symbols("data/nifty_500.csv")
-    b200_syms = load_index_symbols("data/bse_200.csv")
-    b500_syms = load_index_symbols("data/BSE_500.csv") 
 
-    # Compute index subsets concurrently using single-pass logic (Increased top_n to 35)
-    n200_1m, n200_3m, n200_6m = calculate_multi_period_performance(n200_syms, suffix=".NS", top_n=35, category_prefix="nifty_200", previous_ranks=previous_ranks)
-    n500_1m, n500_3m, n500_6m = calculate_multi_period_performance(n500_syms, suffix=".NS", top_n=35, category_prefix="nifty_500", previous_ranks=previous_ranks)
-    b200_1m, b200_3m, b200_6m = calculate_multi_period_performance(b200_syms, suffix=".BO", top_n=35, category_prefix="bse_200", previous_ranks=previous_ranks)
-    b500_1m, b500_3m, b500_6m = calculate_multi_period_performance(b500_syms, suffix=".BO", top_n=35, category_prefix="bse_500", previous_ranks=previous_ranks)
-
-    last_time = datetime.now().strftime("%d-%b-%Y %H:%M:%S")
-    summary = f"✅ Analysis Complete. Multi-Period metrics compiled successfully."
-
-    payload = {
-        "nifty_200_1m": n200_1m, "nifty_200_3m": n200_3m, "nifty_200_6m": n200_6m,
-        "nifty_500_1m": n500_1m, "nifty_500_3m": n500_3m, "nifty_500_6m": n500_6m,
-        "bse_200_1m": b200_1m, "bse_200_3m": b200_3m, "bse_200_6m": b200_6m,
-        "bse_500_1m": b500_1m, "bse_500_3m": b500_3m, "bse_500_6m": b500_6m,
-        "last_processed_time": last_time, "summary_message": summary
-    }
-
-    with open(RESULTS_JSON, 'w') as f:
-        json.dump(payload, f)
-
-    return redirect(url_for("performers.top_performers_view"))
+@period_performers_bp.route("/period-performers/progress")
+def period_performers_progress():
+    return jsonify(_get_progress())
 
 @period_performers_bp.route("/period-performers/export")
 def export_all_excel():
     """Generates spreadsheets directly from your saved JSON cache without recalculating data."""
     if not os.path.exists(RESULTS_JSON):
         flash("No calculated cache records found to compile.", "error")
-        return redirect(url_for("performers.top_performers_view"))
+        return redirect(url_for("period_performers.period_performers_view"))
 
     with open(RESULTS_JSON, 'r') as f:
         cache = json.load(f)
@@ -234,12 +274,12 @@ def upload_csv():
     file = request.files.get("csv_file")
     if not file or not file.filename.endswith(".csv"):
         flash("Please upload a valid CSV file.", "error")
-        return redirect(url_for("performers.top_performers_view"))
+        return redirect(url_for("period_performers.period_performers_view"))
 
     save_path = os.path.join("data", file.filename)
     file.save(save_path)
     flash(f"Uploaded {file.filename} successfully.", "info")
-    return redirect(url_for("performers.top_performers_view"))
+    return redirect(url_for("period_performers.period_performers_view"))
 
 
 # ==============================================================================

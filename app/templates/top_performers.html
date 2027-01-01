@@ -10,6 +10,9 @@
       </p>
       {% endif %}
     </div>
+    {% if has_saved %}
+    <a class="ts-btn ts-btn-secondary" href="{{ url_for('performers.top_performers_export') }}">📥 Export (Excel)</a>
+    {% endif %}
   </div>
 
   {% with messages = get_flashed_messages(with_categories=true) %}
@@ -41,17 +44,26 @@
     <form method="post" action="{{ url_for('performers.top_performers_process') }}" id="topScreenerForm" class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-sm dark:shadow-none flex flex-col justify-between">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div>
-        <p class="text-xs text-gray-500 dark:text-slate-400 font-medium mb-4">Executes performance analytics across Nifty 200, BSE 200, and Nifty 500 benchmarks.</p>
+        <p class="text-xs text-gray-500 dark:text-slate-400 font-medium mb-2">Executes performance analytics across Nifty 200, BSE 200, and Nifty 500 benchmarks.</p>
+        <p class="text-[10px] text-gray-400 dark:text-slate-500 mb-4">Results are saved and shown here until you run the scan again.</p>
       </div>
       <div class="flex items-center gap-3">
         <button type="submit" id="runTopScreenerButton"
                 class="ts-btn ts-btn-primary w-full">
-          <span>🔍 Run Scan</span>
+          <span id="runTopScreenerLabel">🔍 Run Scan</span>
           <span id="topScreenerSpinner" class="hidden text-white animate-spin">⏳</span>
         </button>
       </div>
+      <p id="scanStatus" class="hidden mt-3 text-[10px] font-bold text-indigo-600 dark:text-indigo-300"></p>
     </form>
   </div>
+
+  {% if scan_error %}
+    <p class="mb-6 px-4 py-3 rounded-xl text-xs font-bold bg-rose-100 dark:bg-rose-500/10 text-rose-800 dark:text-rose-400 border border-rose-200 dark:border-rose-900/30">Last scan failed: {{ scan_error }}. Your previous saved results are still shown below.</p>
+  {% endif %}
+  {% if not has_saved and not scanning %}
+    <p class="mb-6 px-4 py-3 rounded-xl text-xs font-bold bg-blue-100 dark:bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50">No saved results yet. Click Run Scan to build the lists; they will stay here until the next run.</p>
+  {% endif %}
 
   {% if summary_message %}
     <p data-summary-message class="text-green-700 dark:text-green-300 bg-green-100 dark:bg-green-500/10 border border-green-300 dark:border-green-800/50 rounded-xl px-4 py-3 mb-6 text-xs font-bold">
@@ -197,7 +209,7 @@
                   <td class="px-4 py-3 font-bold opacity-70">{{ stock.rank }}</td>
                   <td class="px-4 py-3 font-black text-indigo-700 dark:text-indigo-300">
                       <div class="flex items-center gap-1">
-                          <span>{{ stock.symbol }}</span>
+                          <a href="/analytics-chart-ind?symbol={{ stock.symbol }}.NS" target="_blank" rel="noopener noreferrer" class="ts-sym">{{ stock.symbol }}</a>
                           <button type="button" onclick="copyTicker(this, '{{ stock.symbol }}')"
                                   class="ts-copy copy-ticker-btn" title="Copy Ticker">
                               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0A2.25 2.25 0 0113.5 4.5h-3a2.25 2.25 0 01-2.166-1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.75c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 011.927-.184"></path></svg>
@@ -224,14 +236,49 @@
     document.getElementById("tables")?.classList.remove("hidden");
   });
 
-  document.getElementById("topScreenerForm")?.addEventListener("submit", function(e) {
+  // Run Scan: start the job in the background, show progress, reload when the new results are saved.
+  (function () {
+    const form = document.getElementById("topScreenerForm");
+    if (!form) return;
     const btn = document.getElementById("runTopScreenerButton");
+    const label = document.getElementById("runTopScreenerLabel");
     const spinner = document.getElementById("topScreenerSpinner");
+    const status = document.getElementById("scanStatus");
+    const PROGRESS_URL = "{{ url_for('performers.top_performers_progress') }}";
+    let timer = null;
 
-    btn.disabled = true;
-    btn.textContent = "Processing...";
-    spinner.classList.remove("hidden");
-  });
+    function busy(on, text) {
+      btn.disabled = on;
+      spinner.classList.toggle("hidden", !on);
+      label.textContent = on ? "Scanning..." : "🔍 Run Scan";
+      status.classList.toggle("hidden", !text);
+      status.textContent = text || "";
+    }
+    function poll() {
+      fetch(PROGRESS_URL, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+        .then(r => r.json()).then(p => {
+          if (p.active) {
+            const n = p.total ? ` ${p.processed} / ${p.total} symbols` : "";
+            busy(true, p.processed ? "Ranking returns…" + n : "Loading price data (can take a few minutes)…");
+          } else {
+            clearInterval(timer);
+            if (p.stage === "done") { busy(true, "Done. Loading results…"); location.reload(); }
+            else { busy(false, p.error ? "Scan failed: " + p.error : ""); }
+          }
+        }).catch(() => {});
+    }
+    function watch() { busy(true, "Starting…"); poll(); timer = setInterval(poll, 2000); }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      busy(true, "Starting…");
+      fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "XMLHttpRequest" } })
+        .then(r => r.json()).then(() => watch())
+        .catch(() => busy(false, "Could not start the scan. Please try again."));
+    });
+
+    {% if scanning %}watch();{% endif %}
+  })();
 
   window.addEventListener("load", function() {
     const message = document.querySelector("[data-summary-message]")?.textContent;

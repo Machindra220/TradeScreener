@@ -6,6 +6,7 @@ import pandas as pd
 import pytz
 from datetime import datetime
 import yfinance as yf
+from app.services import price_guard
 from flask import Blueprint, render_template, jsonify, request
 
 chart_carousel_bp = Blueprint("chart_carousel", __name__)
@@ -97,7 +98,7 @@ def _fetch_live_today_candle(fetch_symbol, market):
     """Builds an OHLCV dict for 'today' from intraday bars, or None if no
     intraday data exists yet for today (holiday/weekend/pre-market)."""
     try:
-        intraday = yf.download(
+        intraday = price_guard.download(
             fetch_symbol, period="2d", interval="5m",
             auto_adjust=True, progress=False, prepost=False
         )
@@ -295,7 +296,7 @@ def get_carousel_telemetry_data(symbol):
         symbol_clean = symbol.strip().upper().replace(".NS", "").replace(".", "-")
         fetch_symbol = f"{symbol_clean}{cfg['suffix']}" if market == "NSE" else symbol_clean
 
-        data = yf.download(
+        data = price_guard.daily(
             [fetch_symbol, cfg["benchmark"]],
             period=range_cfg["download_period"],
             interval="1d",
@@ -452,7 +453,7 @@ def get_carousel_early_risers():
     fetch_list = [f"{t}{suffix}" for t in tickers] if market == "NSE" else list(tickers)
 
     try:
-        raw = yf.download(
+        raw = price_guard.download(
             fetch_list, period="6mo", interval="1d",
             auto_adjust=True, progress=False, group_by='ticker', threads=True
         )
